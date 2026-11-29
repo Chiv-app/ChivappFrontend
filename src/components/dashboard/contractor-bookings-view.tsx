@@ -266,17 +266,25 @@ export default function ContractorBookingsView() {
         [pageItems],
     );
 
-    const activeSelectedBooking = useMemo(() => {
-        if (filtered.length === 0) return null;
-        const targetId = selectedBookingId ?? initialUrlBookingId;
-        if (targetId) {
-            const found =
-                filtered.find((b) => b.id === targetId) ??
-                bookings.find((b) => b.id === targetId);
-            if (found) return found;
+    function handleSelectBooking(id: string | null) {
+        setSelectedBookingId(id);
+        if (typeof window !== "undefined") {
+            const nextUrl = id
+                ? `${pathname}?id=${encodeURIComponent(id)}`
+                : pathname;
+            window.history.replaceState(null, "", nextUrl);
         }
-        return pageItems[0] ?? filtered[0] ?? null;
-    }, [bookings, filtered, pageItems, selectedBookingId, initialUrlBookingId]);
+    }
+
+    const activeSelectedBooking = useMemo(() => {
+        const targetId = selectedBookingId ?? initialUrlBookingId;
+        if (!targetId) return null;
+        return (
+            filtered.find((b) => b.id === targetId) ??
+            bookings.find((b) => b.id === targetId) ??
+            null
+        );
+    }, [bookings, filtered, selectedBookingId, initialUrlBookingId]);
 
     if (isLoading) {
         return (
@@ -547,7 +555,7 @@ export default function ContractorBookingsView() {
                                                     urgent={urgent}
                                                     isSelected={isSelected}
                                                     onSelect={() => {
-                                                        setSelectedBookingId(
+                                                        handleSelectBooking(
                                                             booking.id,
                                                         );
                                                         if (
@@ -629,11 +637,40 @@ export default function ContractorBookingsView() {
                             </CardBody>
                         </Card>
                     ) : (
-                        <Card className="border border-default-200/70 bg-content1/60 shadow-soft rounded-3xl">
-                            <CardBody className="p-10 text-center text-default-500 text-sm">
-                                Selecciona una reserva de la lista para ver su
-                                ubicación, artista, resumen económico y acciones
-                                rápidas.
+                        <Card className="border border-dashed border-default-300/80 bg-content1/80 shadow-soft rounded-3xl">
+                            <CardBody className="flex flex-col items-center justify-center gap-4 px-8 py-16 text-center">
+                                <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
+                                    <Icon
+                                        icon="material-symbols:event-note-outline-rounded"
+                                        width={28}
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 max-w-sm">
+                                    <h2 className="text-base font-bold text-foreground">
+                                        Selecciona una reserva para ver su detalle
+                                    </h2>
+                                    <p className="text-xs sm:text-sm text-default-500 leading-relaxed">
+                                        Haz clic en cualquier evento de la lista para revisar su estado, ubicación, contrato y pagos protegidos.
+                                    </p>
+                                </div>
+                                <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                    <Button
+                                        as={Link}
+                                        href="/musicians"
+                                        color="primary"
+                                        radius="full"
+                                        className="font-bold shadow-soft px-5"
+                                        startContent={
+                                            <Icon
+                                                icon="material-symbols:add"
+                                                width={18}
+                                            />
+                                        }
+                                    >
+                                        Nueva reserva
+                                    </Button>
+                                </div>
                             </CardBody>
                         </Card>
                     )}

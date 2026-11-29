@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
     Button,
     Card,
@@ -76,6 +76,7 @@ function actionLabel(booking: BookingOut) {
 
 export default function MusicianBookingsView() {
     const { user } = useAuth();
+    const pathname = usePathname();
     const searchParams = useSearchParams();
     const initialUrlBookingId = searchParams.get("id");
     const [bookings, setBookings] = useState<BookingOut[]>([]);
@@ -191,17 +192,25 @@ export default function MusicianBookingsView() {
         [pageItems],
     );
 
-    const activeSelectedBooking = useMemo(() => {
-        if (filtered.length === 0) return null;
-        const targetId = selectedBookingId ?? initialUrlBookingId;
-        if (targetId) {
-            const found =
-                filtered.find((b) => b.id === targetId) ??
-                bookings.find((b) => b.id === targetId);
-            if (found) return found;
+    function handleSelectBooking(id: string | null) {
+        setSelectedBookingId(id);
+        if (typeof window !== "undefined") {
+            const nextUrl = id
+                ? `${pathname}?id=${encodeURIComponent(id)}`
+                : pathname;
+            window.history.replaceState(null, "", nextUrl);
         }
-        return pageItems[0] ?? filtered[0] ?? null;
-    }, [bookings, filtered, pageItems, selectedBookingId, initialUrlBookingId]);
+    }
+
+    const activeSelectedBooking = useMemo(() => {
+        const targetId = selectedBookingId ?? initialUrlBookingId;
+        if (!targetId) return null;
+        return (
+            filtered.find((b) => b.id === targetId) ??
+            bookings.find((b) => b.id === targetId) ??
+            null
+        );
+    }, [bookings, filtered, selectedBookingId, initialUrlBookingId]);
 
     if (isLoading) {
         return (
@@ -580,7 +589,7 @@ export default function MusicianBookingsView() {
                                                     isSelected={isSelected}
                                                     memberBadge={isMember}
                                                     onSelect={() => {
-                                                        setSelectedBookingId(
+                                                        handleSelectBooking(
                                                             booking.id,
                                                         );
                                                         if (
@@ -662,7 +671,7 @@ export default function MusicianBookingsView() {
                                                             activeSelectedBooking,
                                                         )
                                             }
-                                            detailHref={`/musician/bookings/${activeSelectedBooking.id}`}
+                                            detailHref={`/musician/bookings?id=${activeSelectedBooking.id}`}
                                             canCancel={canCancel}
                                             onCancel={() =>
                                                 setCancelTargetId(
@@ -685,11 +694,41 @@ export default function MusicianBookingsView() {
                             </CardBody>
                         </Card>
                     ) : (
-                        <Card className="border border-default-200/70 bg-content1/60 shadow-soft rounded-3xl">
-                            <CardBody className="p-10 text-center text-default-500 text-sm">
-                                Selecciona una reserva de la lista para ver su
-                                ubicación, cliente, resumen económico y acciones
-                                rápidas.
+                        <Card className="border border-dashed border-default-300/80 bg-content1/80 shadow-soft rounded-3xl">
+                            <CardBody className="flex flex-col items-center justify-center gap-4 px-8 py-16 text-center">
+                                <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
+                                    <Icon
+                                        icon="material-symbols:event-note-outline-rounded"
+                                        width={28}
+                                        aria-hidden="true"
+                                    />
+                                </div>
+                                <div className="space-y-1.5 max-w-sm">
+                                    <h2 className="text-base font-bold text-foreground">
+                                        Selecciona una reserva de tu agenda
+                                    </h2>
+                                    <p className="text-xs sm:text-sm text-default-500 leading-relaxed">
+                                        Haz clic en cualquier evento de la lista para ver su ubicación, datos del cliente, contrato, equipo y resumen económico.
+                                    </p>
+                                </div>
+                                {!memberOnly ? (
+                                    <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                                        <Button
+                                            color="primary"
+                                            radius="full"
+                                            className="font-bold shadow-soft px-5"
+                                            startContent={
+                                                <Icon
+                                                    icon="material-symbols:add"
+                                                    width={18}
+                                                />
+                                            }
+                                            onPress={() => setIsCreateOpen(true)}
+                                        >
+                                            Nueva contrata
+                                        </Button>
+                                    </div>
+                                ) : null}
                             </CardBody>
                         </Card>
                     )}
@@ -712,7 +751,7 @@ export default function MusicianBookingsView() {
                               ? "Ver detalle"
                               : actionLabel(activeSelectedBooking)
                     }
-                    detailHref={`/musician/bookings/${activeSelectedBooking.id}`}
+                    detailHref={`/musician/bookings?id=${activeSelectedBooking.id}`}
                     canCancel={
                         activeSelectedBooking.viewer_role !== "member" &&
                         isCancellableBookingStatus(activeSelectedBooking.status)

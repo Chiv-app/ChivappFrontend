@@ -157,7 +157,7 @@ const config = {
                         radius: {
                             small: "0.5rem",
                             medium: "0.75rem",
-                            large: "2rem",
+                            large: "0.875rem",
                         },
                     },
                 },
@@ -271,7 +271,7 @@ const config = {
                         radius: {
                             small: "0.5rem",
                             medium: "0.75rem",
-                            large: "2rem",
+                            large: "0.875rem",
                         },
                     },
                 },

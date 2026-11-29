@@ -497,7 +497,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                 color: "success",
             });
             onSuccess?.();
-            router.push(`/musician/bookings/${booking.id}`);
+            router.push(`/musician/bookings?id=${booking.id}`);
         } catch (error) {
             addToast({
                 title: "No se pudo registrar la contrata",
@@ -627,6 +627,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
 
                         <Select
                             label="Tipo de evento"
+                            labelPlacement="outside"
                             placeholder="Selecciona el tipo de evento"
                             selectedKeys={eventType ? new Set([eventType]) : new Set()}
                             onSelectionChange={(keys) => {
@@ -637,6 +638,11 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             isRequired
                             variant="bordered"
                             radius="lg"
+                            listboxProps={{
+                                itemClasses: {
+                                    base: "rounded-lg data-[hover=true]:bg-primary/10 data-[hover=true]:text-primary-text data-[selectable=true]:focus:bg-primary/10",
+                                },
+                            }}
                         >
                             {eventTypeOptions.map((type) => (
                                 <SelectItem key={type}>{type}</SelectItem>
@@ -646,6 +652,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <Input
                                 label="Fecha del evento"
+                                labelPlacement="outside"
                                 type="date"
                                 isRequired
                                 min={minEventDate}
@@ -656,6 +663,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                             <Input
                                 label="Hora de inicio"
+                                labelPlacement="outside"
                                 type="time"
                                 isRequired
                                 value={startTime}
@@ -669,7 +677,8 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                                 radius="lg"
                             />
                             <Input
-                                label="Hora de fin / duración"
+                                label="Hora de fin"
+                                labelPlacement="outside"
                                 type="time"
                                 value={endTime}
                                 onValueChange={setEndTime}
@@ -750,7 +759,8 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <Input
                                 className="sm:col-span-2"
-                                label="Dirección exacta o link de ubicación de WhatsApp / Maps"
+                                label="Dirección o link de WhatsApp / Maps"
+                                labelPlacement="outside"
                                 placeholder="Ej. Av. Mariscal Cáceres 820 o pega https://maps.app.goo.gl/..."
                                 isRequired
                                 value={locationAddress}
@@ -779,6 +789,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                             <Input
                                 label="Distrito / Ciudad"
+                                labelPlacement="outside"
                                 placeholder="Ej. Huamanga, Lima"
                                 value={locationCity}
                                 onValueChange={(val) => {
@@ -810,6 +821,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
 
                         <Textarea
                             label="Notas y repertorio para la banda (opcional)"
+                            labelPlacement="outside"
                             placeholder="Ej. Vestimenta formal, canciones pedidas por el cliente o indicaciones de llegada…"
                             value={eventDescription}
                             onValueChange={setEventDescription}
@@ -819,10 +831,11 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         />
                     </section>
 
-                    <div className="flex items-center justify-between gap-2 pt-2">
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-default-200/70">
                         <Button
-                            variant="flat"
-                            radius="lg"
+                            variant="light"
+                            radius="full"
+                            className="font-medium text-default-600"
                             onPress={() => setStep(1)}
                             startContent={<Icon icon="lucide:arrow-left" width={16} />}
                         >
@@ -830,8 +843,8 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         </Button>
                         <Button
                             color="primary"
-                            radius="lg"
-                            className="font-semibold"
+                            radius="full"
+                            className="font-bold shadow-soft px-5"
                             onPress={() => {
                                 if (validateStep2()) {
                                     setStep(3);
@@ -856,9 +869,10 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             Solo el celular es obligatorio. Si agregas su DNI, nombre o correo, dejaremos creado su perfil en borrador para que pueda completarlo si ingresa a Chivapp.
                         </p>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <Input
                                 label="Celular / WhatsApp del cliente"
+                                labelPlacement="outside"
                                 type="tel"
                                 inputMode="tel"
                                 placeholder="Ej. 987654321"
@@ -870,6 +884,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                             <Input
                                 label="Nombre del cliente (opcional)"
+                                labelPlacement="outside"
                                 placeholder="Ej. Carlos Pérez"
                                 value={contractorFullname}
                                 onValueChange={setContractorFullname}
@@ -878,6 +893,8 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                             <Select
                                 label="Tipo de documento (opcional)"
+                                labelPlacement="outside"
+                                placeholder="Selecciona un documento"
                                 selectedKeys={documentType ? [documentType] : []}
                                 onSelectionChange={(keys) => {
                                     const value = Array.from(keys)[0];
@@ -885,6 +902,11 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                                 }}
                                 variant="bordered"
                                 radius="lg"
+                                listboxProps={{
+                                    itemClasses: {
+                                        base: "rounded-xl data-[hover=true]:bg-primary/10 data-[hover=true]:text-foreground data-[selectable=true]:focus:bg-primary/10 data-[selected=true]:bg-primary/15 data-[selected=true]:text-primary-text data-[selected=true]:font-semibold",
+                                    },
+                                }}
                             >
                                 {DOCUMENT_TYPES.map((type) => (
                                     <SelectItem key={type}>{type}</SelectItem>
@@ -892,6 +914,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             </Select>
                             <Input
                                 label="Número de documento (opcional)"
+                                labelPlacement="outside"
                                 placeholder="Ej. 71234567 (DNI, CE o RUC)"
                                 value={documentNumber}
                                 onValueChange={setDocumentNumber}
@@ -901,6 +924,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             <Input
                                 className="sm:col-span-2"
                                 label="Correo del cliente (opcional)"
+                                labelPlacement="outside"
                                 type="email"
                                 inputMode="email"
                                 placeholder="Ej. cliente@correo.com"
@@ -919,13 +943,15 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             <Icon icon="material-symbols:payments" width={20} className="text-primary" />
                             <h3 className="font-semibold text-foreground">Precio acordado y adelanto</h3>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <Input
                                 label="Monto total acordado"
+                                labelPlacement="outside"
                                 type="number"
                                 min={10}
                                 max={50000}
                                 step="0.01"
+                                placeholder="0.00"
                                 isRequired
                                 value={priceAgreed}
                                 onValueChange={setPriceAgreed}
@@ -936,6 +962,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                             <Input
                                 label="Adelanto recibido (opcional)"
+                                labelPlacement="outside"
                                 type="number"
                                 min={0}
                                 max={Number(priceAgreed) || 50000}
@@ -950,6 +977,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                             <Input
                                 label="Nota o medio de pago (opcional)"
+                                labelPlacement="outside"
                                 placeholder="Ej. Por Yape, saldo en efectivo"
                                 value={quoteNotes}
                                 onValueChange={setQuoteNotes}
@@ -1042,7 +1070,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                                                 </Checkbox>
                                                 {member.profile_slug ? (
                                                     <a
-                                                        href={`/musicians/${member.profile_slug}`}
+                                                        href={`/${member.profile_slug}`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         className="text-xs font-medium text-primary-text hover:underline shrink-0"
@@ -1058,10 +1086,11 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         </>
                     ) : null}
 
-                    <div className="flex items-center justify-between gap-2 pt-2">
+                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-default-200/70">
                         <Button
-                            variant="flat"
-                            radius="lg"
+                            variant="light"
+                            radius="full"
+                            className="font-medium text-default-600"
                             onPress={() => setStep(2)}
                             startContent={<Icon icon="lucide:arrow-left" width={16} />}
                         >
@@ -1070,8 +1099,8 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         <Button
                             type="submit"
                             color="primary"
-                            radius="lg"
-                            className="font-semibold"
+                            radius="full"
+                            className="font-bold shadow-soft px-5"
                             isLoading={isSubmitting}
                             startContent={
                                 isSubmitting ? undefined : (

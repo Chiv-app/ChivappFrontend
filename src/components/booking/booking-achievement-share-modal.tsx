@@ -126,32 +126,32 @@ async function renderAchievementCanvas({
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // 2. Foto de galería del músico con blur + velo de contraste
+    // 2. Foto de galería del músico con blur suave cinematográfico + velo balanceado
     if (bgPhotoUrl) {
         const bgImg = await loadImage(bgPhotoUrl, "anonymous");
         if (bgImg && bgImg.naturalWidth > 0) {
             ctx.save();
             const scale =
                 Math.max(width / bgImg.naturalWidth, height / bgImg.naturalHeight) *
-                1.12;
+                1.08;
             const drawW = bgImg.naturalWidth * scale;
             const drawH = bgImg.naturalHeight * scale;
             const drawX = (width - drawW) / 2;
             const drawY = (height - drawH) / 2;
-            ctx.filter = "blur(26px)";
+            ctx.filter = "blur(6px)";
             ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
             ctx.restore();
 
-            // Velo elegante para máxima legibilidad
+            // Velo balanceado para que la foto se note claramente sin perder legibilidad
             const scrim = ctx.createLinearGradient(0, 0, 0, height);
             if (isDark) {
-                scrim.addColorStop(0, "rgba(7, 12, 23, 0.72)");
-                scrim.addColorStop(0.5, "rgba(9, 17, 34, 0.62)");
-                scrim.addColorStop(1, "rgba(7, 12, 23, 0.88)");
+                scrim.addColorStop(0, "rgba(7, 12, 23, 0.56)");
+                scrim.addColorStop(0.5, "rgba(9, 17, 34, 0.42)");
+                scrim.addColorStop(1, "rgba(7, 12, 23, 0.80)");
             } else {
-                scrim.addColorStop(0, "rgba(248, 250, 252, 0.80)");
-                scrim.addColorStop(0.5, "rgba(255, 255, 255, 0.72)");
-                scrim.addColorStop(1, "rgba(240, 249, 255, 0.88)");
+                scrim.addColorStop(0, "rgba(255, 255, 255, 0.62)");
+                scrim.addColorStop(0.5, "rgba(255, 255, 255, 0.48)");
+                scrim.addColorStop(1, "rgba(240, 249, 255, 0.82)");
             }
             ctx.fillStyle = scrim;
             ctx.fillRect(0, 0, width, height);
@@ -238,31 +238,53 @@ async function renderAchievementCanvas({
 
     cursorY += aspect === "story" ? 115 : 80;
 
-    // 8. Tipo de evento destacado
-    ctx.fillStyle = isDark ? "#38BDF8" : "#0284C7";
+    // 8. Tipo de evento destacado con tipografía editorial de póster + líneas decorativas
+    ctx.save();
+    ctx.shadowColor = isDark ? "rgba(56, 189, 248, 0.35)" : "rgba(2, 132, 199, 0.18)";
+    ctx.shadowBlur = 18;
+    const eventGrad = ctx.createLinearGradient(centerX - 300, cursorY - 60, centerX + 300, cursorY + 20);
+    if (isDark) {
+        eventGrad.addColorStop(0, "#7DD3FC");
+        eventGrad.addColorStop(0.5, "#38BDF8");
+        eventGrad.addColorStop(1, "#2DD4BF");
+    } else {
+        eventGrad.addColorStop(0, "#0284C7");
+        eventGrad.addColorStop(0.5, "#0369A1");
+        eventGrad.addColorStop(1, "#0F766E");
+    }
+    ctx.fillStyle = eventGrad;
     ctx.font =
         aspect === "story"
-            ? "900 88px system-ui, -apple-system, sans-serif"
-            : "900 70px system-ui, -apple-system, sans-serif";
+            ? 'italic 800 94px Georgia, "Times New Roman", serif'
+            : 'italic 800 76px Georgia, "Times New Roman", serif';
     cursorY = wrapCanvasText(
         ctx,
-        eventType.toUpperCase(),
+        eventType,
         centerX,
         cursorY,
         width - pad * 3,
-        aspect === "story" ? 96 : 78,
+        aspect === "story" ? 102 : 84,
     );
+    ctx.restore();
 
-    cursorY += aspect === "story" ? 72 : 38;
+    // Línea decorativa sutil debajo del evento
+    ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.55)" : "rgba(2, 132, 199, 0.45)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(centerX - 110, cursorY - 18);
+    ctx.lineTo(centerX + 110, cursorY - 18);
+    ctx.stroke();
+
+    cursorY += aspect === "story" ? 56 : 30;
 
     // 9. Tarjeta Glassmorphism de Fecha y Ciudad
     const boxWidth = width - pad * 3;
     const boxHeight = aspect === "story" ? 236 : 168;
     ctx.fillStyle = isDark
-        ? "rgba(15, 23, 42, 0.58)"
-        : "rgba(255, 255, 255, 0.78)";
+        ? "rgba(15, 23, 42, 0.62)"
+        : "rgba(255, 255, 255, 0.84)";
     ctx.strokeStyle = isDark
-        ? "rgba(255, 255, 255, 0.18)"
+        ? "rgba(255, 255, 255, 0.22)"
         : "rgba(15, 23, 42, 0.12)";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -286,25 +308,39 @@ async function renderAchievementCanvas({
         cursorY + (aspect === "story" ? 166 : 126),
     );
 
-    // 10. Pie con enlace corto de perfil chiv.app/<slug>
-    const footerY = height - pad - (aspect === "story" ? 80 : 48);
+    // 10. Pie con «RESERVA TU FECHA EN» arriba y el enlace corto en cápsula destacada debajo
+    const footerY = height - pad - (aspect === "story" ? 68 : 42);
     const shortUrl = musicianSlug ? `chiv.app/${musicianSlug}` : "chiv.app";
-    ctx.fillStyle = isDark ? "#E2E8F0" : "#0F172A";
-    ctx.font = "700 30px system-ui, -apple-system, sans-serif";
+
+    ctx.fillStyle = isDark ? "#CBD5E1" : "#334155";
+    ctx.font = "700 22px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-        role === "musician"
-            ? `Reserva tu fecha en ${shortUrl}`
-            : `Contrata música en vivo en ${shortUrl}`,
+        role === "musician" ? "RESERVA TU FECHA EN" : "CONTRATA MÚSICA EN VIVO EN",
         centerX,
-        footerY - 34,
+        footerY - 72,
     );
 
-    ctx.fillStyle = isDark ? "#94A3B8" : "#64748B";
-    ctx.font = "500 23px system-ui, -apple-system, sans-serif";
+    // Cápsula destacada del link corto
+    ctx.font = "800 29px system-ui, -apple-system, sans-serif";
+    const linkPillW = Math.min(width - pad * 2.6, ctx.measureText(shortUrl).width + 64);
+    const linkPillH = 58;
+    ctx.fillStyle = isDark ? "rgba(56, 189, 248, 0.22)" : "#0F172A";
+    ctx.strokeStyle = isDark ? "rgba(56, 189, 248, 0.55)" : "#0F172A";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(centerX - linkPillW / 2, footerY - 54, linkPillW, linkPillH, 29);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = isDark ? "#F0F9FF" : "#FFFFFF";
+    ctx.fillText(shortUrl, centerX, footerY - 15);
+
+    ctx.fillStyle = isDark ? "#94A3B8" : "#475569";
+    ctx.font = "500 21px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-        "Cotizaciones claras · Contrato digital · Pago protegido",
+        "Contrato digital · Pago protegido",
         centerX,
-        footerY + 4,
+        footerY + 34,
     );
 
     return canvas;
@@ -594,7 +630,7 @@ export default function BookingAchievementShareModal({
                                             : "bg-slate-50 border-slate-200 text-slate-900"
                                     }`}
                                 >
-                                    {/* Fondo con foto de galería + blur */}
+                                    {/* Fondo con foto de galería + blur suave (se distingue claramente la foto) */}
                                     {selectedPhotoUrl ? (
                                         <>
                                             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -602,14 +638,14 @@ export default function BookingAchievementShareModal({
                                                 src={selectedPhotoUrl}
                                                 alt=""
                                                 aria-hidden="true"
-                                                className="absolute inset-0 size-full object-cover scale-110 blur-md pointer-events-none"
+                                                className="absolute inset-0 size-full object-cover scale-105 blur-[3px] pointer-events-none"
                                             />
                                             <div
                                                 aria-hidden="true"
                                                 className={`absolute inset-0 pointer-events-none ${
                                                     isDark
-                                                        ? "bg-gradient-to-b from-slate-950/75 via-slate-950/60 to-slate-950/90"
-                                                        : "bg-gradient-to-b from-white/80 via-white/70 to-sky-50/90"
+                                                        ? "bg-gradient-to-b from-slate-950/60 via-slate-950/40 to-slate-950/85"
+                                                        : "bg-gradient-to-b from-white/65 via-white/45 to-sky-50/85"
                                                 }`}
                                             />
                                         </>
@@ -625,13 +661,13 @@ export default function BookingAchievementShareModal({
                                     )}
 
                                     {/* Logo oficial arriba */}
-                                    <div className="relative z-10 flex flex-col items-center gap-2.5">
+                                    <div className="relative z-10 flex flex-col items-center gap-2">
                                         <AppLogo height={22} />
                                         <span
-                                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${
+                                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase backdrop-blur-xs ${
                                                 isDark
-                                                    ? "border-sky-400/40 bg-sky-400/20 text-sky-300"
-                                                    : "border-sky-600/25 bg-sky-500/15 text-sky-800"
+                                                    ? "border-sky-400/45 bg-sky-400/25 text-sky-200"
+                                                    : "border-sky-700/25 bg-white/75 text-sky-800"
                                             }`}
                                         >
                                             {role === "musician"
@@ -642,16 +678,16 @@ export default function BookingAchievementShareModal({
                                         </span>
                                     </div>
 
-                                    {/* Contenido central llamativo */}
-                                    <div className="relative z-10 flex flex-col items-center gap-1 my-auto px-1.5 w-full">
-                                        <p className="text-lg sm:text-xl font-black tracking-tight leading-tight drop-shadow-xs">
+                                    {/* Contenido central con tipografía editorial llamativa */}
+                                    <div className="relative z-10 flex flex-col items-center gap-1 my-auto px-1 w-full">
+                                        <p className="text-lg sm:text-xl font-black tracking-tight leading-tight drop-shadow-sm">
                                             {musicianName}
                                         </p>
                                         <p
-                                            className={`text-[10px] font-medium ${
+                                            className={`text-[10px] font-semibold ${
                                                 isDark
-                                                    ? "text-slate-200/90"
-                                                    : "text-slate-700"
+                                                    ? "text-slate-100/90"
+                                                    : "text-slate-800"
                                             }`}
                                         >
                                             {role === "musician"
@@ -660,21 +696,31 @@ export default function BookingAchievementShareModal({
                                                     : "Llevando nuestra música en vivo a"
                                                 : "Celebrando con música en vivo en nuestro"}
                                         </p>
-                                        <p
-                                            className={`text-xl sm:text-2xl font-black uppercase tracking-wide mt-0.5 ${
-                                                isDark
-                                                    ? "text-sky-400"
-                                                    : "text-sky-600"
-                                            }`}
-                                        >
-                                            {eventType}
-                                        </p>
+                                        <div className="flex flex-col items-center mt-0.5">
+                                            <p
+                                                className={`font-serif italic text-2xl sm:text-[1.7rem] font-extrabold tracking-wide leading-tight bg-clip-text text-transparent drop-shadow-xs ${
+                                                    isDark
+                                                        ? "bg-gradient-to-r from-sky-300 via-cyan-300 to-teal-300"
+                                                        : "bg-gradient-to-r from-sky-700 via-cyan-700 to-teal-700"
+                                                }`}
+                                            >
+                                                {eventType}
+                                            </p>
+                                            <span
+                                                aria-hidden="true"
+                                                className={`mt-1 h-[2px] w-12 rounded-full ${
+                                                    isDark
+                                                        ? "bg-sky-400/60"
+                                                        : "bg-sky-600/50"
+                                                }`}
+                                            />
+                                        </div>
 
                                         <div
-                                            className={`mt-2.5 w-full rounded-2xl border px-3 py-2 text-xs backdrop-blur-md ${
+                                            className={`mt-2.5 w-full rounded-2xl border px-3 py-2 text-xs backdrop-blur-md shadow-xs ${
                                                 isDark
-                                                    ? "border-white/15 bg-slate-950/55 text-slate-100"
-                                                    : "border-slate-900/10 bg-white/75 text-slate-900"
+                                                    ? "border-white/20 bg-slate-950/60 text-slate-100"
+                                                    : "border-slate-900/10 bg-white/85 text-slate-900"
                                             }`}
                                         >
                                             <p className="font-bold">
@@ -686,12 +732,23 @@ export default function BookingAchievementShareModal({
                                         </div>
                                     </div>
 
-                                    {/* Pie con CTA y enlace corto */}
-                                    <div className="relative z-10 flex flex-col items-center gap-0.5">
-                                        <span className="text-[11px] font-bold">
-                                            Reserva en {shortProfileUrl}
+                                    {/* Pie con «Reserva tu fecha en» arriba y link en cápsula destacada debajo */}
+                                    <div className="relative z-10 flex flex-col items-center gap-1 w-full">
+                                        <span className="text-[9px] font-bold uppercase tracking-widest opacity-85">
+                                            {role === "musician"
+                                                ? "Reserva tu fecha en"
+                                                : "Contrata música en vivo en"}
                                         </span>
-                                        <span className="text-[9px] opacity-75">
+                                        <span
+                                            className={`inline-flex items-center justify-center rounded-full px-3 py-1 text-[10px] font-extrabold tracking-tight max-w-full truncate shadow-xs ${
+                                                isDark
+                                                    ? "bg-sky-400/25 border border-sky-400/50 text-sky-100"
+                                                    : "bg-slate-900 text-white"
+                                            }`}
+                                        >
+                                            {shortProfileUrl}
+                                        </span>
+                                        <span className="text-[9px] opacity-80">
                                             Contrato digital · Pago protegido
                                         </span>
                                     </div>
@@ -701,9 +758,10 @@ export default function BookingAchievementShareModal({
 
                         <ModalFooter className="flex flex-wrap items-center justify-between gap-2">
                             <Button
-                                variant="flat"
+                                variant="light"
                                 radius="full"
                                 size="sm"
+                                className="font-medium text-default-600"
                                 onPress={onClose}
                             >
                                 Cerrar
