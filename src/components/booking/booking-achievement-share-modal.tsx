@@ -1,9 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
     Button,
-    Chip,
     Modal,
     ModalBody,
     ModalContent,
@@ -12,8 +11,11 @@ import {
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import AppLogo from "@/components/layout/app-logo";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { formatBookingDate, formatBookingTime } from "@/lib/booking-labels";
+import { getMusicianById } from "@/lib/musicians";
+import { resolveUploadUrl } from "@/lib/uploads";
 
 type Role = "musician" | "contractor";
 type CardAspect = "story" | "square";
@@ -28,7 +30,26 @@ export type BookingAchievementShareModalProps = {
     startTime: string;
     city?: string | null;
     musicianName: string;
+    musicianId?: string | null;
+    musicianImageUrl?: string | null;
+    bookingStatus?: string;
 };
+
+function capitalizeFirst(text: string): string {
+    const trimmed = text.trim();
+    if (!trimmed) return "";
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+function loadImage(src: string, crossOrigin?: string): Promise<HTMLImageElement | null> {
+    return new Promise((resolve) => {
+        const img = new Image();
+        if (crossOrigin) img.crossOrigin = crossOrigin;
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+    });
+}
 
 function wrapCanvasText(
     ctx: CanvasRenderingContext2D,
@@ -56,7 +77,7 @@ function wrapCanvasText(
     return currentY + lineHeight;
 }
 
-function renderAchievementCanvas({
+async function renderAchievementCanvas({
     role,
     aspect,
     theme,
@@ -65,6 +86,9 @@ function renderAchievementCanvas({
     formattedTime,
     cityLabel,
     musicianName,
+    musicianSlug,
+    bgPhotoUrl,
+    isCompleted,
 }: {
     role: Role;
     aspect: CardAspect;
@@ -74,7 +98,10 @@ function renderAchievementCanvas({
     formattedTime: string;
     cityLabel: string;
     musicianName: string;
-}): HTMLCanvasElement {
+    musicianSlug?: string | null;
+    bgPhotoUrl?: string | null;
+    isCompleted: boolean;
+}): Promise<HTMLCanvasElement> {
     const width = 1080;
     const height = aspect === "story" ? 1920 : 1080;
     const canvas = document.createElement("canvas");
@@ -85,159 +112,199 @@ function renderAchievementCanvas({
 
     const isDark = theme === "obsidian";
 
-    // Fondo minimalista con degradado sutil
+    // 1. Fondo base degradado
     const bgGrad = ctx.createLinearGradient(0, 0, width, height);
     if (isDark) {
-        bgGrad.addColorStop(0, "#090D16");
+        bgGrad.addColorStop(0, "#070C17");
         bgGrad.addColorStop(0.5, "#0F172A");
-        bgGrad.addColorStop(1, "#0B1F2A");
+        bgGrad.addColorStop(1, "#0B2535");
     } else {
-        bgGrad.addColorStop(0, "#FAFAFA");
-        bgGrad.addColorStop(0.6, "#F1F5F9");
+        bgGrad.addColorStop(0, "#F8FAFC");
+        bgGrad.addColorStop(0.55, "#EFF6FF");
         bgGrad.addColorStop(1, "#E0F2FE");
     }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, width, height);
 
-    // Halo radial decorativo
-    const glowGrad = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.35,
-        40,
-        width * 0.5,
-        height * 0.35,
-        width * 0.65,
-    );
-    glowGrad.addColorStop(
-        0,
-        isDark ? "rgba(20, 184, 166, 0.22)" : "rgba(14, 165, 233, 0.14)",
-    );
-    glowGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-    ctx.fillStyle = glowGrad;
-    ctx.fillRect(0, 0, width, height);
+    // 2. Foto de galería del músico con blur + velo de contraste
+    if (bgPhotoUrl) {
+        const bgImg = await loadImage(bgPhotoUrl, "anonymous");
+        if (bgImg && bgImg.naturalWidth > 0) {
+            ctx.save();
+            const scale =
+                Math.max(width / bgImg.naturalWidth, height / bgImg.naturalHeight) *
+                1.12;
+            const drawW = bgImg.naturalWidth * scale;
+            const drawH = bgImg.naturalHeight * scale;
+            const drawX = (width - drawW) / 2;
+            const drawY = (height - drawH) / 2;
+            ctx.filter = "blur(26px)";
+            ctx.drawImage(bgImg, drawX, drawY, drawW, drawH);
+            ctx.restore();
 
-    // Marco interior minimalista
-    const pad = aspect === "story" ? 84 : 68;
+            // Velo elegante para máxima legibilidad
+            const scrim = ctx.createLinearGradient(0, 0, 0, height);
+            if (isDark) {
+                scrim.addColorStop(0, "rgba(7, 12, 23, 0.72)");
+                scrim.addColorStop(0.5, "rgba(9, 17, 34, 0.62)");
+                scrim.addColorStop(1, "rgba(7, 12, 23, 0.88)");
+            } else {
+                scrim.addColorStop(0, "rgba(248, 250, 252, 0.80)");
+                scrim.addColorStop(0.5, "rgba(255, 255, 255, 0.72)");
+                scrim.addColorStop(1, "rgba(240, 249, 255, 0.88)");
+            }
+            ctx.fillStyle = scrim;
+            ctx.fillRect(0, 0, width, height);
+        }
+    }
+
+    // 3. Marco sutil estilo póster
+    const pad = aspect === "story" ? 76 : 60;
     ctx.strokeStyle = isDark
-        ? "rgba(255, 255, 255, 0.12)"
-        : "rgba(15, 23, 42, 0.1)";
+        ? "rgba(255, 255, 255, 0.16)"
+        : "rgba(15, 23, 42, 0.12)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, 48);
+    ctx.roundRect(pad, pad, width - pad * 2, height - pad * 2, 52);
     ctx.stroke();
 
-    ctx.textAlign = "center";
     const centerX = width / 2;
-    let cursorY = aspect === "story" ? 310 : 190;
+    ctx.textAlign = "center";
 
-    // Píldora superior
+    // 4. Logo oficial de Chivapp arriba
+    const logoImg = await loadImage("/logo-chivappv2.png");
+    let cursorY = aspect === "story" ? 190 : 125;
+    if (logoImg && logoImg.naturalWidth > 0) {
+        const logoH = aspect === "story" ? 72 : 56;
+        const logoW = Math.round((logoImg.naturalWidth / logoImg.naturalHeight) * logoH);
+        ctx.drawImage(logoImg, centerX - logoW / 2, cursorY - logoH / 2, logoW, logoH);
+    }
+
+    cursorY += aspect === "story" ? 150 : 96;
+
+    // 5. Píldora de logro dinámica
     const badgeText =
         role === "musician"
-            ? "FECHA RESERVADA · AGENDA OFICIAL"
+            ? isCompleted
+                ? "SHOW COMPLETADO · AGENDA VERIFICADA"
+                : "¡NUEVA FECHA CONFIRMADA!"
             : "MÚSICA EN VIVO CONFIRMADA";
-    ctx.font = "700 26px system-ui, -apple-system, sans-serif";
-    const badgeWidth = ctx.measureText(badgeText).width + 72;
+    ctx.font = "800 25px system-ui, -apple-system, sans-serif";
+    const badgeWidth = ctx.measureText(badgeText).width + 76;
     ctx.fillStyle = isDark
-        ? "rgba(20, 184, 166, 0.16)"
-        : "rgba(13, 148, 136, 0.12)";
+        ? "rgba(56, 189, 248, 0.20)"
+        : "rgba(2, 132, 199, 0.14)";
+    ctx.strokeStyle = isDark
+        ? "rgba(56, 189, 248, 0.45)"
+        : "rgba(2, 132, 199, 0.30)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(centerX - badgeWidth / 2, cursorY - 38, badgeWidth, 56, 28);
+    ctx.roundRect(centerX - badgeWidth / 2, cursorY - 38, badgeWidth, 58, 29);
     ctx.fill();
+    ctx.stroke();
 
-    ctx.fillStyle = isDark ? "#2DD4BF" : "#0F766E";
+    ctx.fillStyle = isDark ? "#38BDF8" : "#0369A1";
     ctx.fillText(badgeText, centerX, cursorY);
 
-    cursorY += aspect === "story" ? 180 : 120;
+    cursorY += aspect === "story" ? 190 : 125;
 
-    // Nombre del artista / agrupación
+    // 6. Nombre del artista / agrupación
     ctx.fillStyle = isDark ? "#FFFFFF" : "#0F172A";
     ctx.font =
         aspect === "story"
-            ? "800 72px system-ui, -apple-system, sans-serif"
-            : "800 60px system-ui, -apple-system, sans-serif";
+            ? "900 76px system-ui, -apple-system, sans-serif"
+            : "900 62px system-ui, -apple-system, sans-serif";
     cursorY = wrapCanvasText(
         ctx,
         musicianName,
         centerX,
         cursorY,
         width - pad * 3,
-        aspect === "story" ? 84 : 70,
+        aspect === "story" ? 88 : 72,
     );
 
-    cursorY += aspect === "story" ? 40 : 24;
+    cursorY += aspect === "story" ? 36 : 20;
 
-    // Subtítulo del logro
-    ctx.fillStyle = isDark ? "#94A3B8" : "#475569";
-    ctx.font = "500 34px system-ui, -apple-system, sans-serif";
+    // 7. Frase de impacto
+    ctx.fillStyle = isDark ? "#CBD5E1" : "#334155";
+    ctx.font = "600 34px system-ui, -apple-system, sans-serif";
     const subCopy =
         role === "musician"
-            ? "Presentación confirmada para"
-            : "Estará presente en nuestro";
+            ? isCompleted
+                ? "Gracias por confiar en nuestra música en vivo"
+                : "Llevando nuestra música en vivo a"
+            : "Celebrando con música en vivo en nuestro";
     ctx.fillText(subCopy, centerX, cursorY);
 
-    cursorY += aspect === "story" ? 110 : 80;
+    cursorY += aspect === "story" ? 115 : 80;
 
-    // Tipo de evento destacado
+    // 8. Tipo de evento destacado
     ctx.fillStyle = isDark ? "#38BDF8" : "#0284C7";
     ctx.font =
         aspect === "story"
-            ? "900 84px system-ui, -apple-system, sans-serif"
-            : "900 68px system-ui, -apple-system, sans-serif";
+            ? "900 88px system-ui, -apple-system, sans-serif"
+            : "900 70px system-ui, -apple-system, sans-serif";
     cursorY = wrapCanvasText(
         ctx,
         eventType.toUpperCase(),
         centerX,
         cursorY,
         width - pad * 3,
-        aspect === "story" ? 92 : 76,
+        aspect === "story" ? 96 : 78,
     );
 
-    cursorY += aspect === "story" ? 70 : 42;
+    cursorY += aspect === "story" ? 72 : 38;
 
-    // Caja de Fecha y Ciudad (sin dirección exacta por privacidad)
-    const boxWidth = width - pad * 3.2;
-    const boxHeight = aspect === "story" ? 230 : 170;
+    // 9. Tarjeta Glassmorphism de Fecha y Ciudad
+    const boxWidth = width - pad * 3;
+    const boxHeight = aspect === "story" ? 236 : 168;
     ctx.fillStyle = isDark
-        ? "rgba(255, 255, 255, 0.05)"
-        : "rgba(15, 23, 42, 0.04)";
+        ? "rgba(15, 23, 42, 0.58)"
+        : "rgba(255, 255, 255, 0.78)";
     ctx.strokeStyle = isDark
-        ? "rgba(255, 255, 255, 0.1)"
-        : "rgba(15, 23, 42, 0.08)";
+        ? "rgba(255, 255, 255, 0.18)"
+        : "rgba(15, 23, 42, 0.12)";
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.roundRect(centerX - boxWidth / 2, cursorY, boxWidth, boxHeight, 32);
+    ctx.roundRect(centerX - boxWidth / 2, cursorY, boxWidth, boxHeight, 36);
     ctx.fill();
     ctx.stroke();
 
     ctx.fillStyle = isDark ? "#F8FAFC" : "#0F172A";
-    ctx.font = "700 38px system-ui, -apple-system, sans-serif";
+    ctx.font = "800 38px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-        `${formattedDate} · ${formattedTime} hrs`,
+        formattedDate,
         centerX,
-        cursorY + (aspect === "story" ? 95 : 74),
+        cursorY + (aspect === "story" ? 96 : 72),
+    );
+
+    ctx.fillStyle = isDark ? "#94A3B8" : "#475569";
+    ctx.font = "600 32px system-ui, -apple-system, sans-serif";
+    ctx.fillText(
+        `${formattedTime} hrs  ·  ${cityLabel}`,
+        centerX,
+        cursorY + (aspect === "story" ? 166 : 126),
+    );
+
+    // 10. Pie con enlace corto de perfil chiv.app/<slug>
+    const footerY = height - pad - (aspect === "story" ? 80 : 48);
+    const shortUrl = musicianSlug ? `chiv.app/${musicianSlug}` : "chiv.app";
+    ctx.fillStyle = isDark ? "#E2E8F0" : "#0F172A";
+    ctx.font = "700 30px system-ui, -apple-system, sans-serif";
+    ctx.fillText(
+        role === "musician"
+            ? `Reserva tu fecha en ${shortUrl}`
+            : `Contrata música en vivo en ${shortUrl}`,
+        centerX,
+        footerY - 34,
     );
 
     ctx.fillStyle = isDark ? "#94A3B8" : "#64748B";
-    ctx.font = "600 32px system-ui, -apple-system, sans-serif";
+    ctx.font = "500 23px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-        cityLabel,
+        "Cotizaciones claras · Contrato digital · Pago protegido",
         centerX,
-        cursorY + (aspect === "story" ? 165 : 130),
-    );
-
-    // Sello inferior Chivapp
-    const footerY = height - pad - (aspect === "story" ? 90 : 55);
-    ctx.fillStyle = isDark ? "#2DD4BF" : "#0F766E";
-    ctx.font = "800 34px system-ui, -apple-system, sans-serif";
-    ctx.fillText("chivapp", centerX, footerY - 38);
-
-    ctx.fillStyle = isDark ? "#64748B" : "#64748B";
-    ctx.font = "500 24px system-ui, -apple-system, sans-serif";
-    ctx.fillText(
-        role === "musician"
-            ? "Reserva fechas verificadas en chivapp.pe"
-            : "Contratación musical verificada",
-        centerX,
-        footerY,
+        footerY + 4,
     );
 
     return canvas;
@@ -252,25 +319,67 @@ export default function BookingAchievementShareModal({
     startTime,
     city,
     musicianName,
+    musicianId,
+    musicianImageUrl,
+    bookingStatus,
 }: BookingAchievementShareModalProps) {
     const [aspect, setAspect] = useState<CardAspect>("story");
     const [theme, setTheme] = useState<CardTheme>("obsidian");
     const [isSharing, setIsSharing] = useState(false);
+    const [galleryPhotos, setGalleryPhotos] = useState<string[]>([]);
+    const [selectedPhotoUrl, setSelectedPhotoUrl] = useState<string | null>(
+        resolveUploadUrl(musicianImageUrl) ?? null,
+    );
+    const [musicianSlug, setMusicianSlug] = useState<string | null>(null);
 
-    const formattedDate = formatBookingDate(eventDate);
+    useEffect(() => {
+        if (!isOpen || !musicianId) return;
+        let cancelled = false;
+        getMusicianById(musicianId)
+            .then((detail) => {
+                if (cancelled) return;
+                const uniquePhotos = Array.from(
+                    new Set(
+                        [
+                            ...(detail.galleryImages ?? []),
+                            detail.image,
+                            resolveUploadUrl(musicianImageUrl),
+                        ].filter((u): u is string => Boolean(u)),
+                    ),
+                );
+                setGalleryPhotos(uniquePhotos);
+                setSelectedPhotoUrl((prev) => prev || uniquePhotos[0] || null);
+                setMusicianSlug(detail.slug || null);
+            })
+            .catch(() => {
+                // Keep fallback photo if musician lookup fails
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, musicianId, musicianImageUrl]);
+
+    const formattedDate = capitalizeFirst(formatBookingDate(eventDate));
     const formattedTime = formatBookingTime(startTime);
-    const cityLabel = city?.trim() || "Perú";
+    const cityLabel = city?.trim() ? capitalizeFirst(city) : "Perú";
     const isDark = theme === "obsidian";
+    const isCompleted =
+        bookingStatus === "completed" || bookingStatus === "payment_released";
+    const shortProfileUrl = musicianSlug
+        ? `chiv.app/${musicianSlug}`
+        : "chiv.app";
 
     const captionText =
         role === "musician"
-            ? `🎶 ¡Nueva fecha reservada! Estaremos presentes en un ${eventType} este ${formattedDate} en ${cityLabel}. Reserva tu presentación con ${musicianName} en Chivapp.`
-            : `🎶 ¡Tenemos música en vivo confirmada! ${musicianName} estará en nuestro ${eventType} este ${formattedDate}.`;
+            ? isCompleted
+                ? `🎶 ¡Show completado con éxito! Gracias por confiar en ${musicianName} para este ${eventType} en ${cityLabel}. Reserva tu próxima fecha en https://${shortProfileUrl}`
+                : `🎶 ¡Nueva fecha confirmada! Estaremos llevando nuestra música en vivo a un ${eventType} este ${formattedDate} en ${cityLabel}. Cotiza con ${musicianName} en https://${shortProfileUrl}`
+            : `🎶 ¡Música en vivo confirmada! ${musicianName} estará en nuestro ${eventType} este ${formattedDate}. Descubre más artistas en https://${shortProfileUrl}`;
 
     async function handleDownloadOrShare(mode: "download" | "share") {
         setIsSharing(true);
         try {
-            const canvas = renderAchievementCanvas({
+            const canvas = await renderAchievementCanvas({
                 role,
                 aspect,
                 theme,
@@ -279,6 +388,9 @@ export default function BookingAchievementShareModal({
                 formattedTime,
                 cityLabel,
                 musicianName,
+                musicianSlug,
+                bgPhotoUrl: selectedPhotoUrl,
+                isCompleted,
             });
 
             const blob = await new Promise<Blob | null>((resolve) =>
@@ -359,8 +471,8 @@ export default function BookingAchievementShareModal({
                             </span>
                             <span className="text-xs font-normal text-default-500">
                                 {role === "musician"
-                                    ? "Publica en tus historias o estados que cerraste una nueva fecha (sin mostrar dirección exacta ni datos privados del cliente)."
-                                    : "Comparte con tus invitados o en tus historias que ya tienes música en vivo confirmada."}
+                                    ? "Publica en tus historias o estados con tu foto y tu link directo de Chivapp (sin mostrar dirección exacta ni datos privados del cliente)."
+                                    : "Comparte en tus historias que ya tienes música en vivo confirmada."}
                             </span>
                         </ModalHeader>
 
@@ -422,73 +534,165 @@ export default function BookingAchievementShareModal({
                                 </div>
                             </div>
 
-                            {/* Vista previa minimalista en vivo */}
+                            {/* Selector de foto de galería para el fondo con blur */}
+                            {galleryPhotos.length > 0 ? (
+                                <div className="flex items-center gap-2 overflow-x-auto pb-1">
+                                    <span className="text-[11px] font-semibold text-default-500 shrink-0">
+                                        Fondo:
+                                    </span>
+                                    {galleryPhotos.slice(0, 6).map((url, idx) => {
+                                        const active = selectedPhotoUrl === url;
+                                        return (
+                                            <button
+                                                key={url}
+                                                type="button"
+                                                aria-label={`Usar foto ${idx + 1} de la galería`}
+                                                aria-pressed={active}
+                                                onClick={() =>
+                                                    setSelectedPhotoUrl(url)
+                                                }
+                                                className={`relative size-9 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
+                                                    active
+                                                        ? "border-primary scale-105 shadow-xs"
+                                                        : "border-transparent opacity-70 hover:opacity-100"
+                                                }`}
+                                            >
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img
+                                                    src={url}
+                                                    alt=""
+                                                    className="size-full object-cover"
+                                                />
+                                            </button>
+                                        );
+                                    })}
+                                    <button
+                                        type="button"
+                                        aria-pressed={selectedPhotoUrl === null}
+                                        onClick={() => setSelectedPhotoUrl(null)}
+                                        className={`rounded-lg border px-2 py-1 text-[11px] font-semibold shrink-0 transition-colors ${
+                                            selectedPhotoUrl === null
+                                                ? "border-primary bg-primary/10 text-primary-text"
+                                                : "border-default-200 text-default-500 hover:bg-default-100"
+                                        }`}
+                                    >
+                                        Sin foto
+                                    </button>
+                                </div>
+                            ) : null}
+
+                            {/* Vista previa en vivo con foto blur + logo oficial */}
                             <div className="flex justify-center">
                                 <div
-                                    className={`relative overflow-hidden rounded-3xl border p-6 flex flex-col items-center justify-between text-center shadow-xl transition-all ${
+                                    className={`relative overflow-hidden rounded-3xl border p-5 flex flex-col items-center justify-between text-center shadow-xl transition-all ${
                                         aspect === "story"
                                             ? "w-64 aspect-[9/16]"
                                             : "w-72 aspect-square"
                                     } ${
                                         isDark
-                                            ? "bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 border-white/15 text-white"
-                                            : "bg-gradient-to-br from-white via-slate-50 to-sky-50 border-slate-200 text-slate-900"
+                                            ? "bg-slate-950 border-white/15 text-white"
+                                            : "bg-slate-50 border-slate-200 text-slate-900"
                                     }`}
                                 >
-                                    <Chip
-                                        size="sm"
-                                        variant="flat"
-                                        color="primary"
-                                        className="text-[10px] font-bold tracking-wider uppercase"
-                                    >
-                                        {role === "musician"
-                                            ? "Fecha reservada"
-                                            : "Música en vivo confirmada"}
-                                    </Chip>
-
-                                    <div className="flex flex-col items-center gap-1.5 my-auto px-2">
-                                        <p className="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">
-                                            {musicianName}
-                                        </p>
-                                        <p
-                                            className={`text-[11px] ${
+                                    {/* Fondo con foto de galería + blur */}
+                                    {selectedPhotoUrl ? (
+                                        <>
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img
+                                                src={selectedPhotoUrl}
+                                                alt=""
+                                                aria-hidden="true"
+                                                className="absolute inset-0 size-full object-cover scale-110 blur-md pointer-events-none"
+                                            />
+                                            <div
+                                                aria-hidden="true"
+                                                className={`absolute inset-0 pointer-events-none ${
+                                                    isDark
+                                                        ? "bg-gradient-to-b from-slate-950/75 via-slate-950/60 to-slate-950/90"
+                                                        : "bg-gradient-to-b from-white/80 via-white/70 to-sky-50/90"
+                                                }`}
+                                            />
+                                        </>
+                                    ) : (
+                                        <div
+                                            aria-hidden="true"
+                                            className={`absolute inset-0 pointer-events-none ${
                                                 isDark
-                                                    ? "text-slate-400"
-                                                    : "text-slate-500"
+                                                    ? "bg-gradient-to-br from-slate-950 via-slate-900 to-cyan-950"
+                                                    : "bg-gradient-to-br from-white via-slate-50 to-sky-100"
+                                            }`}
+                                        />
+                                    )}
+
+                                    {/* Logo oficial arriba */}
+                                    <div className="relative z-10 flex flex-col items-center gap-2.5">
+                                        <AppLogo height={22} />
+                                        <span
+                                            className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[9px] font-extrabold tracking-wider uppercase ${
+                                                isDark
+                                                    ? "border-sky-400/40 bg-sky-400/20 text-sky-300"
+                                                    : "border-sky-600/25 bg-sky-500/15 text-sky-800"
                                             }`}
                                         >
                                             {role === "musician"
-                                                ? "Presentación confirmada para"
-                                                : "Estará presente en nuestro"}
+                                                ? isCompleted
+                                                    ? "Show completado"
+                                                    : "¡Nueva fecha confirmada!"
+                                                : "Música en vivo confirmada"}
+                                        </span>
+                                    </div>
+
+                                    {/* Contenido central llamativo */}
+                                    <div className="relative z-10 flex flex-col items-center gap-1 my-auto px-1.5 w-full">
+                                        <p className="text-lg sm:text-xl font-black tracking-tight leading-tight drop-shadow-xs">
+                                            {musicianName}
                                         </p>
-                                        <p className="text-xl sm:text-2xl font-black uppercase tracking-wide text-sky-400 mt-0.5">
+                                        <p
+                                            className={`text-[10px] font-medium ${
+                                                isDark
+                                                    ? "text-slate-200/90"
+                                                    : "text-slate-700"
+                                            }`}
+                                        >
+                                            {role === "musician"
+                                                ? isCompleted
+                                                    ? "Gracias por confiar en nuestra música en vivo"
+                                                    : "Llevando nuestra música en vivo a"
+                                                : "Celebrando con música en vivo en nuestro"}
+                                        </p>
+                                        <p
+                                            className={`text-xl sm:text-2xl font-black uppercase tracking-wide mt-0.5 ${
+                                                isDark
+                                                    ? "text-sky-400"
+                                                    : "text-sky-600"
+                                            }`}
+                                        >
                                             {eventType}
                                         </p>
 
                                         <div
-                                            className={`mt-3 w-full rounded-2xl border px-3 py-2.5 text-xs ${
+                                            className={`mt-2.5 w-full rounded-2xl border px-3 py-2 text-xs backdrop-blur-md ${
                                                 isDark
-                                                    ? "border-white/10 bg-white/5 text-slate-200"
-                                                    : "border-slate-200 bg-white/80 text-slate-800"
+                                                    ? "border-white/15 bg-slate-950/55 text-slate-100"
+                                                    : "border-slate-900/10 bg-white/75 text-slate-900"
                                             }`}
                                         >
-                                            <p className="font-bold capitalize">
+                                            <p className="font-bold">
                                                 {formattedDate}
                                             </p>
-                                            <p className="text-[11px] opacity-80 mt-0.5">
+                                            <p className="text-[11px] opacity-85 mt-0.5">
                                                 {formattedTime} hrs · {cityLabel}
                                             </p>
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-col items-center gap-0.5">
-                                        <span className="text-xs font-extrabold tracking-tight text-teal-400">
-                                            chivapp
+                                    {/* Pie con CTA y enlace corto */}
+                                    <div className="relative z-10 flex flex-col items-center gap-0.5">
+                                        <span className="text-[11px] font-bold">
+                                            Reserva en {shortProfileUrl}
                                         </span>
-                                        <span className="text-[10px] opacity-65">
-                                            {role === "musician"
-                                                ? "Agenda verificada en chivapp.pe"
-                                                : "Contratación musical verificada"}
+                                        <span className="text-[9px] opacity-75">
+                                            Contrato digital · Pago protegido
                                         </span>
                                     </div>
                                 </div>

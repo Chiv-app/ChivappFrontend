@@ -505,10 +505,40 @@ export default function MusicianEarningsView() {
         });
     }, [allDebts, debtFilter, query]);
 
+    const visiblePayments = useMemo(() => {
+        const rawPayments = summary.items ?? [];
+        const accreditedBookingIds = new Set(
+            rawPayments
+                .filter(
+                    (p) =>
+                        (p.status === "retained" || p.status === "released") &&
+                        (p.payment_type || "").toLowerCase() !== "refund",
+                )
+                .map((p) => p.booking_id),
+        );
+        return rawPayments.filter((item) => {
+            const isRefund = (item.payment_type || "").toLowerCase() === "refund";
+            if (isRefund) return false;
+            if (item.status === "failed") return false;
+            if (
+                item.status === "initiated" &&
+                (accreditedBookingIds.has(item.booking_id) ||
+                    item.booking_status === "completed" ||
+                    item.booking_status === "cancelled")
+            ) {
+                return false;
+            }
+            return (
+                item.status === "retained" ||
+                item.status === "released" ||
+                item.status === "initiated"
+            );
+        });
+    }, [summary.items]);
+
     const filteredPayments = useMemo(() => {
         const q = query.trim().toLowerCase();
-        const payments = summary.items ?? [];
-        return payments.filter((item) => {
+        return visiblePayments.filter((item) => {
             if (paymentFilter !== "all" && item.status !== paymentFilter) {
                 return false;
             }
@@ -525,7 +555,7 @@ export default function MusicianEarningsView() {
                 .toLowerCase();
             return haystack.includes(q);
         });
-    }, [summary.items, paymentFilter, query]);
+    }, [visiblePayments, paymentFilter, query]);
 
     const filteredMemberItems = useMemo(() => {
         const q = query.trim().toLowerCase();
@@ -633,7 +663,7 @@ export default function MusicianEarningsView() {
                   {
                       key: "payments" as MainTab,
                       label: "Transacciones",
-                      count: (summary.items ?? []).length,
+                      count: visiblePayments.length,
                       icon: "material-symbols:receipt-long-outline",
                   },
               ]
@@ -708,14 +738,14 @@ export default function MusicianEarningsView() {
         {
             key: "all",
             label: "Todas",
-            count: (summary.items ?? []).length,
+            count: visiblePayments.length,
             activeClass:
                 "bg-primary text-primary-foreground border-primary shadow-xs",
         },
         {
             key: "retained",
             label: "En custodia",
-            count: (summary.items ?? []).filter((i) => i.status === "retained")
+            count: visiblePayments.filter((i) => i.status === "retained")
                 .length,
             dotClass: "bg-warning",
             activeClass:
@@ -724,7 +754,7 @@ export default function MusicianEarningsView() {
         {
             key: "released",
             label: "Transferidas",
-            count: (summary.items ?? []).filter((i) => i.status === "released")
+            count: visiblePayments.filter((i) => i.status === "released")
                 .length,
             dotClass: "bg-success",
             activeClass:
@@ -733,7 +763,7 @@ export default function MusicianEarningsView() {
         {
             key: "initiated",
             label: "Sin acreditar",
-            count: (summary.items ?? []).filter((i) => i.status === "initiated")
+            count: visiblePayments.filter((i) => i.status === "initiated")
                 .length,
             dotClass: "bg-default-400",
             activeClass:

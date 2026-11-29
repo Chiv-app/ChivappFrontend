@@ -6,12 +6,17 @@ import {
     Avatar,
     Button,
     Chip,
+    Dropdown,
+    DropdownItem,
+    DropdownMenu,
+    DropdownTrigger,
     Input,
     Modal,
     ModalBody,
     ModalContent,
     ModalFooter,
     ModalHeader,
+    Tooltip,
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
@@ -869,24 +874,6 @@ export function BookingDetailPreviewContent({
                                 Como integrante
                             </Chip>
                         ) : null}
-                        {canSyncCalendar ? (
-                            <button
-                                type="button"
-                                onClick={() => setIsCalendarSyncOpen(true)}
-                                className="inline-flex items-center gap-1 rounded-full border border-default-200/80 bg-default-100/70 hover:bg-default-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-default-700 transition-colors"
-                            >
-                                <Icon
-                                    icon="lucide:calendar-sync"
-                                    width={12}
-                                    className="text-primary-text"
-                                />
-                                <span>
-                                    {booking.calendar_event_id
-                                        ? "Calendar sincronizado"
-                                        : "Google Calendar"}
-                                </span>
-                            </button>
-                        ) : null}
                     </div>
 
                     <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mt-2">
@@ -1018,24 +1005,6 @@ export function BookingDetailPreviewContent({
                     </div>
 
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                        {phoneInfo.telHref ? (
-                            <Button
-                                as="a"
-                                href={phoneInfo.telHref}
-                                size="sm"
-                                variant="bordered"
-                                radius="full"
-                                className="h-8 text-xs font-semibold bg-content1"
-                                startContent={
-                                    <Icon
-                                        icon="material-symbols:call-outline"
-                                        width={15}
-                                    />
-                                }
-                            >
-                                Llamar
-                            </Button>
-                        ) : null}
                         {waUrl ? (
                             <Button
                                 as="a"
@@ -1057,60 +1026,60 @@ export function BookingDetailPreviewContent({
                                 WhatsApp
                             </Button>
                         ) : null}
-                        {booking.status !== "cancelled" ? (
+                        {phoneInfo.telHref ? (
                             <Button
+                                as="a"
+                                href={phoneInfo.telHref}
                                 size="sm"
-                                variant="bordered"
+                                variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold bg-content1"
-                                onPress={() => setActiveModal("chat")}
+                                className="h-8 text-xs font-semibold bg-default-200/60 text-foreground hover:bg-default-200"
                                 startContent={
+                                    <Icon
+                                        icon="material-symbols:call-outline"
+                                        width={15}
+                                    />
+                                }
+                            >
+                                Llamar
+                            </Button>
+                        ) : null}
+                        {booking.status !== "cancelled" ? (
+                            <Tooltip content="Abrir chat de la reserva">
+                                <Button
+                                    isIconOnly
+                                    size="sm"
+                                    variant="flat"
+                                    radius="full"
+                                    aria-label="Abrir chat de la reserva"
+                                    className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
+                                    onPress={() => setActiveModal("chat")}
+                                >
                                     <Icon
                                         icon="material-symbols:chat-outline"
-                                        width={15}
+                                        width={16}
                                     />
-                                }
-                            >
-                                Chat
-                            </Button>
-                        ) : null}
-                        {showReviewsSection ? (
-                            <Button
-                                size="sm"
-                                variant="bordered"
-                                radius="full"
-                                className="h-8 text-xs font-semibold bg-content1"
-                                onPress={() => setActiveModal("reviews")}
-                                startContent={
-                                    <Icon
-                                        icon="material-symbols:kid-star-outline"
-                                        width={15}
-                                        className="text-warning"
-                                    />
-                                }
-                            >
-                                {booking.status === "completed"
-                                    ? "Reseñas"
-                                    : "Calificar"}
-                            </Button>
+                                </Button>
+                            </Tooltip>
                         ) : null}
                         {party.canViewProfile ? (
-                            <Button
-                                as={Link}
-                                href={party.profileHref}
-                                size="sm"
-                                variant="bordered"
-                                radius="full"
-                                className="h-8 text-xs font-semibold bg-content1"
-                                startContent={
+                            <Tooltip content="Ver perfil">
+                                <Button
+                                    as={Link}
+                                    href={party.profileHref}
+                                    isIconOnly
+                                    size="sm"
+                                    variant="flat"
+                                    radius="full"
+                                    aria-label="Ver perfil"
+                                    className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
+                                >
                                     <Icon
                                         icon="material-symbols:account-circle-outline"
-                                        width={15}
+                                        width={17}
                                     />
-                                }
-                            >
-                                Perfil
-                            </Button>
+                                </Button>
+                            </Tooltip>
                         ) : null}
                     </div>
                 </div>
@@ -1187,59 +1156,73 @@ export function BookingDetailPreviewContent({
                                 Abrir en Maps
                             </Button>
                         ) : null}
-                        <Button
-                            size="sm"
-                            variant="bordered"
-                            radius="full"
-                            className="h-8 text-xs font-semibold bg-content1"
-                            startContent={
+                        <Tooltip content="Copiar dirección">
+                            <Button
+                                isIconOnly
+                                size="sm"
+                                variant="flat"
+                                radius="full"
+                                aria-label="Copiar dirección"
+                                className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
+                                onPress={() => {
+                                    const textToCopy = showCityLine
+                                        ? [addressLine, cityLine]
+                                              .filter(Boolean)
+                                              .join(", ")
+                                        : addressLine;
+                                    void navigator.clipboard.writeText(
+                                        textToCopy,
+                                    );
+                                    addToast({
+                                        title: "Ubicación copiada",
+                                        color: "success",
+                                    });
+                                }}
+                            >
                                 <Icon
                                     icon="material-symbols:content-copy-outline"
-                                    width={14}
+                                    width={15}
                                 />
-                            }
-                            onPress={() => {
-                                const textToCopy = showCityLine
-                                    ? [addressLine, cityLine]
-                                          .filter(Boolean)
-                                          .join(", ")
-                                    : addressLine;
-                                void navigator.clipboard.writeText(textToCopy);
-                                addToast({
-                                    title: "Ubicación copiada",
-                                    color: "success",
-                                });
-                            }}
-                        >
-                            Copiar dirección
-                        </Button>
-                        {booking.location_address || coords || showLiveGpsInMapModal ? (
-                            <Button
-                                size="sm"
-                                variant="bordered"
-                                radius="full"
-                                className="h-8 text-xs font-semibold bg-content1"
-                                onPress={() => setActiveModal("map")}
-                                startContent={
+                            </Button>
+                        </Tooltip>
+                        {booking.location_address ||
+                        coords ||
+                        showLiveGpsInMapModal ? (
+                            <Tooltip
+                                content={
+                                    showLiveGpsInMapModal
+                                        ? "Ver mapa y GPS en vivo"
+                                        : "Ver mapa del evento"
+                                }
+                            >
+                                <Button
+                                    isIconOnly
+                                    size="sm"
+                                    variant="flat"
+                                    radius="full"
+                                    aria-label={
+                                        showLiveGpsInMapModal
+                                            ? "Ver mapa y GPS en vivo"
+                                            : "Ver mapa del evento"
+                                    }
+                                    className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
+                                    onPress={() => setActiveModal("map")}
+                                >
                                     <Icon
                                         icon={
                                             showLiveGpsInMapModal
                                                 ? "material-symbols:share-location"
                                                 : "material-symbols:location-searching"
                                         }
-                                        width={15}
+                                        width={16}
                                         className={
                                             showLiveGpsInMapModal
                                                 ? "text-success"
                                                 : undefined
                                         }
                                     />
-                                }
-                            >
-                                {showLiveGpsInMapModal
-                                    ? "Mapa y GPS en vivo"
-                                    : "Ver mapa"}
-                            </Button>
+                                </Button>
+                            </Tooltip>
                         ) : null}
                         {waitingOwnChange ? (
                             <Button
@@ -1369,77 +1352,50 @@ export function BookingDetailPreviewContent({
                     </div>
                 )}
 
-                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-default-200/60">
-                    {!isMemberView ? (
-                        <Button
-                            size="sm"
-                            variant="bordered"
-                            radius="full"
-                            className="h-8 text-xs font-semibold bg-content1"
-                            onPress={() => setActiveModal("contract")}
-                            startContent={
-                                <Icon
-                                    icon="material-symbols:description-outline"
-                                    width={15}
-                                />
-                            }
-                        >
-                            Contrato y pagos
-                        </Button>
-                    ) : null}
-                    {!isMemberView && role === "musician" ? (
-                        <Button
-                            size="sm"
-                            variant="bordered"
-                            radius="full"
-                            className="h-8 text-xs font-semibold bg-content1"
-                            onPress={() => setActiveModal("team")}
-                            startContent={
-                                <Icon
-                                    icon="material-symbols:groups-outline"
-                                    width={16}
-                                />
-                            }
-                        >
-                            Equipo y reparto
-                        </Button>
-                    ) : null}
-                    {!isMemberView &&
+                {(!isMemberView &&
                     role === "musician" &&
-                    booking.status === "contract_pending" ? (
-                        <Button
-                            size="sm"
-                            color="primary"
-                            variant="flat"
-                            radius="full"
-                            className="h-8 text-xs font-semibold"
-                            onPress={handleCopyContractorPaymentLink}
-                            startContent={<Icon icon="lucide:link" width={14} />}
-                        >
-                            Copiar link de pago
-                        </Button>
-                    ) : null}
-                    {booking.complaint_status ? (
-                        <Button
-                            size="sm"
-                            color="danger"
-                            variant="flat"
-                            radius="full"
-                            className="h-8 text-xs font-semibold"
-                            onPress={() => setActiveModal("complaint")}
-                            startContent={
-                                <Icon
-                                    icon="material-symbols:report-outline"
-                                    width={15}
-                                />
-                            }
-                        >
-                            {complaintOpen
-                                ? "Responder queja"
-                                : "Ver disputa / liquidación"}
-                        </Button>
-                    ) : null}
-                </div>
+                    booking.status === "contract_pending") ||
+                booking.complaint_status ? (
+                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-default-200/60">
+                        {!isMemberView &&
+                        role === "musician" &&
+                        booking.status === "contract_pending" ? (
+                            <Button
+                                size="sm"
+                                color="primary"
+                                variant="flat"
+                                radius="full"
+                                className="h-8 text-xs font-semibold"
+                                onPress={handleCopyContractorPaymentLink}
+                                startContent={
+                                    <Icon icon="lucide:link" width={14} />
+                                }
+                            >
+                                Copiar link de pago
+                            </Button>
+                        ) : null}
+                        {booking.complaint_status ? (
+                            <Button
+                                size="sm"
+                                color="danger"
+                                variant="flat"
+                                radius="full"
+                                className="h-8 text-xs font-semibold"
+                                onPress={() => setActiveModal("complaint")}
+                                startContent={
+                                    <Icon
+                                        icon="material-symbols:report-outline"
+                                        width={15}
+                                    />
+                                }
+                            >
+                                {complaintOpen
+                                    ? "Responder queja"
+                                    : "Ver disputa / liquidación"}
+                            </Button>
+                        ) : null}
+                    </div>
+                ) : null}
             </div>
 
             {/* 5.5. Enlace rápido para que el cliente de contrata directa complete GPS, datos y firma */}
@@ -1536,55 +1492,165 @@ export function BookingDetailPreviewContent({
                 </div>
             ) : null}
 
-            {/* 6. Barra inferior de acciones con valor real (sin botón de redirección a otra página) */}
-            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-default-200/70">
-                <div className="flex flex-wrap items-center gap-2">
-                    {canCancel ? (
+            {/* 6. Barra inferior unificada: Herramientas del expediente + Menú «···» + Acción destacada */}
+            <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-2.5 border-t border-default-200/70">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {!isMemberView ? (
                         <Button
-                            color="danger"
-                            variant="bordered"
+                            variant="flat"
                             radius="full"
                             size="sm"
-                            onPress={onCancel}
-                            className="w-full sm:w-auto font-semibold border-danger/40"
-                        >
-                            Cancelar reserva
-                        </Button>
-                    ) : null}
-                    {canShareAchievement ? (
-                        <Button
-                            variant="bordered"
-                            radius="full"
-                            size="sm"
-                            onPress={() => setIsShareAchievementOpen(true)}
-                            className="w-full sm:w-auto font-semibold bg-content1"
+                            onPress={() => setActiveModal("contract")}
+                            className="font-semibold bg-default-100 hover:bg-default-200/80 text-foreground"
                             startContent={
                                 <Icon
-                                    icon="material-symbols:ios-share"
-                                    width={15}
+                                    icon="material-symbols:description-outline"
+                                    width={16}
                                 />
                             }
                         >
-                            Compartir logro
+                            Contrato y pagos
                         </Button>
                     ) : null}
-                    {confirmed ? (
+                    {!isMemberView && role === "musician" ? (
                         <Button
-                            variant="bordered"
+                            variant="flat"
                             radius="full"
                             size="sm"
-                            onPress={() => setActiveModal("share_guests")}
-                            className="w-full sm:w-auto font-semibold bg-content1"
+                            onPress={() => setActiveModal("team")}
+                            className="font-semibold bg-default-100 hover:bg-default-200/80 text-foreground"
                             startContent={
                                 <Icon
-                                    icon="material-symbols:share-outline"
-                                    width={15}
+                                    icon="material-symbols:groups-outline"
+                                    width={16}
                                 />
                             }
                         >
-                            Enlace invitados
+                            Equipo
                         </Button>
                     ) : null}
+                    {showReviewsSection ? (
+                        <Button
+                            variant="flat"
+                            radius="full"
+                            size="sm"
+                            onPress={() => setActiveModal("reviews")}
+                            className="font-semibold bg-default-100 hover:bg-default-200/80 text-foreground"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:kid-star-outline"
+                                    width={16}
+                                    className="text-warning"
+                                />
+                            }
+                        >
+                            {booking.status === "completed"
+                                ? "Reseñas"
+                                : "Calificar"}
+                        </Button>
+                    ) : null}
+
+                    {(() => {
+                        const moreItems: Array<{
+                            key: string;
+                            label: string;
+                            icon: string;
+                            danger?: boolean;
+                            onPress: () => void;
+                        }> = [];
+                        if (canSyncCalendar) {
+                            moreItems.push({
+                                key: "calendar",
+                                label: booking.calendar_event_id
+                                    ? "Google Calendar (sincronizado)"
+                                    : "Sincronizar con Google Calendar",
+                                icon: "lucide:calendar-sync",
+                                onPress: () => setIsCalendarSyncOpen(true),
+                            });
+                        }
+                        if (confirmed) {
+                            moreItems.push({
+                                key: "share_guests",
+                                label: "Enlace para invitados",
+                                icon: "material-symbols:share-outline",
+                                onPress: () => setActiveModal("share_guests"),
+                            });
+                        }
+                        if (canEditCommitment) {
+                            moreItems.push({
+                                key: "edit",
+                                label: "Editar fecha o lugar",
+                                icon: "lucide:pencil",
+                                onPress: () => setIsEditCommitmentOpen(true),
+                            });
+                        }
+                        if (canShareAchievement) {
+                            moreItems.push({
+                                key: "share_achievement",
+                                label: "Compartir logro en redes",
+                                icon: "material-symbols:ios-share",
+                                onPress: () => setIsShareAchievementOpen(true),
+                            });
+                        }
+                        if (canCancel) {
+                            moreItems.push({
+                                key: "cancel",
+                                label: "Cancelar reserva",
+                                icon: "material-symbols:cancel-outline",
+                                danger: true,
+                                onPress: onCancel,
+                            });
+                        }
+                        if (moreItems.length === 0) return null;
+                        return (
+                            <Dropdown placement="top-start">
+                                <DropdownTrigger>
+                                    <Button
+                                        isIconOnly
+                                        variant="flat"
+                                        radius="full"
+                                        size="sm"
+                                        aria-label="Más opciones de la reserva"
+                                        className="size-8 min-w-8 bg-default-100 hover:bg-default-200/80 text-default-700"
+                                    >
+                                        <Icon
+                                            icon="material-symbols:more-horiz"
+                                            width={18}
+                                        />
+                                    </Button>
+                                </DropdownTrigger>
+                                <DropdownMenu
+                                    aria-label="Acciones adicionales de la reserva"
+                                    items={moreItems}
+                                >
+                                    {(menuItem) => (
+                                        <DropdownItem
+                                            key={menuItem.key}
+                                            color={
+                                                menuItem.danger
+                                                    ? "danger"
+                                                    : "default"
+                                            }
+                                            className={
+                                                menuItem.danger
+                                                    ? "text-danger"
+                                                    : undefined
+                                            }
+                                            startContent={
+                                                <Icon
+                                                    icon={menuItem.icon}
+                                                    width={16}
+                                                />
+                                            }
+                                            onPress={menuItem.onPress}
+                                        >
+                                            {menuItem.label}
+                                        </DropdownItem>
+                                    )}
+                                </DropdownMenu>
+                            </Dropdown>
+                        );
+                    })()}
                 </div>
 
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
@@ -1742,6 +1808,32 @@ export function BookingDetailPreviewContent({
                             Finalizar presentación
                         </Button>
                     ) : null}
+
+                    {!memberPending &&
+                    !(complaintOpen && !isMemberView) &&
+                    !hasPendingChanges &&
+                    !canMusicianQuote &&
+                    !canContractorPreConfirmAction &&
+                    !canQuickStartShow &&
+                    !canQuickCompleteShow &&
+                    canShareAchievement ? (
+                        <Button
+                            color="primary"
+                            variant="flat"
+                            radius="full"
+                            size="sm"
+                            onPress={() => setIsShareAchievementOpen(true)}
+                            className="font-bold"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:ios-share"
+                                    width={16}
+                                />
+                            }
+                        >
+                            Compartir logro
+                        </Button>
+                    ) : null}
                 </div>
             </div>
 
@@ -1777,6 +1869,9 @@ export function BookingDetailPreviewContent({
                 musicianName={
                     booking.musician_name?.trim() || "Agrupación Musical"
                 }
+                musicianId={booking.musician_id}
+                musicianImageUrl={booking.musician_image_url}
+                bookingStatus={booking.status}
                 eventType={formatEventTitle(booking.event_type)}
                 eventDate={booking.event_date}
                 startTime={booking.start_time}
