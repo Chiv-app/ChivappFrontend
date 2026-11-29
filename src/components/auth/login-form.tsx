@@ -56,7 +56,10 @@ export default function LoginForm({
             if (!loggedIn.is_verified && !loggedIn.is_ensemble_member) {
                 destination = "/musician/onboarding";
             } else {
-                if (destination === "/musician/onboarding" && (loggedIn.is_verified || loggedIn.is_ensemble_member)) {
+                if (
+                    destination === "/musician/onboarding" &&
+                    (loggedIn.is_verified || loggedIn.is_ensemble_member)
+                ) {
                     destination = "/musician/bookings";
                 } else if (destination === "/") {
                     destination = "/musician/bookings";
@@ -117,13 +120,18 @@ export default function LoginForm({
             const res = await resendVerificationEmail(email.trim());
             addToast({
                 title: "Correo enviado",
-                description: res.message || "Revisa tu bandeja de entrada para confirmar tu correo.",
+                description:
+                    res.message ||
+                    "Revisa tu bandeja de entrada para confirmar tu correo.",
                 color: "success",
             });
         } catch (err) {
             addToast({
                 title: "No se pudo reenviar",
-                description: err instanceof ApiError ? err.message : "Intenta nuevamente en unos minutos.",
+                description:
+                    err instanceof ApiError
+                        ? err.message
+                        : "Intenta nuevamente en unos minutos.",
                 color: "danger",
             });
         } finally {
@@ -174,9 +182,12 @@ export default function LoginForm({
     }
 
     return (
-        <div className="flex flex-col gap-4">
+        <div className="flex flex-col gap-4 w-full">
             {oauthError ? (
-                <p role="alert" className="text-sm text-danger-text rounded-xl bg-danger/10 px-3 py-2 leading-relaxed">
+                <p
+                    role="alert"
+                    className="w-full text-sm text-danger-text rounded-xl bg-danger/10 border border-danger/20 px-3.5 py-2.5 leading-relaxed"
+                >
                     {oauthError === "google_not_configured"
                         ? "El inicio de sesión con Google no está disponible en este momento. Puedes ingresar con tu correo y contraseña."
                         : oauthError === "access_denied"
@@ -198,38 +209,45 @@ export default function LoginForm({
             {step === "email" && (
                 <>
                     <SocialAuthButtons intent="login" />
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-3 w-full">
                         <Divider className="flex-1" />
                         <span className="text-xs font-medium text-default-500">
                             O con correo
                         </span>
                         <Divider className="flex-1" />
                     </div>
-                    <Form onSubmit={handleEmailSubmit} className="flex flex-col gap-4 w-full" validationBehavior="native">
+                    <Form
+                        onSubmit={handleEmailSubmit}
+                        className="flex flex-col items-stretch gap-4 w-full"
+                        validationBehavior="native"
+                    >
                         <Input
                             label="Correo electrónico"
                             labelPlacement="outside"
                             placeholder="correo@ejemplo.com"
                             type="email"
                             variant="bordered"
-                            radius="md"
+                            radius="lg"
                             size="lg"
                             value={email}
                             onValueChange={setEmail}
                             isRequired
                             autoComplete="email"
-                            startContent={<Icon icon="lucide:mail" className="text-default-400" width={18} />}
-                            classNames={{
-                                ...UI.authInput,
-                                inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                            }}
+                            startContent={
+                                <Icon
+                                    icon="lucide:mail"
+                                    className="text-default-400 shrink-0"
+                                    width={18}
+                                />
+                            }
+                            classNames={UI.authInput}
                         />
                         <Button
                             type="submit"
                             color="primary"
-                            radius="full"
+                            radius="lg"
                             size="lg"
-                            className="font-bold shadow-lg w-full mt-2 hover:opacity-90 transition-opacity"
+                            className="font-bold shadow-soft w-full mt-1 hover:opacity-90 transition-opacity"
                             isLoading={isSubmitting}
                         >
                             Continuar
@@ -239,12 +257,35 @@ export default function LoginForm({
             )}
 
             {step === "password" && (
-                <Form onSubmit={handlePasswordSubmit} className="flex flex-col gap-4 w-full" validationBehavior="native">
-                    <p className="text-sm text-default-500 mb-2">Ingresa tu contraseña para <b>{email}</b></p>
+                <Form
+                    onSubmit={handlePasswordSubmit}
+                    className="flex flex-col items-stretch gap-4 w-full"
+                    validationBehavior="native"
+                >
+                    <div className="w-full flex items-center justify-between gap-2 rounded-xl border border-default-200/80 bg-default-50/80 px-3.5 py-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <Icon
+                                icon="lucide:mail"
+                                className="text-primary shrink-0"
+                                width={16}
+                            />
+                            <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
+                                {email}
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setStep("email")}
+                            className="text-xs font-bold text-primary-text hover:underline shrink-0"
+                        >
+                            Cambiar correo
+                        </button>
+                    </div>
+
                     {unverifiedEmailError ? (
                         <div
                             role="alert"
-                            className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-default-700 flex flex-col gap-2"
+                            className="w-full rounded-xl border border-warning/40 bg-warning/10 p-3.5 text-xs text-default-700 flex flex-col gap-2"
                         >
                             <p className="font-semibold text-warning-text">
                                 Debes confirmar tu correo electrónico antes de ingresar con contraseña.
@@ -273,44 +314,43 @@ export default function LoginForm({
                             </div>
                         </div>
                     ) : null}
+
                     <PasswordInput
                         label="Contraseña"
                         labelPlacement="outside"
-                        placeholder="Contraseña"
+                        placeholder="Ingresa tu contraseña"
                         variant="bordered"
-                        radius="md"
+                        radius="lg"
                         size="lg"
                         value={password}
                         onValueChange={setPassword}
                         isRequired
                         autoComplete="current-password"
-                        startContent={<Icon icon="lucide:lock" className="text-default-400" width={18} />}
-                        classNames={{
-                            ...UI.authInput,
-                            inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                        }}
+                        startContent={
+                            <Icon
+                                icon="lucide:lock"
+                                className="text-default-400 shrink-0"
+                                width={18}
+                            />
+                        }
+                        classNames={UI.authInput}
                     />
-                    <div className="flex justify-between items-center mt-1">
-                        <button
-                            type="button"
-                            onClick={() => setStep("email")}
-                            className="min-h-11 inline-flex items-center text-sm text-default-500 hover:text-foreground transition-colors"
-                        >
-                            Cambiar correo
-                        </button>
+
+                    <div className="w-full flex items-center justify-end -mt-1">
                         <Link
                             href="/forgot-password"
-                            className="min-h-11 inline-flex items-center text-sm text-primary-text hover:opacity-80 transition-colors"
+                            className="text-xs font-semibold text-primary-text hover:underline"
                         >
                             ¿Olvidaste tu contraseña?
                         </Link>
                     </div>
+
                     <Button
                         type="submit"
                         color="primary"
-                        radius="full"
+                        radius="lg"
                         size="lg"
-                        className="font-bold shadow-lg w-full mt-2 hover:opacity-90 transition-opacity"
+                        className="font-bold shadow-soft w-full mt-1 hover:opacity-90 transition-opacity"
                         isLoading={isSubmitting}
                     >
                         Ingresar
@@ -319,29 +359,36 @@ export default function LoginForm({
             )}
 
             {step === "otp" && (
-                <Form onSubmit={handleOtpSubmit} className="flex flex-col gap-4 w-full" validationBehavior="native">
-                    <p className="text-sm text-default-500 mb-2">
-                        Si <b>{email}</b> tiene una cuenta, te enviamos un código. Ingrésalo para continuar.
+                <Form
+                    onSubmit={handleOtpSubmit}
+                    className="flex flex-col items-stretch gap-4 w-full"
+                    validationBehavior="native"
+                >
+                    {/* Cuenta seleccionada + acción Cambiar correo alineada */}
+                    <div className="w-full flex items-center justify-between gap-2 rounded-xl border border-default-200/80 bg-default-50/80 px-3.5 py-2.5">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <Icon
+                                icon="lucide:mail"
+                                className="text-primary shrink-0"
+                                width={16}
+                            />
+                            <span className="text-xs sm:text-sm font-semibold text-foreground truncate">
+                                {email}
+                            </span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setStep("email")}
+                            className="text-xs font-bold text-primary-text hover:underline shrink-0"
+                        >
+                            Cambiar correo
+                        </button>
+                    </div>
+
+                    <p className="w-full text-xs sm:text-sm text-default-600 leading-relaxed">
+                        Si <strong className="text-foreground">{email}</strong> tiene una cuenta, te enviamos un código de 6 dígitos. Ingrésalo para continuar.
                     </p>
-                    <p className="text-xs text-default-500 -mt-2">
-                        ¿Aún no tienes cuenta?{" "}
-                        {onSwitchToRegister ? (
-                            <button
-                                type="button"
-                                onClick={onSwitchToRegister}
-                                className="font-semibold text-primary-text underline underline-offset-2"
-                            >
-                                Crear cuenta
-                            </button>
-                        ) : (
-                            <Link
-                                href="/register"
-                                className="font-semibold text-primary-text underline underline-offset-2"
-                            >
-                                Crear cuenta
-                            </Link>
-                        )}
-                    </p>
+
                     <Input
                         label="Código de verificación"
                         labelPlacement="outside"
@@ -350,43 +397,66 @@ export default function LoginForm({
                         inputMode="numeric"
                         maxLength={6}
                         variant="bordered"
-                        radius="md"
+                        radius="lg"
                         size="lg"
                         value={otp}
                         onValueChange={setOtp}
                         isRequired
                         autoComplete="one-time-code"
-                        startContent={<Icon icon="lucide:key" className="text-default-400" width={18} />}
-                        classNames={{
-                            ...UI.authInput,
-                            inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                        }}
+                        startContent={
+                            <Icon
+                                icon="lucide:key-round"
+                                className="text-default-400 shrink-0"
+                                width={18}
+                            />
+                        }
+                        classNames={UI.authInput}
                     />
+
                     <Button
                         type="submit"
                         color="primary"
-                        radius="full"
+                        radius="lg"
                         size="lg"
-                        className="font-bold shadow-lg w-full mt-2 hover:opacity-90 transition-opacity"
+                        className="font-bold shadow-soft w-full mt-1 hover:opacity-90 transition-opacity"
                         isLoading={isSubmitting}
                     >
                         Verificar e ingresar
                     </Button>
-                    <div className="flex flex-col items-center gap-1 mt-2">
+
+                    {/* Barra inferior simétrica y perfectamente alineada */}
+                    <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-default-200/60">
                         <button
                             type="button"
                             onClick={() => setStep("password")}
-                            className="min-h-11 inline-flex items-center text-sm text-primary hover:opacity-80 transition-colors"
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-text hover:underline transition-colors"
                         >
+                            <Icon icon="lucide:lock" width={14} />
                             Usar mi contraseña en su lugar
                         </button>
-                        <button
-                            type="button"
-                            onClick={() => setStep("email")}
-                            className="min-h-11 inline-flex items-center text-sm text-default-500 hover:text-foreground transition-colors"
-                        >
-                            Cambiar correo
-                        </button>
+
+                        {onSwitchToRegister ? (
+                            <button
+                                type="button"
+                                onClick={onSwitchToRegister}
+                                className="text-xs text-default-500 hover:text-foreground transition-colors"
+                            >
+                                ¿Sin cuenta?{" "}
+                                <span className="font-semibold text-primary-text underline underline-offset-2">
+                                    Crear cuenta
+                                </span>
+                            </button>
+                        ) : (
+                            <Link
+                                href="/register"
+                                className="text-xs text-default-500 hover:text-foreground transition-colors"
+                            >
+                                ¿Sin cuenta?{" "}
+                                <span className="font-semibold text-primary-text underline underline-offset-2">
+                                    Crear cuenta
+                                </span>
+                            </Link>
+                        )}
                     </div>
                 </Form>
             )}

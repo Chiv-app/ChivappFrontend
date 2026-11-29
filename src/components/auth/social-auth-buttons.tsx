@@ -18,21 +18,18 @@ export default function SocialAuthButtons({
     className = "",
 }: Props) {
     return (
-        <div className={`flex flex-col gap-2 ${className}`}>
+        <div className={`flex flex-col gap-2 w-full ${className}`}>
             <Button
                 as="a"
                 href={oauthStartUrl("google", intent)}
                 variant="bordered"
-                radius="md"
+                radius="lg"
                 size="lg"
-                className="font-bold border-default-200/50 bg-transparent shadow-none text-foreground hover:bg-content2 transition-colors w-full"
+                className="font-semibold border-default-300/90 dark:border-default-200 bg-content1 shadow-xs text-foreground hover:bg-default-100/80 transition-colors w-full"
                 startContent={<Icon icon="logos:google-icon" width={18} />}
             >
                 Continuar con Google
             </Button>
-            
         </div>
     );
 }
-
-

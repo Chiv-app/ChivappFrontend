@@ -183,12 +183,12 @@ export default function RegisterForm({
                 </span>
                 <Divider className="flex-1" />
             </div>
-            <Form onSubmit={handleSubmit} className="flex flex-col gap-4 w-full" validationBehavior="native">
+            <Form onSubmit={handleSubmit} className="flex flex-col items-stretch gap-4 w-full" validationBehavior="native">
                 {formAlert ? (
                     <div
                         role="alert"
                         aria-live="polite"
-                        className="flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-danger-text shadow-sm"
+                        className="w-full flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-danger-text shadow-sm"
                     >
                         <Icon icon="solar:danger-triangle-bold" className="mt-0.5 text-lg shrink-0 text-danger-text" />
                         <div className="flex-1 text-sm">
@@ -201,7 +201,7 @@ export default function RegisterForm({
                 <div
                     role="group"
                     aria-label="Tipo de cuenta"
-                    className="flex bg-transparent border border-default-200/50 p-1 rounded-md w-full"
+                    className="grid grid-cols-2 gap-1 bg-default-100/80 border border-default-200/80 p-1 rounded-xl w-full"
                 >
                     <button
                         type="button"
@@ -211,9 +211,9 @@ export default function RegisterForm({
                             setPasswordError("");
                             setFormAlert(null);
                         }}
-                        className={`flex-1 flex items-center justify-center gap-2 min-h-11 rounded-sm text-xs font-semibold transition-colors ${role === "contractor" ? "bg-default-200/60 text-foreground shadow-md" : "text-default-500 hover:text-default-700"}`}
+                        className={`flex items-center justify-center gap-2 min-h-10 rounded-lg text-xs font-bold transition-all ${role === "contractor" ? "bg-content1 text-foreground shadow-sm border border-default-200/70" : "text-default-500 hover:text-foreground"}`}
                     >
-                        <Icon icon="lucide:party-popper" /> Busco músicos
+                        <Icon icon="lucide:party-popper" width={15} /> Busco músicos
                     </button>
                     <button
                         type="button"
@@ -223,9 +223,9 @@ export default function RegisterForm({
                             setPasswordError("");
                             setFormAlert(null);
                         }}
-                        className={`flex-1 flex items-center justify-center gap-2 min-h-11 rounded-sm text-xs font-semibold transition-colors ${role === "musician" ? "bg-default-200/60 text-foreground shadow-md" : "text-default-500 hover:text-default-700"}`}
+                        className={`flex items-center justify-center gap-2 min-h-10 rounded-lg text-xs font-bold transition-all ${role === "musician" ? "bg-content1 text-foreground shadow-sm border border-default-200/70" : "text-default-500 hover:text-foreground"}`}
                     >
-                        <Icon icon="lucide:music" /> Soy músico
+                        <Icon icon="lucide:music" width={15} /> Soy músico
                     </button>
                 </div>
 
@@ -235,7 +235,7 @@ export default function RegisterForm({
                     placeholder="correo@ejemplo.com"
                     type="email"
                     variant="bordered"
-                    radius="md"
+                    radius="lg"
                     size="lg"
                     value={email}
                     onValueChange={(val) => {
@@ -244,11 +244,8 @@ export default function RegisterForm({
                     }}
                     isRequired
                     autoComplete="email"
-                    startContent={<Icon icon="lucide:mail" className="text-default-400" width={18} />}
-                    classNames={{
-                        ...UI.authInput,
-                        inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                    }}
+                    startContent={<Icon icon="lucide:mail" className="text-default-400 shrink-0" width={18} />}
+                    classNames={UI.authInput}
                 />
 
                 {role === "contractor" && (
@@ -259,7 +256,7 @@ export default function RegisterForm({
                             placeholder="Nombre y apellido"
                             type="text"
                             variant="bordered"
-                            radius="md"
+                            radius="lg"
                             size="lg"
                             value={fullname}
                             onValueChange={(val) => {
@@ -268,11 +265,8 @@ export default function RegisterForm({
                             }}
                             isRequired
                             autoComplete="name"
-                            startContent={<Icon icon="lucide:user" className="text-default-400" width={18} />}
-                            classNames={{
-                                ...UI.authInput,
-                                inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                            }}
+                            startContent={<Icon icon="lucide:user" className="text-default-400 shrink-0" width={18} />}
+                            classNames={UI.authInput}
                         />
                         <Input
                             label="Número de celular"
@@ -281,7 +275,7 @@ export default function RegisterForm({
                             type="tel"
                             inputMode="tel"
                             variant="bordered"
-                            radius="md"
+                            radius="lg"
                             size="lg"
                             value={phone}
                             onValueChange={(val) => {
@@ -290,11 +284,8 @@ export default function RegisterForm({
                             }}
                             isRequired
                             autoComplete="tel"
-                            startContent={<Icon icon="lucide:phone" className="text-default-400" width={18} />}
-                            classNames={{
-                                ...UI.authInput,
-                                inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                            }}
+                            startContent={<Icon icon="lucide:phone" className="text-default-400 shrink-0" width={18} />}
+                            classNames={UI.authInput}
                         />
                     </>
                 )}
@@ -304,7 +295,7 @@ export default function RegisterForm({
                     labelPlacement="outside"
                     placeholder="Crea una contraseña"
                     variant="bordered"
-                    radius="md"
+                    radius="lg"
                     size="lg"
                     value={password}
                     onValueChange={(val) => {
@@ -314,11 +305,8 @@ export default function RegisterForm({
                     }}
                     isRequired
                     autoComplete="new-password"
-                    startContent={<Icon icon="lucide:lock" className="text-default-400" width={18} />}
-                    classNames={{
-                        ...UI.authInput,
-                        inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                    }}
+                    startContent={<Icon icon="lucide:lock" className="text-default-400 shrink-0" width={18} />}
+                    classNames={UI.authInput}
                 />
 
                 <PasswordInput
@@ -326,7 +314,7 @@ export default function RegisterForm({
                     labelPlacement="outside"
                     placeholder="Repite tu contraseña"
                     variant="bordered"
-                    radius="md"
+                    radius="lg"
                     size="lg"
                     value={confirmPassword}
                     onValueChange={(val) => {
@@ -342,11 +330,8 @@ export default function RegisterForm({
                             ? "Las contraseñas no coinciden"
                             : passwordError
                     }
-                    startContent={<Icon icon="lucide:lock" className="text-default-400" width={18} />}
-                    classNames={{
-                        ...UI.authInput,
-                        inputWrapper: "bg-transparent border-default-200/50 shadow-none",
-                    }}
+                    startContent={<Icon icon="lucide:lock" className="text-default-400 shrink-0" width={18} />}
+                    classNames={UI.authInput}
                 />
 
                 <PasswordRequirementsChecklist
@@ -383,16 +368,16 @@ export default function RegisterForm({
                 <Button
                     type="submit"
                     color="primary"
-                    radius="full"
+                    radius="lg"
                     size="lg"
-                    className="font-bold shadow-lg w-full mt-2 hover:opacity-90 transition-opacity"
+                    className="font-bold shadow-soft w-full mt-1 hover:opacity-90 transition-opacity"
                     isLoading={isSubmitting}
                     isDisabled={!acceptedTerms || !passwordEvaluation.isValid}
                 >
                     Crear cuenta gratis
                 </Button>
                 {(!acceptedTerms || !passwordEvaluation.isValid) && (
-                    <p className="text-xs text-default-500 text-center">
+                    <p className="w-full text-xs text-default-500 text-center">
                         {!passwordEvaluation.isValid && !acceptedTerms
                             ? "Completa los requisitos de contraseña y acepta los términos para activar el botón."
                             : !passwordEvaluation.isValid

@@ -50,63 +50,77 @@ export default function AuthModal({
             placement="center"
             hideCloseButton
             classNames={{
-                base: "mx-2 sm:mx-auto max-w-[calc(100vw-1rem)] sm:max-w-[1000px] rounded-[2.5rem] border border-default-200/60 shadow-2xl bg-content1 max-h-[calc(100dvh-4rem)] sm:max-h-[92dvh] overflow-hidden",
+                base: "mx-2 sm:mx-auto max-w-[calc(100vw-1rem)] sm:max-w-[960px] rounded-[2rem] sm:rounded-[2.25rem] border-0 outline-none ring-0 shadow-2xl bg-transparent max-h-[calc(100dvh-2rem)] sm:max-h-[92dvh] overflow-hidden",
                 wrapper: "items-end sm:items-center",
-                body: "p-0",
+                body: "p-0 overflow-y-auto",
                 header: "hidden",
             }}
         >
             <ModalContent>
                 {(onClose) => (
                     <ModalBody className="p-0">
-                        <div className="flex flex-col sm:flex-row w-full min-h-[600px]">
+                        <div className="flex flex-col sm:flex-row w-full min-h-[580px] rounded-[2rem] sm:rounded-[2.25rem] overflow-hidden bg-content1">
                             {/* Left Column (Brand/Info) */}
-                            <div className="hidden sm:flex flex-col justify-between w-[440px] shrink-0 bg-[#0B1221] text-white p-10 relative overflow-hidden">
-                                <div className="absolute inset-0 bg-gradient-to-br from-[#0a1930] to-[#0B1221] opacity-50 pointer-events-none" />
+                            <div className="hidden sm:flex flex-col justify-between w-[420px] shrink-0 bg-[#0B1221] text-white p-10 relative overflow-hidden">
+                                <div className="absolute inset-0 bg-gradient-to-br from-[#0e2240] via-[#0B1221] to-[#070c17] opacity-80 pointer-events-none" />
 
                                 <div className="relative z-10 flex-1 flex flex-col justify-center">
-                                    <AppLogo height={32} className="mb-8" color="white" priority />
+                                    <AppLogo height={30} className="mb-8 self-start" color="white" priority />
 
-                                    <h2 className="text-5xl font-extrabold leading-[1.1] mb-6 text-white tracking-tight flex flex-col gap-2">
-                                        <span>Encuentra la música</span>
+                                    <h2 className="text-[2.65rem] font-extrabold leading-[1.12] mb-5 text-white tracking-tight flex flex-col gap-1">
+                                        <span>Encuentra la</span>
+                                        <span>música</span>
                                         <RotatingText />
                                         <span>para tu evento</span>
                                     </h2>
 
-                                    <p className="text-[1.05rem] text-white/80 leading-relaxed font-medium">
+                                    <p className="text-[0.95rem] text-white/75 leading-relaxed font-medium max-w-[34ch]">
                                         Conecta de inmediato con agrupaciones y solistas verificados, cotizaciones claras y pago protegido.
                                     </p>
                                 </div>
 
-                                <div className="relative z-10 mt-12 bg-[#131F33]/80 border border-white/5 rounded-2xl p-5 backdrop-blur-md">
-                                    <div className="flex items-center gap-2 mb-4">
-                                        <Icon icon="lucide:shield-check" className="text-cyan-400 text-lg" />
-                                        <span className="text-xs font-bold text-white/80">Integraciones oficiales</span>
-                                        <span className="text-xs font-bold text-cyan-400 ml-auto">100% seguro</span>
+                                <div className="relative z-10 mt-10 bg-[#131F33]/90 border border-white/10 rounded-2xl p-4 backdrop-blur-md">
+                                    <div className="flex items-center justify-between gap-2 mb-3">
+                                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85">
+                                            <Icon icon="lucide:shield-check" className="text-cyan-400 text-base shrink-0" />
+                                            Integraciones oficiales
+                                        </span>
+                                        <span className="text-[11px] font-bold text-cyan-400 bg-cyan-400/10 border border-cyan-400/20 px-2 py-0.5 rounded-full">
+                                            100% seguro
+                                        </span>
                                     </div>
-                                    <div className="flex items-center gap-6">
-                                        <Icon icon="thesvg-color:mercado-pago" height={20} />
-                                        <Icon icon="logos:google-calendar" height={22} />
-                                        <Icon icon="logos:whatsapp-icon" height={24} />
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] border border-white/[0.06] py-2 px-2.5">
+                                            <Icon icon="thesvg-color:mercado-pago" height={18} />
+                                            <span className="text-[11px] font-medium text-white/75 truncate">Mercado Pago</span>
+                                        </div>
+                                        <div className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] border border-white/[0.06] py-2 px-2.5">
+                                            <Icon icon="logos:google-calendar" height={16} />
+                                            <span className="text-[11px] font-medium text-white/75 truncate">Calendar</span>
+                                        </div>
+                                        <div className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] border border-white/[0.06] py-2 px-2.5">
+                                            <Icon icon="logos:whatsapp-icon" height={17} />
+                                            <span className="text-[11px] font-medium text-white/75 truncate">WhatsApp</span>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
                             {/* Right Column (Form) */}
-                            <div className="flex-1 flex flex-col justify-center p-6 sm:p-10 relative">
+                            <div className="flex-1 flex flex-col justify-center p-6 sm:p-10 relative bg-content1">
                                 <button
                                     type="button"
                                     aria-label="Cerrar"
                                     onClick={onClose}
-                                    className="absolute top-4 right-4 min-w-11 min-h-11 flex items-center justify-center text-default-500 hover:text-foreground hover:bg-default-100 rounded-full transition-colors"
+                                    className="absolute top-4 right-4 size-10 flex items-center justify-center text-default-500 hover:text-foreground hover:bg-default-100 rounded-full transition-colors"
                                 >
                                     <Icon icon="lucide:x" width={20} />
                                 </button>
 
-                                <div className="w-full max-w-sm mx-auto">
-                                    <div className="flex items-center justify-between mb-8 gap-2">
-                                        <div>
-                                            <h3 className="text-2xl font-bold tracking-tight text-foreground">
+                                <div className="w-full max-w-[380px] mx-auto pt-4 sm:pt-0">
+                                    <div className="flex items-start justify-between gap-3 mb-6">
+                                        <div className="min-w-0">
+                                            <h3 className="text-2xl font-extrabold tracking-tight text-foreground leading-tight">
                                                 {isLogin ? "Iniciar sesión" : "Crear cuenta"}
                                             </h3>
                                             <p className="text-sm text-default-500 mt-1">
@@ -116,7 +130,7 @@ export default function AuthModal({
                                         <button
                                             type="button"
                                             onClick={() => onSwitchMode(isLogin ? "register" : "login")}
-                                            className="min-h-11 inline-flex items-center text-sm font-bold text-primary-text hover:underline hover:bg-primary/15 transition-colors bg-primary/10 px-3 py-1.5 rounded-lg shrink-0"
+                                            className="mt-0.5 inline-flex items-center justify-center text-xs font-bold text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/20 px-3.5 py-2 rounded-xl transition-colors shrink-0"
                                         >
                                             {isLogin ? "Crear cuenta" : "Iniciar sesión"}
                                         </button>
