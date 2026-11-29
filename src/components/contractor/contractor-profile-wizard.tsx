@@ -278,15 +278,18 @@ export default function ContractorProfileWizard() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <Input
                             label="Nombre completo"
+                            labelPlacement="outside"
                             placeholder="Ej. Juan Pérez Gómez"
                             value={fullname}
                             onValueChange={setFullname}
                             variant="bordered"
+                            radius="lg"
                             isRequired
                             description="Nombre de la persona o entidad que realiza las contrataciones"
                         />
                         <Input
                             label="Nombre de usuario (opcional)"
+                            labelPlacement="outside"
                             placeholder="Ej. juan-perez"
                             description={usernameCheck ? usernameCheck.message : "Identificador único para tu perfil público."}
                             color={usernameCheck ? (usernameCheck.available ? "success" : "danger") : "default"}
@@ -297,30 +300,42 @@ export default function ContractorProfileWizard() {
                                 setUsername(sanitized);
                             }}
                             variant="bordered"
+                            radius="lg"
                         />
                         <Input
                             label="Correo electrónico"
+                            labelPlacement="outside"
                             value={email || user?.email || ""}
                             variant="bordered"
+                            radius="lg"
                             isReadOnly
                             description="Correo vinculado a tu cuenta"
                         />
                         <Input
                             label="Teléfono"
+                            labelPlacement="outside"
                             placeholder="Ej. +51 999 888 777"
                             value={phone}
                             onValueChange={setPhone}
                             variant="bordered"
+                            radius="lg"
                             description="Para coordinaciones de eventos y contacto directo"
                         />
                         <Select
                             label="Tipo de documento"
+                            labelPlacement="outside"
                             selectedKeys={[documentType]}
                             onSelectionChange={(keys) => {
                                 const value = Array.from(keys)[0]?.toString();
                                 if (value) setDocumentType(value);
                             }}
                             variant="bordered"
+                            radius="lg"
+                            listboxProps={{
+                                itemClasses: {
+                                    base: "rounded-xl data-[hover=true]:bg-primary/10 data-[hover=true]:text-foreground data-[selectable=true]:focus:bg-primary/10 data-[selected=true]:bg-primary/15 data-[selected=true]:text-primary-text data-[selected=true]:font-semibold",
+                                },
+                            }}
                         >
                             <SelectItem key="DNI">DNI</SelectItem>
                             <SelectItem key="CE">Carnet de extranjería</SelectItem>
@@ -328,34 +343,42 @@ export default function ContractorProfileWizard() {
                         </Select>
                         <Input
                             label="Número de documento"
+                            labelPlacement="outside"
                             placeholder="Ej. 71234567"
                             value={documentNumber}
                             onValueChange={setDocumentNumber}
                             variant="bordered"
+                            radius="lg"
                             isRequired
                         />
                         <Input
                             label="Ciudad"
+                            labelPlacement="outside"
                             placeholder="Ej. Lima"
                             value={city}
                             onValueChange={setCity}
                             variant="bordered"
+                            radius="lg"
                             isRequired
                         />
                         <Input
                             label="Dirección"
+                            labelPlacement="outside"
                             placeholder="Ej. Av. Principal 123, Miraflores"
                             value={address}
                             onValueChange={setAddress}
                             variant="bordered"
+                            radius="lg"
                             isRequired
                         />
                         <Textarea
                             label="Notas adicionales (opcional)"
+                            labelPlacement="outside"
                             placeholder="Ej. Organizador frecuente de eventos familiares y corporativos..."
                             value={bio}
                             onValueChange={setBio}
                             variant="bordered"
+                            radius="lg"
                             className="md:col-span-2"
                         />
                         <div className="md:col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl border border-default-200/80 bg-default-50/50 mt-1">
@@ -578,9 +601,11 @@ export default function ContractorProfileWizard() {
                         <CardBody className="p-6">{renderStepContent()}</CardBody>
                     </Card>
 
-                    <div className="sticky bottom-[calc(var(--bottom-nav-h,0px)+1rem)] lg:bottom-4 z-20 rounded-4xl border border-default-200/70 bg-content1/90 backdrop-blur-xl p-4 shadow-elevated flex flex-wrap items-center justify-between gap-3">
+                    <div className="sticky bottom-[calc(var(--bottom-nav-h,0px)+1rem)] lg:bottom-4 z-20 rounded-3xl border border-default-200/70 bg-content1/90 backdrop-blur-xl p-4 shadow-elevated flex flex-wrap items-center justify-between gap-3">
                         <Button
-                            variant="flat"
+                            variant="light"
+                            radius="full"
+                            className="font-medium text-default-600"
                             isDisabled={activeStep === 0 && !canReturnToPreview}
                             onPress={() => {
                                 if (canReturnToPreview) {
@@ -600,6 +625,8 @@ export default function ContractorProfileWizard() {
                         <div className="flex flex-wrap gap-2">
                             <Button
                                 variant="bordered"
+                                radius="full"
+                                className="font-semibold border-default-300"
                                 isLoading={isSaving}
                                 isDisabled={isSubmitting}
                                 onPress={() => handleSave()}
@@ -610,6 +637,8 @@ export default function ContractorProfileWizard() {
                             {!isLastStep && !isEditMode ? (
                                 <Button
                                     color="primary"
+                                    radius="full"
+                                    className="font-bold shadow-soft px-5"
                                     isLoading={isSaving}
                                     isDisabled={!isCurrentStepComplete}
                                     onPress={handleNext}

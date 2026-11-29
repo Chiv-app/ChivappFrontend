@@ -193,7 +193,9 @@ export default function RoleDashboardShell({
         pathname.startsWith("/musician/members") ||
         pathname.startsWith("/musician/payouts") ||
         pathname.startsWith("/musician/earnings") ||
-        pathname.startsWith("/musician/reports");
+        pathname.startsWith("/musician/reports") ||
+        pathname.startsWith("/contractor/bookings") ||
+        pathname.startsWith("/contractor/calendar");
 
     const activeHubSubItems = useMemo(() => {
         if (!activeHub?.subItems || isBookingDetailRoute || hasEmbeddedSubNav)
@@ -407,7 +409,12 @@ export default function RoleDashboardShell({
                         aria-label="Navegación rápida del panel"
                         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-content1/95 backdrop-blur-xl border-t border-default-200/80 px-2 py-1.5 shadow-[0_-4px_20px_rgb(0,0,0,0.06)]"
                     >
-                        <ul className="grid grid-cols-5 gap-1 max-w-md mx-auto">
+                        <ul
+                            className="grid gap-1 max-w-md mx-auto"
+                            style={{
+                                gridTemplateColumns: `repeat(${Math.max(1, mobileBottomItems.length + (mobileOverflowItems.length > 0 ? 1 : 0))}, minmax(0, 1fr))`,
+                            }}
+                        >
                             {mobileBottomItems.map((item) => (
                                 <li key={item.href} className="min-w-0">
                                     {item.locked ? (

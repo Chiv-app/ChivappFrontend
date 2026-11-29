@@ -14,6 +14,10 @@ import {
 import { Icon } from "@iconify/react";
 import CancelBookingModal from "@/components/booking/cancel-booking-modal";
 import {
+    CONTRACTOR_AGENDA_SUB_NAV,
+    DashboardModuleHeader,
+} from "@/components/dashboard/dashboard-module-header";
+import {
     BookingAgendaListItem,
     BookingDetailPreviewContent,
     BookingMobileSheet,
@@ -357,23 +361,26 @@ export default function ContractorBookingsView() {
             />
 
             {/* 1. Cabecera compacta integrada */}
-            <header className="flex items-center justify-between gap-3">
-                <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-                    Mis reservas
-                </h1>
-                <Button
-                    as={Link}
-                    href="/musicians"
-                    color="primary"
-                    radius="full"
-                    className="font-bold shadow-soft px-4 sm:px-5 shrink-0"
-                    startContent={
-                        <Icon icon="material-symbols:add" width={18} />
-                    }
-                >
-                    Nueva reserva
-                </Button>
-            </header>
+            <DashboardModuleHeader
+                title="Mis reservas"
+                subNav={CONTRACTOR_AGENDA_SUB_NAV}
+                subNavAriaLabel="Secciones de Mis Eventos"
+                actions={
+                    <Button
+                        as={Link}
+                        href="/musicians"
+                        color="primary"
+                        radius="full"
+                        className="font-bold shadow-soft px-4 sm:px-5 shrink-0"
+                        startContent={
+                            <Icon icon="material-symbols:add" width={18} />
+                        }
+                    >
+                        <span className="hidden sm:inline">Nueva reserva</span>
+                        <span className="sm:hidden">Nueva</span>
+                    </Button>
+                }
+            />
 
             {loadError ? (
                 <div className="rounded-2xl border border-danger/30 bg-danger/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">

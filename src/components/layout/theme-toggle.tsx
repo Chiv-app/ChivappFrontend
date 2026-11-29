@@ -25,10 +25,10 @@ export default function ThemeToggle({ size = "md" }: Props) {
         <Button
             isIconOnly
             size={size}
-            variant="flat"
-            radius="lg"
+            variant="light"
+            radius="full"
             aria-label={isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro"}
-            className="text-default-600"
+            className="text-default-600 hover:text-foreground hover:bg-default-100/80"
             onPress={() => setTheme(isDark ? "light" : "dark")}
         >
             {isClient ? (

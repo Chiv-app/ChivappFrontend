@@ -38,9 +38,9 @@ export default function ContractorDashboardOverview({
                         <Button
                             as={Link}
                             href="/contractor/operations"
-                            variant="flat"
+                            variant="bordered"
                             radius="full"
-                            className="font-semibold"
+                            className="font-semibold border-default-300"
                             startContent={
                                 <Icon
                                     icon="material-symbols:receipt-long"

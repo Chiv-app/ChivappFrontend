@@ -105,8 +105,9 @@ export default function NotificationsDropdown({ role }: Props) {
                 <PopoverTrigger>
                     <Button
                         isIconOnly
-                        variant="flat"
-                        radius="lg"
+                        variant="light"
+                        radius="full"
+                        className="text-default-600 hover:text-foreground hover:bg-default-100/80"
                         aria-label={
                             unreadCount > 0
                                 ? `Notificaciones (${unreadCount} sin leer)`

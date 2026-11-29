@@ -204,6 +204,9 @@ export default function CancelBookingModal({
                                     {quote.can_cancel ? (
                                         <Textarea
                                             label="Motivo (opcional)"
+                                            labelPlacement="outside"
+                                            variant="bordered"
+                                            radius="lg"
                                             placeholder="Cuéntanos por qué cancelas la reserva"
                                             value={reason}
                                             onValueChange={setReason}
@@ -222,6 +225,8 @@ export default function CancelBookingModal({
                         <ModalFooter>
                             <Button
                                 variant="light"
+                                radius="full"
+                                className="font-medium text-default-600"
                                 onPress={onClose}
                                 isDisabled={isSubmitting}
                             >
@@ -229,6 +234,8 @@ export default function CancelBookingModal({
                             </Button>
                             <Button
                                 color="danger"
+                                radius="full"
+                                className="font-semibold"
                                 onPress={() => handleConfirm(onClose)}
                                 isLoading={isSubmitting}
                                 isDisabled={!quote?.can_cancel || isLoadingQuote}

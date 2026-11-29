@@ -63,6 +63,21 @@ export const FINANZAS_SUB_NAV: ModuleSubNavItem[] = [
     },
 ];
 
+export const CONTRACTOR_AGENDA_SUB_NAV: ModuleSubNavItem[] = [
+    {
+        href: "/contractor/bookings",
+        label: "Mis reservas",
+        mobileLabel: "Reservas",
+        icon: "material-symbols:event-available-rounded",
+    },
+    {
+        href: "/contractor/calendar",
+        label: "Calendario",
+        mobileLabel: "Calendario",
+        icon: "material-symbols:calendar-view-week-rounded",
+    },
+];
+
 export function DashboardModuleHeader({
     title,
     subtitle,
