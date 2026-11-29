@@ -11,6 +11,7 @@ const ALLOWED_PREFIXES = [
     "/forgot-password",
     "/verify-email",
     "/invite/",
+    "/p/",
     "/pay/",
     "/complete-role",
     "/api/",

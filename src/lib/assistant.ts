@@ -218,7 +218,7 @@ type ServerTurn = {
 function payUrl(token?: string | null): string | null {
   if (!token) return null;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  return `${origin}/pay/${token}`;
+  return `${origin}/p/${token}`;
 }
 
 function toConversation(row: ServerConversation): AssistantConversationOut {

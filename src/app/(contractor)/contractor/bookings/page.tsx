@@ -1,5 +1,14 @@
+import { Suspense } from "react";
 import ContractorBookingsView from "@/components/dashboard/contractor-bookings-view";
 
 export default function ContractorBookingsPage() {
-    return <ContractorBookingsView />;
+    return (
+        <Suspense
+            fallback={
+                <div className="w-full h-96 rounded-3xl bg-content1/60 border border-default-200/70 animate-pulse" />
+            }
+        >
+            <ContractorBookingsView />
+        </Suspense>
+    );
 }

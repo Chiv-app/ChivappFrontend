@@ -334,7 +334,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                             : null,
                 })
             });
-            const url = `${window.location.origin}/pay/${res.token}`;
+            const url = `${window.location.origin}/p/${res.token}`;
             setCreatedLink(url);
             addToast({
                 title: "Link creado",

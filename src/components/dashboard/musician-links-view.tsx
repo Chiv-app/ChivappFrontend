@@ -416,7 +416,7 @@ export default function MusicianLinksView() {
                                 new Date(link.expires_at) < new Date());
                         const linkUrl =
                             typeof window !== "undefined"
-                                ? `${window.location.origin}/pay/${link.token}`
+                                ? `${window.location.origin}/p/${link.token}`
                                 : "";
                         const draft = link.draft_data ?? {};
                         const isDirectMode = draft.payment_mode === "direct";

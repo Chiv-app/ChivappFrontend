@@ -37,7 +37,7 @@ describe("MusicianCardComponent", () => {
         render(<MusicianCardComponent musician={baseMusician()} />);
         expect(screen.getByRole("link")).toHaveAttribute(
             "href",
-            "/musicians/mariachi-de-prueba",
+            "/mariachi-de-prueba",
         );
     });
 
@@ -45,7 +45,7 @@ describe("MusicianCardComponent", () => {
         render(<MusicianCardComponent musician={baseMusician({ slug: null })} />);
         expect(screen.getByRole("link")).toHaveAttribute(
             "href",
-            "/musicians/musician-1",
+            "/musician-1",
         );
     });
 

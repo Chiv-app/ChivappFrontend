@@ -60,9 +60,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         }
     }
 
-    // 1. Perfiles de músicos
+    // 1. Perfiles de músicos (URL corta en la raíz: chiv.app/<slug>)
     musicianRoutes = musicians.map((musician) => ({
-        url: absoluteUrl(`/musicians/${musician.slug || musician.id}`),
+        url: absoluteUrl(`/${musician.slug || musician.id}`),
         changeFrequency: "weekly" as const,
         priority: 0.8,
     }));

@@ -80,7 +80,7 @@ export default function MusicianTeamSection({
                                         ) : null}
                                         {member.profile_slug ? (
                                             <Link
-                                                href={`/musicians/${member.profile_slug}`}
+                                                href={`/${member.profile_slug}`}
                                                 className={`${FOCUS_RING} mt-1 inline-flex min-h-6 items-center gap-1 text-xs text-primary-text underline-offset-2 hover:underline`}
                                             >
                                                 <Icon
@@ -140,7 +140,7 @@ export default function MusicianTeamSection({
                         {playsWith.map((group) => (
                             <li key={group.slug}>
                                 <Link
-                                    href={`/musicians/${group.slug}`}
+                                    href={`/${group.slug}`}
                                     className={`${FOCUS_RING} inline-flex min-h-11 items-center gap-2 rounded-full border border-default-200/70 bg-content1 px-4 py-2 text-sm font-medium text-default-700 transition hover:border-primary-text motion-reduce:transition-none`}
                                 >
                                     <Icon icon="mdi:account-group-outline" width={18} aria-hidden="true" />

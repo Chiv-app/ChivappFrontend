@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import {
     Button,
     Card,
@@ -75,6 +76,8 @@ function actionLabel(booking: BookingOut) {
 
 export default function MusicianBookingsView() {
     const { user } = useAuth();
+    const searchParams = useSearchParams();
+    const initialUrlBookingId = searchParams.get("id");
     const [bookings, setBookings] = useState<BookingOut[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
@@ -82,7 +85,7 @@ export default function MusicianBookingsView() {
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
     const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
-        null,
+        initialUrlBookingId,
     );
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -190,12 +193,15 @@ export default function MusicianBookingsView() {
 
     const activeSelectedBooking = useMemo(() => {
         if (filtered.length === 0) return null;
-        if (selectedBookingId) {
-            const found = filtered.find((b) => b.id === selectedBookingId);
+        const targetId = selectedBookingId ?? initialUrlBookingId;
+        if (targetId) {
+            const found =
+                filtered.find((b) => b.id === targetId) ??
+                bookings.find((b) => b.id === targetId);
             if (found) return found;
         }
         return pageItems[0] ?? filtered[0] ?? null;
-    }, [filtered, pageItems, selectedBookingId]);
+    }, [bookings, filtered, pageItems, selectedBookingId, initialUrlBookingId]);
 
     if (isLoading) {
         return (

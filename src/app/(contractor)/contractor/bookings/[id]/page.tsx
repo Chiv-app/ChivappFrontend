@@ -1,15 +1,25 @@
-import { Suspense } from "react";
-import BookingDetailView from "@/components/booking/booking-detail-view";
+import { redirect } from "next/navigation";
 
 type PageProps = {
     params: Promise<{ id: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-export default async function ContractorBookingDetailPage({ params }: PageProps) {
+export default async function ContractorBookingDetailPage({
+    params,
+    searchParams,
+}: PageProps) {
     const { id } = await params;
-    return (
-        <Suspense fallback={<div className="p-8 text-center text-default-500">Cargando reserva...</div>}>
-            <BookingDetailView bookingId={id} role="contractor" />
-        </Suspense>
-    );
+    const resolvedSearch = await searchParams;
+    const qs = new URLSearchParams();
+    qs.set("id", id);
+    for (const [key, val] of Object.entries(resolvedSearch)) {
+        if (key === "id" || val === undefined) continue;
+        if (Array.isArray(val)) {
+            for (const v of val) qs.append(key, v);
+        } else {
+            qs.set(key, val);
+        }
+    }
+    redirect(`/contractor/bookings?${qs.toString()}`);
 }

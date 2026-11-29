@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
     Avatar,
     Button,
     Chip,
+    Input,
     Modal,
     ModalBody,
     ModalContent,
+    ModalFooter,
+    ModalHeader,
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
@@ -16,7 +19,26 @@ import CircularStepper, {
     type CircularStepItem,
 } from "@/components/ui/circular-stepper";
 import BookingAchievementShareModal from "@/components/booking/booking-achievement-share-modal";
+import BookingCalendarSyncModal from "@/components/booking/booking-calendar-sync-modal";
+import BookingComplaintPanel from "@/components/booking/booking-complaint-panel";
+import BookingContractorActions from "@/components/booking/booking-contractor-actions";
+import BookingDocumentsCard from "@/components/booking/booking-documents-card";
+import BookingEditCommitmentModal from "@/components/booking/booking-edit-commitment-modal";
+import BookingEnsemblePanel from "@/components/booking/booking-ensemble-panel";
+import BookingFinalReviewModal from "@/components/booking/booking-final-review-modal";
+import BookingLiveLocationCard from "@/components/booking/booking-live-location-card";
+import BookingMemberInviteCard from "@/components/booking/booking-member-invite-card";
+import BookingMemberPayoutPanel from "@/components/booking/booking-member-payout-panel";
+import BookingPendingChangesModal from "@/components/booking/booking-pending-changes-modal";
+import BookingQuoteForm from "@/components/booking/booking-quote-form";
+import BookingReviewStatusCountdown from "@/components/booking/booking-review-status-countdown";
+import BookingReviewsTimeline from "@/components/booking/booking-reviews-timeline";
+import BookingShareCard from "@/components/booking/booking-share-card";
+import CancellationRefundNotice from "@/components/booking/cancellation-refund-notice";
+import RecommendContractorCard from "@/components/booking/recommend-contractor-card";
+import LocationMapPreview from "@/components/ui/location-map-preview";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
+import { useAuth } from "@/contexts/auth-context";
 import { createBookingLink } from "@/lib/booking-links";
 import {
     BOOKING_STATUS_COLORS,
@@ -26,9 +48,21 @@ import {
     getBookingStatusChipVariant,
     getBookingStatusHint,
     getBookingStatusLabel,
+    isConfirmedBookingStatus,
+    isEventUpcoming,
 } from "@/lib/booking-labels";
 import { buildBookingTimeline, getBookingStage } from "@/lib/booking-timeline";
-import { completeBooking, startBookingEvent } from "@/lib/bookings";
+import {
+    cancelBookingChange,
+    completeBooking,
+    getBooking,
+    getContractorRecommendation,
+    listBookingMessages,
+    listBookingReviews,
+    postBookingMessage,
+    startBookingEvent,
+} from "@/lib/bookings";
+import { formatDateTime } from "@/lib/date-utils";
 import {
     buildGoogleMapsUrl,
     parseLocationReference,
@@ -40,9 +74,26 @@ import {
     platformFeeAmount,
 } from "@/lib/platform-fee";
 import { resolveUploadUrl } from "@/lib/uploads";
-import type { BookingOut, UserRole } from "@/types/api";
+import type {
+    BookingMessageOut,
+    BookingOut,
+    UserRole,
+} from "@/types/api";
 
 type Role = Extract<UserRole, "musician" | "contractor">;
+
+type DetailModalKey =
+    | null
+    | "contract"
+    | "team"
+    | "chat"
+    | "reviews"
+    | "map"
+    | "quote"
+    | "contractor_act"
+    | "complaint"
+    | "share_guests"
+    | "member_invite";
 
 const COMPLAINT_STATUS_LABEL: Record<string, string> = {
     open: "Queja pendiente",
@@ -58,8 +109,8 @@ function complaintHint(booking: BookingOut, role: Role): string | null {
     }
     if (role === "musician" && booking.complaint_status === "open") {
         return booking.complaint_reason
-            ? `Hay una queja abierta: “${booking.complaint_reason}”. Entra para aceptar o presentar descargo.`
-            : "Hay una queja abierta. Entra para aceptar o presentar descargo.";
+            ? `Hay una queja abierta: “${booking.complaint_reason}”. Pulsa Responder queja para aceptar o presentar descargo.`
+            : "Hay una queja abierta. Pulsa Responder queja para aceptar o presentar descargo.";
     }
     if (role === "musician") {
         return "La disputa está en revisión del administrador.";
@@ -263,7 +314,7 @@ export type BookingDetailPreviewProps = {
     booking: BookingOut;
     role: Role;
     urgent: boolean;
-    primaryActionLabel: string;
+    primaryActionLabel?: string;
     detailHref: string;
     canCancel: boolean;
     onCancel: () => void;
@@ -275,20 +326,38 @@ export function BookingDetailPreviewContent({
     booking,
     role,
     urgent,
-    primaryActionLabel,
     detailHref,
     canCancel,
     onCancel,
     onBookingUpdated,
     memberBadge = false,
 }: BookingDetailPreviewProps) {
+    const { user } = useAuth();
     const [isStartingShow, setIsStartingShow] = useState(false);
     const [isCompletingShow, setIsCompletingShow] = useState(false);
+    const [isWithdrawingChange, setIsWithdrawingChange] = useState(false);
     const [isCreatingClientLink, setIsCreatingClientLink] = useState(false);
-    const [generatedClientLink, setGeneratedClientLink] = useState<string | null>(
-        null,
-    );
+    const [generatedClientLink, setGeneratedClientLink] = useState<
+        string | null
+    >(null);
+
+    // Modales de acción e información integrada (sin redirigir de página)
+    const [activeModal, setActiveModal] = useState<DetailModalKey>(null);
     const [isShareAchievementOpen, setIsShareAchievementOpen] = useState(false);
+    const [isEditCommitmentOpen, setIsEditCommitmentOpen] = useState(false);
+    const [isPendingChangesOpen, setIsPendingChangesOpen] = useState(false);
+    const [isCalendarSyncOpen, setIsCalendarSyncOpen] = useState(false);
+    const [isFinalReviewOpen, setIsFinalReviewOpen] = useState(false);
+
+    // Estado de mensajes y reseñas para los modales integrados
+    const [messages, setMessages] = useState<BookingMessageOut[]>([]);
+    const [messagesError, setMessagesError] = useState<string | null>(null);
+    const [messageBody, setMessageBody] = useState("");
+    const [isSendingMessage, setIsSendingMessage] = useState(false);
+    const [hasContractorReview, setHasContractorReview] = useState(false);
+    const [hasMusicianRecommendation, setHasMusicianRecommendation] =
+        useState(false);
+    const [isLoadingMusicianRec, setIsLoadingMusicianRec] = useState(false);
 
     const isDirectBooking = isDirectExternalBooking(booking);
     const isGuestContractor = Boolean(
@@ -296,6 +365,56 @@ export function BookingDetailPreviewContent({
             isDirectBooking ||
             /^Cliente\s*\(/i.test(booking.contractor_name?.trim() || ""),
     );
+    const confirmed = isConfirmedBookingStatus(booking.status);
+    const upcoming = isEventUpcoming(booking.event_date, booking.start_time);
+    const isMemberView = role === "musician" && memberBadge;
+    const memberAccepted =
+        isMemberView && booking.member_invite_status === "accepted";
+    const memberPending =
+        isMemberView && booking.member_invite_status === "pending";
+
+    const loadMessages = useCallback(() => {
+        setMessagesError(null);
+        listBookingMessages(booking.id)
+            .then((data) => {
+                setMessages(data);
+                setMessagesError(null);
+            })
+            .catch((err) => {
+                setMessages([]);
+                setMessagesError(
+                    err instanceof Error && err.message
+                        ? err.message
+                        : "No pudimos cargar los mensajes de la reserva.",
+                );
+            });
+    }, [booking.id]);
+
+    const loadReviewState = useCallback(() => {
+        listBookingReviews(booking.id)
+            .then((reviews) =>
+                setHasContractorReview(
+                    reviews.some((r) => Boolean(r.is_final)),
+                ),
+            )
+            .catch(() => setHasContractorReview(false));
+
+        if (!isMemberView) {
+            setIsLoadingMusicianRec(true);
+            getContractorRecommendation(booking.id)
+                .then((rec) => setHasMusicianRecommendation(rec != null))
+                .catch(() => setHasMusicianRecommendation(false))
+                .finally(() => setIsLoadingMusicianRec(false));
+        }
+    }, [booking.id, isMemberView]);
+
+    useEffect(() => {
+        if (activeModal === "chat") {
+            void Promise.resolve().then(() => loadMessages());
+        } else if (activeModal === "reviews") {
+            void Promise.resolve().then(() => loadReviewState());
+        }
+    }, [activeModal, loadMessages, loadReviewState]);
 
     const rawContractorName = booking.contractor_name?.trim() || "";
     const hasPhonePlaceholderName =
@@ -427,7 +546,7 @@ export function BookingDetailPreviewContent({
             ? booking.status === "payment_retained"
                 ? "Contrata directa confirmada (pago gestionado directamente con tu cliente, 0 % comisión). Coordina por llamada o WhatsApp y registra el inicio del show el día del evento."
                 : booking.status === "in_progress"
-                  ? "Presentación en curso — al finalizar puedes cerrarla con un clic o desde el expediente."
+                  ? "Presentación en curso — al finalizar puedes cerrarla con un clic."
                   : getBookingStatusHint(booking.status, role)
             : getBookingStatusHint(booking.status, role);
 
@@ -435,10 +554,6 @@ export function BookingDetailPreviewContent({
     const inDispute =
         Boolean(booking.complaint_status) &&
         booking.complaint_status !== "settled";
-    const isClosedBooking =
-        booking.status === "completed" ||
-        booking.status === "payment_released" ||
-        booking.status === "cancelled";
 
     const displayQuoteNotes = isDirectBooking
         ? directAdvanceInfo.cleanNote
@@ -448,18 +563,70 @@ export function BookingDetailPreviewContent({
         booking.event_description?.trim() || displayQuoteNotes,
     );
 
+    // Permisos y visibilidad de acciones por estado
+    const hasPendingChanges =
+        !isMemberView &&
+        role === "musician" &&
+        booking.status === "change_pending" &&
+        booking.change_requested_by === "contractor";
+    const waitingOwnChange =
+        !isMemberView &&
+        role === "contractor" &&
+        booking.status === "change_pending" &&
+        booking.change_requested_by === "contractor";
+    const canEditCommitment =
+        !isMemberView &&
+        booking.status === "payment_retained" &&
+        upcoming &&
+        !hasPendingChanges;
+    const canSyncCalendar =
+        (!isMemberView && role === "musician") ||
+        (!isMemberView &&
+            role === "contractor" &&
+            confirmed &&
+            booking.status !== "completed") ||
+        (isMemberView &&
+            memberAccepted &&
+            confirmed &&
+            booking.status !== "completed");
+    const showReviewsSection =
+        booking.status === "payment_retained" ||
+        booking.status === "change_pending" ||
+        booking.status === "in_progress" ||
+        booking.status === "payment_released" ||
+        booking.status === "completed";
+    const canAddReview =
+        !isMemberView &&
+        role === "contractor" &&
+        (booking.status === "payment_retained" ||
+            booking.status === "change_pending" ||
+            booking.status === "in_progress" ||
+            booking.status === "payment_released");
+    const showLiveGpsInMapModal =
+        booking.status === "payment_retained" ||
+        booking.status === "change_pending" ||
+        booking.status === "in_progress";
+    const canChat =
+        booking.status !== "cancelled" && booking.status !== "completed";
+
+    const canMusicianQuote =
+        !isMemberView &&
+        role === "musician" &&
+        (booking.status === "requested" || booking.status === "accepted");
+    const canContractorPreConfirmAction =
+        !isMemberView &&
+        role === "contractor" &&
+        !confirmed &&
+        booking.status !== "cancelled";
     const canQuickStartShow =
         role === "musician" &&
-        booking.viewer_role !== "member" &&
+        !isMemberView &&
         booking.status === "payment_retained";
-    const canQuickCompleteDirectShow =
-        role === "musician" &&
-        booking.viewer_role !== "member" &&
-        booking.status === "in_progress" &&
-        isDirectBooking;
+    const canQuickCompleteShow =
+        !isMemberView && booking.status === "in_progress";
     const canGenerateDirectClientLink =
         role === "musician" &&
-        booking.viewer_role !== "member" &&
+        !isMemberView &&
         isDirectBooking &&
         booking.status === "payment_retained" &&
         totalService != null &&
@@ -469,6 +636,15 @@ export function BookingDetailPreviewContent({
         booking.status === "in_progress" ||
         booking.status === "payment_released" ||
         booking.status === "completed";
+
+    async function refreshBookingFromServer() {
+        try {
+            const fresh = await getBooking(booking.id);
+            onBookingUpdated?.(fresh);
+        } catch {
+            // Ignore background refresh error
+        }
+    }
 
     async function handleGenerateDirectClientLink() {
         if (!totalService) return;
@@ -498,7 +674,7 @@ export function BookingDetailPreviewContent({
                 advance_amount: directAdvanceInfo.advanceAmount ?? null,
                 booking_id: booking.id,
             });
-            const url = `${window.location.origin}/pay/${res.token}`;
+            const url = `${window.location.origin}/p/${res.token}`;
             setGeneratedClientLink(url);
             await navigator.clipboard.writeText(url);
             addToast({
@@ -546,6 +722,10 @@ export function BookingDetailPreviewContent({
     }
 
     async function handleQuickCompleteShow() {
+        if (role === "contractor" && !hasContractorReview) {
+            setIsFinalReviewOpen(true);
+            return;
+        }
         setIsCompletingShow(true);
         try {
             const updated = await completeBooking(booking.id);
@@ -557,21 +737,80 @@ export function BookingDetailPreviewContent({
             });
         } catch (error) {
             addToast({
-                title: "No se pudo finalizar desde aquí",
+                title: "Faltan requisitos para finalizar",
                 description:
                     error instanceof Error
                         ? error.message
-                        : "Abre Gestionar presentación para completar los requisitos de cierre.",
+                        : "Revisa las reseñas del evento para completar el cierre.",
                 color: "warning",
             });
+            setActiveModal("reviews");
         } finally {
             setIsCompletingShow(false);
         }
     }
 
+    async function handleWithdrawChange() {
+        setIsWithdrawingChange(true);
+        try {
+            const updated = await cancelBookingChange(booking.id);
+            onBookingUpdated?.(updated);
+            addToast({
+                title: "Solicitud retirada",
+                description: "Se restauraron los datos vigentes de la reserva.",
+                color: "success",
+            });
+        } catch (error) {
+            addToast({
+                title: "No se pudo retirar el cambio",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Intenta de nuevo.",
+                color: "danger",
+            });
+        } finally {
+            setIsWithdrawingChange(false);
+        }
+    }
+
+    async function handleSendMessage(event: FormEvent) {
+        event.preventDefault();
+        if (!messageBody.trim()) return;
+        setIsSendingMessage(true);
+        try {
+            const created = await postBookingMessage(booking.id, {
+                body: messageBody.trim(),
+            });
+            setMessages((prev) => [...prev, created]);
+            setMessageBody("");
+        } catch (error) {
+            addToast({
+                title: "No se pudo enviar",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Intenta de nuevo.",
+                color: "danger",
+            });
+        } finally {
+            setIsSendingMessage(false);
+        }
+    }
+
+    function handleCopyContractorPaymentLink() {
+        const link = `${window.location.origin}/contractor/bookings?id=${booking.id}`;
+        void navigator.clipboard.writeText(link);
+        addToast({
+            title: "Enlace copiado",
+            description: "Enlace de pago para el cliente copiado al portapapeles.",
+            color: "success",
+        });
+    }
+
     return (
         <div className="flex flex-col gap-5">
-            {/* 1. Cabecera: Estado, Código, Evento, Fecha y Monto */}
+            {/* 1. Cabecera: Estado, Código, Calendar, Evento, Fecha y Monto */}
             <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-default-200/70 pb-4">
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
@@ -630,6 +869,24 @@ export function BookingDetailPreviewContent({
                                 Como integrante
                             </Chip>
                         ) : null}
+                        {canSyncCalendar ? (
+                            <button
+                                type="button"
+                                onClick={() => setIsCalendarSyncOpen(true)}
+                                className="inline-flex items-center gap-1 rounded-full border border-default-200/80 bg-default-100/70 hover:bg-default-200/70 px-2.5 py-0.5 text-[11px] font-semibold text-default-700 transition-colors"
+                            >
+                                <Icon
+                                    icon="lucide:calendar-sync"
+                                    width={12}
+                                    className="text-primary-text"
+                                />
+                                <span>
+                                    {booking.calendar_event_id
+                                        ? "Calendar sincronizado"
+                                        : "Google Calendar"}
+                                </span>
+                            </button>
+                        ) : null}
                     </div>
 
                     <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mt-2">
@@ -678,45 +935,44 @@ export function BookingDetailPreviewContent({
 
             {hintText ? (
                 <div
-                    className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-xs sm:text-sm ${
+                    className={`flex items-start justify-between gap-3 rounded-2xl border px-3.5 py-3 text-xs sm:text-sm ${
                         disputeHint
                             ? "border-danger/30 bg-danger/10 text-danger-text"
                             : urgent
                               ? "border-warning/35 bg-warning/10 text-warning-text"
-                              : booking.status === "completed" ||
-                                  booking.status === "payment_released"
-                                ? "border-success/30 bg-success/10 text-success-text"
-                                : booking.status === "cancelled"
-                                  ? "border-default-200 bg-default-100/80 text-default-600"
-                                  : "border-primary/25 bg-primary/10 text-foreground"
+                              : booking.status === "cancelled"
+                                ? "border-default-200 bg-default-100/80 text-default-600"
+                                : "border-primary/25 bg-primary/10 text-foreground"
                     }`}
                 >
-                    <Icon
-                        icon={
-                            disputeHint
-                                ? "material-symbols:report-outline"
-                                : urgent
-                                  ? "material-symbols:bolt"
-                                  : booking.status === "cancelled"
-                                    ? "material-symbols:cancel-outline"
-                                    : "material-symbols:info-outline"
-                        }
-                        width={18}
-                        className="shrink-0 mt-0.5"
-                        aria-hidden="true"
-                    />
-                    <p className="leading-snug">
-                        {urgent && !disputeHint ? (
-                            <span className="font-bold">
-                                Siguiente paso (tu turno):{" "}
-                            </span>
-                        ) : null}
-                        {hintText}
-                    </p>
+                    <div className="flex items-start gap-2.5">
+                        <Icon
+                            icon={
+                                disputeHint
+                                    ? "material-symbols:report-outline"
+                                    : urgent
+                                      ? "material-symbols:bolt"
+                                      : booking.status === "cancelled"
+                                        ? "material-symbols:cancel-outline"
+                                        : "material-symbols:info-outline"
+                            }
+                            width={18}
+                            className="shrink-0 mt-0.5"
+                            aria-hidden="true"
+                        />
+                        <p className="leading-snug">
+                            {urgent && !disputeHint ? (
+                                <span className="font-bold">
+                                    Siguiente paso (tu turno):{" "}
+                                </span>
+                            ) : null}
+                            {hintText}
+                        </p>
+                    </div>
                 </div>
             ) : null}
 
-            {/* 3. Bloques de Cliente/Músico (con Llamar y WhatsApp rápidos) y Ubicación completa */}
+            {/* 3. Bloques de Cliente/Músico (con Llamar, WhatsApp, Chat y Reseñas) y Ubicación (con Maps, Copiar, Mapa/GPS y Editar) */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {/* Contraparte */}
                 <div className="rounded-2xl border border-default-200/70 bg-default-50/70 p-4 flex flex-col justify-between gap-3">
@@ -761,7 +1017,7 @@ export function BookingDetailPreviewContent({
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {phoneInfo.telHref ? (
                             <Button
                                 as="a"
@@ -801,6 +1057,43 @@ export function BookingDetailPreviewContent({
                                 WhatsApp
                             </Button>
                         ) : null}
+                        {booking.status !== "cancelled" ? (
+                            <Button
+                                size="sm"
+                                variant="bordered"
+                                radius="full"
+                                className="h-8 text-xs font-semibold bg-content1"
+                                onPress={() => setActiveModal("chat")}
+                                startContent={
+                                    <Icon
+                                        icon="material-symbols:chat-outline"
+                                        width={15}
+                                    />
+                                }
+                            >
+                                Chat
+                            </Button>
+                        ) : null}
+                        {showReviewsSection ? (
+                            <Button
+                                size="sm"
+                                variant="bordered"
+                                radius="full"
+                                className="h-8 text-xs font-semibold bg-content1"
+                                onPress={() => setActiveModal("reviews")}
+                                startContent={
+                                    <Icon
+                                        icon="material-symbols:kid-star-outline"
+                                        width={15}
+                                        className="text-warning"
+                                    />
+                                }
+                            >
+                                {booking.status === "completed"
+                                    ? "Reseñas"
+                                    : "Calificar"}
+                            </Button>
+                        ) : null}
                         {party.canViewProfile ? (
                             <Button
                                 as={Link}
@@ -816,26 +1109,7 @@ export function BookingDetailPreviewContent({
                                     />
                                 }
                             >
-                                Ver perfil
-                            </Button>
-                        ) : null}
-                        {!phoneInfo.telHref && !waUrl ? (
-                            <Button
-                                as={Link}
-                                href={detailHref}
-                                size="sm"
-                                variant="flat"
-                                color="primary"
-                                radius="full"
-                                className="h-8 text-xs font-semibold"
-                                startContent={
-                                    <Icon
-                                        icon="material-symbols:chat-outline"
-                                        width={15}
-                                    />
-                                }
-                            >
-                                Chat en sala
+                                Perfil
                             </Button>
                         ) : null}
                     </div>
@@ -852,15 +1126,27 @@ export function BookingDetailPreviewContent({
                             />
                             <span>Lugar del evento</span>
                         </div>
-                        {coords ? (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
-                                <Icon
-                                    icon="material-symbols:my-location"
-                                    width={13}
-                                />
-                                GPS
-                            </span>
-                        ) : null}
+                        <div className="flex items-center gap-2">
+                            {canEditCommitment ? (
+                                <button
+                                    type="button"
+                                    onClick={() => setIsEditCommitmentOpen(true)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary-text hover:underline"
+                                >
+                                    <Icon icon="lucide:pencil" width={11} />
+                                    Editar
+                                </button>
+                            ) : null}
+                            {coords ? (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
+                                    <Icon
+                                        icon="material-symbols:my-location"
+                                        width={13}
+                                    />
+                                    GPS
+                                </span>
+                            ) : null}
+                        </div>
                     </div>
 
                     <div className="min-w-0">
@@ -879,7 +1165,7 @@ export function BookingDetailPreviewContent({
                         ) : null}
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         {mapsUrl ? (
                             <Button
                                 as="a"
@@ -927,6 +1213,47 @@ export function BookingDetailPreviewContent({
                         >
                             Copiar dirección
                         </Button>
+                        {booking.location_address || coords || showLiveGpsInMapModal ? (
+                            <Button
+                                size="sm"
+                                variant="bordered"
+                                radius="full"
+                                className="h-8 text-xs font-semibold bg-content1"
+                                onPress={() => setActiveModal("map")}
+                                startContent={
+                                    <Icon
+                                        icon={
+                                            showLiveGpsInMapModal
+                                                ? "material-symbols:share-location"
+                                                : "material-symbols:location-searching"
+                                        }
+                                        width={15}
+                                        className={
+                                            showLiveGpsInMapModal
+                                                ? "text-success"
+                                                : undefined
+                                        }
+                                    />
+                                }
+                            >
+                                {showLiveGpsInMapModal
+                                    ? "Mapa y GPS en vivo"
+                                    : "Ver mapa"}
+                            </Button>
+                        ) : null}
+                        {waitingOwnChange ? (
+                            <Button
+                                size="sm"
+                                color="danger"
+                                variant="flat"
+                                radius="full"
+                                isLoading={isWithdrawingChange}
+                                onPress={() => void handleWithdrawChange()}
+                                className="h-8 text-xs font-semibold"
+                            >
+                                Retirar cambio
+                            </Button>
+                        ) : null}
                     </div>
                 </div>
             </div>
@@ -954,7 +1281,7 @@ export function BookingDetailPreviewContent({
                 </div>
             ) : null}
 
-            {/* 5. Resumen económico real según tipo de contrata (Directa sin comisión vs Pasarela Chivapp) */}
+            {/* 5. Resumen económico + Accesos rápidos a Contrato, Pagos, Equipo y Reclamos */}
             <div className="rounded-2xl border border-default-200/70 bg-default-50/70 p-4 flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-default-500">
@@ -1041,6 +1368,78 @@ export function BookingDetailPreviewContent({
                         </div>
                     </div>
                 )}
+
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-default-200/60">
+                    {!isMemberView ? (
+                        <Button
+                            size="sm"
+                            variant="bordered"
+                            radius="full"
+                            className="h-8 text-xs font-semibold bg-content1"
+                            onPress={() => setActiveModal("contract")}
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:description-outline"
+                                    width={15}
+                                />
+                            }
+                        >
+                            Contrato y pagos
+                        </Button>
+                    ) : null}
+                    {!isMemberView && role === "musician" ? (
+                        <Button
+                            size="sm"
+                            variant="bordered"
+                            radius="full"
+                            className="h-8 text-xs font-semibold bg-content1"
+                            onPress={() => setActiveModal("team")}
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:groups-outline"
+                                    width={16}
+                                />
+                            }
+                        >
+                            Equipo y reparto
+                        </Button>
+                    ) : null}
+                    {!isMemberView &&
+                    role === "musician" &&
+                    booking.status === "contract_pending" ? (
+                        <Button
+                            size="sm"
+                            color="primary"
+                            variant="flat"
+                            radius="full"
+                            className="h-8 text-xs font-semibold"
+                            onPress={handleCopyContractorPaymentLink}
+                            startContent={<Icon icon="lucide:link" width={14} />}
+                        >
+                            Copiar link de pago
+                        </Button>
+                    ) : null}
+                    {booking.complaint_status ? (
+                        <Button
+                            size="sm"
+                            color="danger"
+                            variant="flat"
+                            radius="full"
+                            className="h-8 text-xs font-semibold"
+                            onPress={() => setActiveModal("complaint")}
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:report-outline"
+                                    width={15}
+                                />
+                            }
+                        >
+                            {complaintOpen
+                                ? "Responder queja"
+                                : "Ver disputa / liquidación"}
+                        </Button>
+                    ) : null}
+                </div>
             </div>
 
             {/* 5.5. Enlace rápido para que el cliente de contrata directa complete GPS, datos y firma */}
@@ -1137,7 +1536,7 @@ export function BookingDetailPreviewContent({
                 </div>
             ) : null}
 
-            {/* 6. Acciones rápidas de fase + Gestionar presentación */}
+            {/* 6. Barra inferior de acciones con valor real (sin botón de redirección a otra página) */}
             <div className="flex flex-col-reverse sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-default-200/70">
                 <div className="flex flex-wrap items-center gap-2">
                     {canCancel ? (
@@ -1169,17 +1568,146 @@ export function BookingDetailPreviewContent({
                             Compartir logro
                         </Button>
                     ) : null}
+                    {confirmed ? (
+                        <Button
+                            variant="bordered"
+                            radius="full"
+                            size="sm"
+                            onPress={() => setActiveModal("share_guests")}
+                            className="w-full sm:w-auto font-semibold bg-content1"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:share-outline"
+                                    width={15}
+                                />
+                            }
+                        >
+                            Enlace invitados
+                        </Button>
+                    ) : null}
                 </div>
+
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                    {memberPending ? (
+                        <Button
+                            color="warning"
+                            variant="solid"
+                            radius="full"
+                            size="md"
+                            onPress={() => setActiveModal("member_invite")}
+                            className="font-bold shadow-soft"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:bolt"
+                                    width={18}
+                                />
+                            }
+                        >
+                            Responder convocatoria
+                        </Button>
+                    ) : null}
+
+                    {complaintOpen && !isMemberView ? (
+                        <Button
+                            color="danger"
+                            variant="solid"
+                            radius="full"
+                            size="md"
+                            onPress={() => setActiveModal("complaint")}
+                            className="font-bold shadow-soft"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:report-outline"
+                                    width={18}
+                                />
+                            }
+                        >
+                            Responder queja
+                        </Button>
+                    ) : null}
+
+                    {hasPendingChanges ? (
+                        <Button
+                            color="warning"
+                            variant="solid"
+                            radius="full"
+                            size="md"
+                            onPress={() => setIsPendingChangesOpen(true)}
+                            className="font-bold shadow-soft"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:edit-calendar"
+                                    width={18}
+                                />
+                            }
+                        >
+                            Revisar cambio propuesto
+                        </Button>
+                    ) : null}
+
+                    {canMusicianQuote ? (
+                        <Button
+                            color={
+                                booking.status === "requested"
+                                    ? "warning"
+                                    : "primary"
+                            }
+                            variant="solid"
+                            radius="full"
+                            size="md"
+                            onPress={() => setActiveModal("quote")}
+                            className="font-bold shadow-soft"
+                            startContent={
+                                <Icon
+                                    icon={
+                                        booking.status === "requested"
+                                            ? "material-symbols:bolt"
+                                            : "lucide:pencil"
+                                    }
+                                    width={17}
+                                />
+                            }
+                        >
+                            {booking.status === "accepted"
+                                ? "Editar cotización"
+                                : "Cotizar ahora"}
+                        </Button>
+                    ) : null}
+
+                    {canContractorPreConfirmAction ? (
+                        <Button
+                            color="primary"
+                            variant="solid"
+                            radius="full"
+                            size="md"
+                            onPress={() => setActiveModal("contractor_act")}
+                            className="font-bold shadow-soft"
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:bolt"
+                                    width={18}
+                                />
+                            }
+                        >
+                            {booking.status === "accepted"
+                                ? "Revisar cotización"
+                                : booking.status === "contract_pending"
+                                  ? "Firmar contrato y pagar"
+                                  : booking.status === "contract_signed"
+                                    ? "Completar pago"
+                                    : "Ver solicitud"}
+                        </Button>
+                    ) : null}
+
                     {canQuickStartShow ? (
                         <Button
-                            color="success"
-                            variant="flat"
+                            color="primary"
+                            variant="solid"
                             radius="full"
                             size="md"
                             isLoading={isStartingShow}
                             onPress={() => void handleQuickStartShow()}
-                            className="font-semibold"
+                            className="font-bold shadow-soft"
                             startContent={
                                 !isStartingShow ? (
                                     <Icon
@@ -1192,15 +1720,16 @@ export function BookingDetailPreviewContent({
                             Iniciar presentación
                         </Button>
                     ) : null}
-                    {canQuickCompleteDirectShow ? (
+
+                    {canQuickCompleteShow ? (
                         <Button
                             color="success"
-                            variant="flat"
+                            variant="solid"
                             radius="full"
                             size="md"
                             isLoading={isCompletingShow}
                             onPress={() => void handleQuickCompleteShow()}
-                            className="font-semibold"
+                            className="font-bold shadow-soft"
                             startContent={
                                 !isCompletingShow ? (
                                     <Icon
@@ -1210,62 +1739,362 @@ export function BookingDetailPreviewContent({
                                 ) : undefined
                             }
                         >
-                            Finalizar show
+                            Finalizar presentación
                         </Button>
                     ) : null}
-                    <Button
-                        as={Link}
-                        href={detailHref}
-                        color={
-                            urgent || inDispute
-                                ? "warning"
-                                : isClosedBooking
-                                  ? "default"
-                                  : "primary"
-                        }
-                        variant={
-                            isClosedBooking && !urgent && !inDispute
-                                ? "flat"
-                                : "solid"
-                        }
-                        radius="full"
-                        size="md"
-                        className={
-                            isClosedBooking && !urgent && !inDispute
-                                ? "font-semibold bg-default-100 hover:bg-default-200/80 text-foreground"
-                                : "font-bold shadow-soft"
-                        }
-                        startContent={
-                            <Icon
-                                icon={
-                                    urgent || inDispute
-                                        ? "material-symbols:bolt"
-                                        : isClosedBooking
-                                          ? "material-symbols:description-outline"
-                                          : "material-symbols:open-in-new"
-                                }
-                                width={18}
-                            />
-                        }
-                    >
-                        {primaryActionLabel ||
-                            (isClosedBooking
-                                ? "Ver expediente y contrato"
-                                : "Gestionar presentación")}
-                    </Button>
                 </div>
             </div>
+
+            {/* Modales contextuales integrados (sin redirección de página) */}
+            <BookingEditCommitmentModal
+                booking={booking}
+                role={role}
+                isOpen={isEditCommitmentOpen}
+                onOpenChange={setIsEditCommitmentOpen}
+                onUpdated={(updated) => onBookingUpdated?.(updated)}
+            />
+
+            <BookingPendingChangesModal
+                booking={booking}
+                isOpen={isPendingChangesOpen}
+                onOpenChange={setIsPendingChangesOpen}
+                onUpdated={(updated) => onBookingUpdated?.(updated)}
+            />
+
+            <BookingCalendarSyncModal
+                booking={booking}
+                role={role}
+                isMemberView={isMemberView}
+                isOpen={isCalendarSyncOpen}
+                onOpenChange={setIsCalendarSyncOpen}
+                onUpdated={(updated) => onBookingUpdated?.(updated)}
+            />
 
             <BookingAchievementShareModal
                 isOpen={isShareAchievementOpen}
                 onOpenChange={setIsShareAchievementOpen}
                 role={role}
-                musicianName={booking.musician_name?.trim() || "Agrupación Musical"}
+                musicianName={
+                    booking.musician_name?.trim() || "Agrupación Musical"
+                }
                 eventType={formatEventTitle(booking.event_type)}
                 eventDate={booking.event_date}
                 startTime={booking.start_time}
                 city={booking.location_city || booking.location_address}
             />
+
+            {role === "contractor" ? (
+                <BookingFinalReviewModal
+                    bookingId={booking.id}
+                    isOpen={isFinalReviewOpen}
+                    onOpenChange={setIsFinalReviewOpen}
+                    onSubmitted={async () => {
+                        setHasContractorReview(true);
+                        await refreshBookingFromServer();
+                    }}
+                />
+            ) : null}
+
+            {/* Modal unificado para las secciones del expediente (Contrato, Equipo, Chat, Reseñas, Mapa, Cotización, Firma, Queja, Invitados) */}
+            <Modal
+                isOpen={activeModal !== null}
+                onOpenChange={(open) => {
+                    if (!open) setActiveModal(null);
+                }}
+                size={
+                    activeModal === "contract" ||
+                    activeModal === "team" ||
+                    activeModal === "contractor_act"
+                        ? "3xl"
+                        : "2xl"
+                }
+                scrollBehavior="inside"
+                placement="center"
+                closeButton={
+                    <ModalCloseButton aria-label="Cerrar ventana" />
+                }
+                classNames={{
+                    base: "rounded-3xl border border-default-200/80 bg-content1 shadow-2xl max-h-[90dvh]",
+                    header: "border-b border-default-200/60 px-6 pt-5 pb-3",
+                    body: "px-6 py-5 overflow-y-auto",
+                    footer: "border-t border-default-200/60 px-6 py-3",
+                }}
+            >
+                <ModalContent>
+                    {(onClose) => (
+                        <>
+                            <ModalHeader className="flex flex-col gap-0.5">
+                                <span className="text-lg font-bold text-foreground">
+                                    {activeModal === "contract"
+                                        ? "Contrato digital y registro de pagos"
+                                        : activeModal === "team"
+                                          ? "Integrantes y reparto del evento"
+                                          : activeModal === "chat"
+                                            ? "Conversación de la reserva"
+                                            : activeModal === "reviews"
+                                              ? "Reseñas y calificación del evento"
+                                              : activeModal === "map"
+                                                ? "Mapa y ubicación del evento"
+                                                : activeModal === "quote"
+                                                  ? booking.status === "accepted"
+                                                      ? "Editar cotización"
+                                                      : "Enviar cotización"
+                                                  : activeModal ===
+                                                      "contractor_act"
+                                                    ? "Revisión, firma y pago de reserva"
+                                                    : activeModal === "complaint"
+                                                      ? "Estado de reclamo y liquidación"
+                                                      : activeModal ===
+                                                          "share_guests"
+                                                        ? "Compartir con invitados"
+                                                        : "Convocatoria de integrante"}
+                                </span>
+                                <span className="text-xs font-normal text-default-500">
+                                    {formatEventTitle(booking.event_type)} ·{" "}
+                                    {whenLabel}
+                                </span>
+                            </ModalHeader>
+
+                            <ModalBody>
+                                {activeModal === "contract" ? (
+                                    <div className="flex flex-col gap-5">
+                                        <CancellationRefundNotice
+                                            booking={booking}
+                                        />
+                                        <BookingDocumentsCard
+                                            booking={booking}
+                                        />
+                                    </div>
+                                ) : null}
+
+                                {activeModal === "team" ? (
+                                    <div className="flex flex-col gap-6">
+                                        {booking.status !== "completed" &&
+                                        booking.status !== "cancelled" ? (
+                                            <BookingEnsemblePanel
+                                                booking={booking}
+                                            />
+                                        ) : null}
+                                        <BookingMemberPayoutPanel
+                                            booking={booking}
+                                        />
+                                    </div>
+                                ) : null}
+
+                                {activeModal === "chat" ? (
+                                    <div className="flex flex-col gap-4">
+                                        <div className="max-h-80 overflow-y-auto rounded-2xl border border-default-200 bg-default-50 p-4 flex flex-col gap-3">
+                                            {messagesError ? (
+                                                <div
+                                                    role="alert"
+                                                    className="flex flex-col items-center gap-2 py-4 text-center"
+                                                >
+                                                    <p className="text-sm text-danger-text">
+                                                        {messagesError}
+                                                    </p>
+                                                    <Button
+                                                        size="sm"
+                                                        color="danger"
+                                                        variant="flat"
+                                                        onPress={loadMessages}
+                                                    >
+                                                        Reintentar
+                                                    </Button>
+                                                </div>
+                                            ) : messages.length === 0 ? (
+                                                <p className="text-sm text-default-500 text-center py-6">
+                                                    Aún no hay mensajes en esta
+                                                    reserva. Escribe aquí para
+                                                    coordinar detalles.
+                                                </p>
+                                            ) : (
+                                                messages.map((message) => {
+                                                    const mine =
+                                                        message.sender_user_id ===
+                                                        user?.id;
+                                                    return (
+                                                        <div
+                                                            key={message.id}
+                                                            className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm ${
+                                                                mine
+                                                                    ? "ml-auto bg-primary text-primary-foreground"
+                                                                    : "bg-content1 border border-default-200"
+                                                            }`}
+                                                        >
+                                                            <p className="text-xs opacity-80 mb-1">
+                                                                {message.sender_name ??
+                                                                    "Usuario"}{" "}
+                                                                •{" "}
+                                                                {formatDateTime(
+                                                                    message.created_at,
+                                                                )}
+                                                            </p>
+                                                            <p>{message.body}</p>
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
+                                        </div>
+
+                                        {canChat ? (
+                                            <form
+                                                onSubmit={handleSendMessage}
+                                                className="flex gap-2"
+                                            >
+                                                <Input
+                                                    aria-label="Escribe un mensaje"
+                                                    value={messageBody}
+                                                    onValueChange={
+                                                        setMessageBody
+                                                    }
+                                                    placeholder="Escribe un mensaje…"
+                                                    variant="bordered"
+                                                    radius="full"
+                                                />
+                                                <Button
+                                                    type="submit"
+                                                    color="primary"
+                                                    radius="full"
+                                                    className="font-bold px-5"
+                                                    isLoading={isSendingMessage}
+                                                >
+                                                    Enviar
+                                                </Button>
+                                            </form>
+                                        ) : (
+                                            <p className="text-xs text-default-500 text-center">
+                                                Esta reserva ya finalizó; el
+                                                historial de mensajes está en
+                                                modo lectura.
+                                            </p>
+                                        )}
+                                    </div>
+                                ) : null}
+
+                                {activeModal === "reviews" ? (
+                                    <div className="flex flex-col gap-5">
+                                        {!isMemberView ? (
+                                            <BookingReviewStatusCountdown
+                                                booking={booking}
+                                                role={role}
+                                                hasContractorReview={
+                                                    hasContractorReview
+                                                }
+                                                hasMusicianRecommendation={
+                                                    hasMusicianRecommendation
+                                                }
+                                                isLoadingMusicianRecommendation={
+                                                    isLoadingMusicianRec
+                                                }
+                                                onOpenContractorFinalReview={() => {
+                                                    setActiveModal(null);
+                                                    setIsFinalReviewOpen(true);
+                                                }}
+                                            />
+                                        ) : null}
+                                        <BookingReviewsTimeline
+                                            booking={booking}
+                                            role={role}
+                                            canAdd={canAddReview}
+                                            onReviewsChanged={(_, hasFinal) =>
+                                                setHasContractorReview(hasFinal)
+                                            }
+                                        />
+                                        {!isMemberView && role === "musician" ? (
+                                            <RecommendContractorCard
+                                                booking={booking}
+                                                onRecommendationStatusChange={
+                                                    setHasMusicianRecommendation
+                                                }
+                                            />
+                                        ) : null}
+                                    </div>
+                                ) : null}
+
+                                {activeModal === "map" ? (
+                                    <div className="flex flex-col gap-5">
+                                        {booking.location_address || coords ? (
+                                            <LocationMapPreview
+                                                address={
+                                                    booking.location_address
+                                                }
+                                                city={booking.location_city}
+                                                reference={
+                                                    booking.location_reference
+                                                }
+                                            />
+                                        ) : null}
+                                        {showLiveGpsInMapModal ? (
+                                            <BookingLiveLocationCard
+                                                bookingId={booking.id}
+                                                role={role}
+                                            />
+                                        ) : null}
+                                    </div>
+                                ) : null}
+
+                                {activeModal === "quote" ? (
+                                    <BookingQuoteForm
+                                        booking={booking}
+                                        onUpdated={(updated) => {
+                                            onBookingUpdated?.(updated);
+                                            setActiveModal(null);
+                                        }}
+                                    />
+                                ) : null}
+
+                                {activeModal === "contractor_act" ? (
+                                    <BookingContractorActions
+                                        booking={booking}
+                                        onUpdated={(updated) => {
+                                            onBookingUpdated?.(updated);
+                                            setActiveModal(null);
+                                        }}
+                                        onEdit={() => {
+                                            setActiveModal(null);
+                                            setIsEditCommitmentOpen(true);
+                                        }}
+                                    />
+                                ) : null}
+
+                                {activeModal === "complaint" ? (
+                                    <BookingComplaintPanel
+                                        bookingId={booking.id}
+                                        role={role}
+                                        onUpdated={() => {
+                                            void refreshBookingFromServer();
+                                        }}
+                                    />
+                                ) : null}
+
+                                {activeModal === "share_guests" ? (
+                                    <BookingShareCard booking={booking} />
+                                ) : null}
+
+                                {activeModal === "member_invite" ? (
+                                    <BookingMemberInviteCard
+                                        booking={booking}
+                                        onUpdated={(updated) => {
+                                            onBookingUpdated?.(updated);
+                                            setActiveModal(null);
+                                        }}
+                                    />
+                                ) : null}
+                            </ModalBody>
+
+                            <ModalFooter>
+                                <Button
+                                    variant="flat"
+                                    radius="full"
+                                    onPress={onClose}
+                                >
+                                    Cerrar
+                                </Button>
+                            </ModalFooter>
+                        </>
+                    )}
+                </ModalContent>
+            </Modal>
         </div>
     );
 }

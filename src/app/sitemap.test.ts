@@ -53,8 +53,8 @@ describe("sitemap (FE3-03, FE5-03, FE6-06)", () => {
 
         const urls = entries.map((entry) => entry.url);
         expect(urls.some((u) => u.endsWith("/legal/reembolsos"))).toBe(true);
-        expect(urls.some((u) => u.endsWith("/musicians/musico-1"))).toBe(true);
-        expect(urls.some((u) => u.endsWith("/musicians/musico-51"))).toBe(true);
+        expect(urls.some((u) => u.endsWith("/musico-1"))).toBe(true);
+        expect(urls.some((u) => u.endsWith("/musico-51"))).toBe(true);
         expect(urls.some((u) => u.endsWith("/musicos/mariachi/lima"))).toBe(true);
     });
 

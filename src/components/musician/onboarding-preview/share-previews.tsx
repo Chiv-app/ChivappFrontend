@@ -31,7 +31,7 @@ function shareData(d: ShareDraft) {
         name,
         title: `${name} | Chivapp`,
         description: d.bio.trim() || `Contrata a ${name}${genre ? ` (${genre})` : ""} para tu evento en Chivapp.`,
-        url: `chiv.app/musicians/${slugify(name)}`,
+        url: `chiv.app/${slugify(name)}`,
         genre,
         city: d.city,
     };

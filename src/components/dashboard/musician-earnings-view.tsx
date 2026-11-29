@@ -145,8 +145,8 @@ function getDebtStateMeta(item: MusicianDebtItem): {
     if (isDirectDebtItem(item)) {
         return {
             label: "Cobro directo",
-            color: "success",
-            badgeClass: "bg-success/15 text-success-text border-success/30",
+            color: "secondary",
+            badgeClass: "bg-secondary/15 text-secondary border-secondary/30",
         };
     }
     switch (item.debt_state) {
@@ -178,20 +178,86 @@ function getDebtStateMeta(item: MusicianDebtItem): {
             return {
                 label: "Transferido",
                 color: "success",
-                badgeClass: "bg-success/20 text-success-text border-success/35",
+                badgeClass: "bg-success/15 text-success-text border-success/30",
             };
         case "in_progress":
             return {
                 label: "En custodia",
-                color: "secondary",
-                badgeClass:
-                    "bg-secondary/15 text-secondary border-secondary/30",
+                color: "warning",
+                badgeClass: "bg-warning/15 text-warning-text border-warning/30",
             };
         default:
             return {
                 label: item.debt_state,
                 color: "default",
                 badgeClass: "bg-default-100 text-default-700 border-default-200",
+            };
+    }
+}
+
+function getTransactionStatusMeta(status: string): {
+    shortLabel: string;
+    detailLabel: string;
+    explanation: string;
+    color: "default" | "primary" | "secondary" | "success" | "warning" | "danger";
+    badgeClass: string;
+    icon: string;
+    iconBoxClass: string;
+} {
+    switch (status) {
+        case "released":
+            return {
+                shortLabel: "Transferido",
+                detailLabel: "Transferido a tu cuenta",
+                explanation:
+                    "Monto ya liquidado y depositado por Chivapp en tu cuenta registrada.",
+                color: "success",
+                badgeClass: "bg-success/15 text-success-text border-success/30",
+                icon: "material-symbols:account-balance-outline",
+                iconBoxClass: "bg-success/15 text-success-text",
+            };
+        case "retained":
+            return {
+                shortLabel: "En custodia",
+                detailLabel: "En custodia de Chivapp",
+                explanation:
+                    "Pago aprobado del cliente y protegido por Chivapp hasta finalizar el evento.",
+                color: "warning",
+                badgeClass: "bg-warning/20 text-warning-text border-warning/35",
+                icon: "material-symbols:shield-lock-outline",
+                iconBoxClass: "bg-warning/20 text-warning-text",
+            };
+        case "initiated":
+            return {
+                shortLabel: "Sin acreditar",
+                detailLabel: "Pago sin acreditar",
+                explanation:
+                    "El cliente inició el checkout en Mercado Pago pero el pago aún no se completó ni acreditó. No representa un saldo pendiente de retiro.",
+                color: "default",
+                badgeClass: "bg-default-100 text-default-600 border-default-300/80",
+                icon: "material-symbols:hourglass-empty",
+                iconBoxClass: "bg-default-100 text-default-500",
+            };
+        case "refunded":
+            return {
+                shortLabel: "Reembolsado",
+                detailLabel: "Reembolsado al cliente",
+                explanation:
+                    "Transacción devuelta al contratista según la liquidación o cancelación.",
+                color: "danger",
+                badgeClass: "bg-danger/15 text-danger-text border-danger/30",
+                icon: "material-symbols:undo",
+                iconBoxClass: "bg-danger/15 text-danger-text",
+            };
+        default:
+            return {
+                shortLabel: PAYMENT_STATUS_LABELS[status] || status,
+                detailLabel: PAYMENT_STATUS_LABELS[status] || status,
+                explanation: "Movimiento registrado en la pasarela de pagos.",
+                color: "default",
+                badgeClass: "bg-default-100 text-default-700 border-default-200",
+                icon: "material-symbols:receipt-long-outline",
+                iconBoxClass: "bg-primary/15 text-primary-text",
             };
     }
 }
@@ -666,7 +732,7 @@ export default function MusicianEarningsView() {
         },
         {
             key: "initiated",
-            label: "Iniciadas",
+            label: "Sin acreditar",
             count: (summary.items ?? []).filter((i) => i.status === "initiated")
                 .length,
             dotClass: "bg-default-400",
@@ -1290,15 +1356,16 @@ function DebtCompactListItem({
     const cityLabel = formatCityName(item.location_city);
     const dateLabel = capitalizeFirst(formatBookingDate(item.event_date));
 
-    const iconBoxClass =
-        item.debt_state === "disputed"
-            ? "bg-danger/15 text-danger-text"
-            : item.debt_state === "payable"
-              ? "bg-primary/15 text-primary-text"
-              : item.debt_state === "awaiting_reviews" ||
-                  item.debt_state === "in_progress"
-                ? "bg-warning/20 text-warning-text"
-                : "bg-success/15 text-success-text";
+    const iconBoxClass = isDirect
+        ? "bg-secondary/15 text-secondary"
+        : item.debt_state === "disputed"
+          ? "bg-danger/15 text-danger-text"
+          : item.debt_state === "payable"
+            ? "bg-primary/15 text-primary-text"
+            : item.debt_state === "awaiting_reviews" ||
+                item.debt_state === "in_progress"
+              ? "bg-warning/20 text-warning-text"
+              : "bg-success/15 text-success-text";
 
     return (
         <button
@@ -1320,7 +1387,9 @@ function DebtCompactListItem({
                             ? "material-symbols:handshake-outline"
                             : item.debt_state === "disputed"
                               ? "material-symbols:report-outline"
-                              : "material-symbols:payments-outline"
+                              : item.debt_state === "settled"
+                                ? "material-symbols:account-balance-outline"
+                                : "material-symbols:payments-outline"
                     }
                     width={22}
                     aria-hidden="true"
@@ -1383,13 +1452,7 @@ function PaymentCompactListItem({
 }) {
     const cityLabel = formatCityName(item.location_city);
     const dateLabel = capitalizeFirst(formatBookingDate(item.event_date));
-    const statusLabel = PAYMENT_STATUS_LABELS[item.status] || item.status;
-    const badgeClass =
-        item.status === "released"
-            ? "bg-success/20 text-success-text border-success/35"
-            : item.status === "retained"
-              ? "bg-warning/20 text-warning-text border-warning/35"
-              : "bg-default-100 text-default-700 border-default-200";
+    const txMeta = getTransactionStatusMeta(item.status);
 
     return (
         <button
@@ -1402,12 +1465,10 @@ function PaymentCompactListItem({
                     : "border-default-200/80 bg-content1 hover:border-default-300 hover:bg-default-50/50"
             }`}
         >
-            <div className="flex size-11 items-center justify-center rounded-xl shrink-0 bg-primary/15 text-primary-text">
-                <Icon
-                    icon="material-symbols:receipt-long-outline"
-                    width={21}
-                    aria-hidden="true"
-                />
+            <div
+                className={`flex size-11 items-center justify-center rounded-xl shrink-0 ${txMeta.iconBoxClass}`}
+            >
+                <Icon icon={txMeta.icon} width={21} aria-hidden="true" />
             </div>
 
             <div className="min-w-0 flex-1 flex flex-col gap-0.5">
@@ -1423,9 +1484,9 @@ function PaymentCompactListItem({
 
             <div className="flex flex-col items-end justify-between gap-1.5 shrink-0 text-right">
                 <span
-                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${badgeClass}`}
+                    className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap ${txMeta.badgeClass}`}
                 >
-                    {statusLabel}
+                    {txMeta.shortLabel}
                 </span>
                 <span className="text-sm sm:text-base font-extrabold text-foreground tabular-nums">
                     {formatCurrency(item.amount)}
@@ -2008,24 +2069,15 @@ function PaymentFinancialDetailContent({
     const cityLabel = formatCityName(item.location_city);
     const dateLabel = capitalizeFirst(formatBookingDate(item.event_date));
     const code = formatBookingCodeFromId(item.booking_id, item.event_date);
+    const txMeta = getTransactionStatusMeta(item.status);
 
     return (
         <div className="flex flex-col gap-5">
             <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-default-200/70 pb-4">
                 <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
-                        <Chip
-                            size="sm"
-                            variant="flat"
-                            color={
-                                item.status === "released"
-                                    ? "success"
-                                    : item.status === "retained"
-                                      ? "warning"
-                                      : "default"
-                            }
-                        >
-                            {PAYMENT_STATUS_LABELS[item.status] || item.status}
+                        <Chip size="sm" variant="flat" color={txMeta.color}>
+                            {txMeta.detailLabel}
                         </Chip>
                         <Chip size="sm" variant="flat" color="secondary">
                             {PAYMENT_TYPE_LABELS[item.payment_type || ""] ||
@@ -2055,6 +2107,24 @@ function PaymentFinancialDetailContent({
                     </p>
                 </div>
             </header>
+
+            <div
+                className={`flex items-start gap-2.5 rounded-2xl border px-3.5 py-3 text-xs sm:text-sm ${
+                    item.status === "released"
+                        ? "border-success/30 bg-success/10 text-success-text"
+                        : item.status === "retained"
+                          ? "border-warning/35 bg-warning/10 text-warning-text"
+                          : "border-default-200 bg-default-100/80 text-default-600"
+                }`}
+            >
+                <Icon
+                    icon={txMeta.icon}
+                    width={18}
+                    className="shrink-0 mt-0.5"
+                    aria-hidden="true"
+                />
+                <p className="leading-snug">{txMeta.explanation}</p>
+            </div>
 
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                 <DetailField

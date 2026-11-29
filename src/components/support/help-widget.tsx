@@ -274,6 +274,7 @@ export default function HelpWidget() {
         pathname.startsWith("/contractor/bookings") ||
         pathname.startsWith("/musician/earnings") ||
         pathname.startsWith("/musician/reports") ||
+        pathname.startsWith("/p/") ||
         pathname.startsWith("/pay/");
 
     const dynamicStyle: CSSProperties | undefined = dragCoords

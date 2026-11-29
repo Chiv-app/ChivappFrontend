@@ -23,7 +23,7 @@ describe("MusicianTeamSection", () => {
         expect(screen.getByText("Guitarra, Voz")).toBeTruthy();
         const links = screen.getAllByRole("link");
         expect(links).toHaveLength(1);
-        expect(links[0].getAttribute("href")).toBe("/musicians/luis-perez");
+        expect(links[0].getAttribute("href")).toBe("/luis-perez");
         expect(links[0].textContent).toContain("Perfil profesional");
         // El lector de pantalla sabe de quién es el enlace.
         expect(links[0].textContent).toContain("de Luis Pérez");
@@ -33,7 +33,7 @@ describe("MusicianTeamSection", () => {
         render(<MusicianTeamSection members={[]} playsWith={[{ name: "Los Hermanos Quispe", slug: "los-hermanos-quispe" }]} />);
 
         expect(screen.getByRole("heading", { name: "Toca con" })).toBeTruthy();
-        expect(screen.getByRole("link", { name: /Los Hermanos Quispe/ }).getAttribute("href")).toBe("/musicians/los-hermanos-quispe");
+        expect(screen.getByRole("link", { name: /Los Hermanos Quispe/ }).getAttribute("href")).toBe("/los-hermanos-quispe");
         expect(screen.queryByRole("heading", { name: "Integrantes" })).toBeNull();
     });
 

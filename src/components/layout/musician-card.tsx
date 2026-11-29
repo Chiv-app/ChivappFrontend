@@ -104,7 +104,7 @@ export default function MusicianCardComponent({
 
   return (
     <Link
-      href={`/musicians/${musician.slug || musician.id}`}
+      href={`/${musician.slug || musician.id}`}
       className={[
         "relative group overflow-hidden rounded-3xl sm:rounded-4xl break-inside-avoid cursor-pointer block w-full",
         size === "large"

@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
                 "/register",
                 "/api/",
                 "/share/",
+                "/p/",
                 "/pay/",
                 "/invite/",
                 "/calendar-callback",

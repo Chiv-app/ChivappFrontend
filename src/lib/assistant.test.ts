@@ -83,7 +83,7 @@ describe("cliente del asistente IA frente al contrato del servidor", () => {
             extracted_data: { calculated_price: 420 },
             quote_breakdown: { summary: "S/ 420.00 por 1 hora" },
             booking_link_token: "tok",
-            booking_link_url: "https://chiv.app/pay/tok",
+            booking_link_url: "https://chiv.app/p/tok",
             messages: [{ id: "m1", sender: "client", text: "Hola", created_at: "2026-11-16T10:00:00Z" }],
         });
 
@@ -94,7 +94,7 @@ describe("cliente del asistente IA frente al contrato del servidor", () => {
         expect(JSON.parse(init.body)).toEqual({ message: "Hola", conversation_id: null });
         expect(res.conversation.id).toBe("c-1");
         expect(res.conversation.messages).toHaveLength(1);
-        expect(res.conversation.last_booking_link_url).toBe("https://chiv.app/pay/tok");
+        expect(res.conversation.last_booking_link_url).toBe("https://chiv.app/p/tok");
         expect(res.reply).toBe("Listo, aquí tu enlace");
         expect(res.calculated_price).toBe(420);
         expect(res.quote_summary).toBe("S/ 420.00 por 1 hora");
@@ -162,7 +162,7 @@ describe("cliente del asistente IA frente al contrato del servidor", () => {
         const [conversation] = await listAssistantConversations();
 
         expect(conversation.profile_stage_name).toBe("Los Test");
-        expect(conversation.last_booking_link_url).toMatch(/\/pay\/tok$/);
+        expect(conversation.last_booking_link_url).toMatch(/\/p\/tok$/);
     });
 
     it("pausar o reactivar un chat usa PATCH", async () => {

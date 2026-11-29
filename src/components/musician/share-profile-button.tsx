@@ -11,7 +11,7 @@ type Props = {
 };
 
 function absoluteProfileUrl(idOrSlug: string): string {
-    const path = `/musicians/${idOrSlug}`;
+    const path = `/${idOrSlug}`;
     if (typeof window !== "undefined") {
         return `${window.location.origin}${path}`;
     }
