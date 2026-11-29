@@ -67,6 +67,12 @@ function defaultTo(): string {
     return new Date().toISOString().slice(0, 10);
 }
 
+function formatEventTitle(eventType?: string | null): string {
+    const trimmed = eventType?.trim();
+    if (!trimmed) return "Evento";
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
 const STATUS_OPTIONS = [
     { key: "__all", label: "Todos" },
     ...Object.entries(BOOKING_STATUS_LABELS).map(([key, label]) => ({ key, label })),
@@ -221,17 +227,34 @@ export default function MusicianReportsView() {
         <div className="w-full flex flex-col gap-4">
             <DashboardModuleHeader
                 title="Reportes y Analítica"
-                subtitle="Visualiza reservas, ingresos, pagos a integrantes y quejas con filtros por fecha, agrupación y estado."
                 subNav={FINANZAS_SUB_NAV}
                 subNavAriaLabel="Secciones de Finanzas"
+                actions={
+                    <Button
+                        as={Link}
+                        href="/musician/bookings"
+                        variant="flat"
+                        radius="full"
+                        className="font-semibold"
+                        startContent={
+                            <Icon
+                                icon="material-symbols:calendar-month"
+                                width={18}
+                            />
+                        }
+                    >
+                        Ir a reservas
+                    </Button>
+                }
             />
 
-            <Card className="border border-default-200/70 shadow-soft">
-                <CardBody className="gap-4 p-4 sm:p-5">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <Card className="border border-default-200/80 shadow-soft rounded-2xl">
+                <CardBody className="p-3 sm:px-4 sm:py-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_1.2fr_auto] items-end gap-2.5">
                         <Input
                             type="date"
                             label="Desde"
+                            size="sm"
                             variant="bordered"
                             radius="lg"
                             value={dateFrom}
@@ -240,6 +263,7 @@ export default function MusicianReportsView() {
                         <Input
                             type="date"
                             label="Hasta"
+                            size="sm"
                             variant="bordered"
                             radius="lg"
                             value={dateTo}
@@ -247,6 +271,7 @@ export default function MusicianReportsView() {
                         />
                         <Select
                             label="Agrupar por"
+                            size="sm"
                             variant="bordered"
                             radius="lg"
                             selectedKeys={[groupBy]}
@@ -260,6 +285,7 @@ export default function MusicianReportsView() {
                         </Select>
                         <Select
                             label="Estado de reserva"
+                            size="sm"
                             variant="bordered"
                             radius="lg"
                             selectedKeys={status ? [status] : ["__all"]}
@@ -273,41 +299,51 @@ export default function MusicianReportsView() {
                             }}
                         >
                             {STATUS_OPTIONS.map((option) => (
-                                <SelectItem key={option.key}>{option.label}</SelectItem>
+                                <SelectItem key={option.key}>
+                                    {option.label}
+                                </SelectItem>
                             ))}
                         </Select>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                        <Button
-                            color="secondary"
-                            radius="lg"
-                            className="font-semibold"
-                            isLoading={isLoading}
-                            onPress={applyFilters}
-                            startContent={
-                                <Icon icon="material-symbols:filter-alt" width={18} />
-                            }
-                        >
-                            Aplicar filtros
-                        </Button>
-                        <Button
-                            variant="flat"
-                            radius="lg"
-                            onPress={() => {
-                                setDateFrom(defaultFrom());
-                                setDateTo(defaultTo());
-                                setGroupBy("month");
-                                setStatus("");
-                                setApplied({
-                                    date_from: defaultFrom(),
-                                    date_to: defaultTo(),
-                                    group_by: "month",
-                                    status: "",
-                                });
-                            }}
-                        >
-                            Limpiar
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button
+                                color="primary"
+                                radius="full"
+                                size="md"
+                                className="font-bold shadow-soft px-4"
+                                isLoading={isLoading}
+                                onPress={applyFilters}
+                                startContent={
+                                    !isLoading ? (
+                                        <Icon
+                                            icon="material-symbols:filter-alt"
+                                            width={17}
+                                        />
+                                    ) : undefined
+                                }
+                            >
+                                Filtrar
+                            </Button>
+                            <Button
+                                variant="flat"
+                                radius="full"
+                                size="md"
+                                className="font-semibold"
+                                onPress={() => {
+                                    setDateFrom(defaultFrom());
+                                    setDateTo(defaultTo());
+                                    setGroupBy("month");
+                                    setStatus("");
+                                    setApplied({
+                                        date_from: defaultFrom(),
+                                        date_to: defaultTo(),
+                                        group_by: "month",
+                                        status: "",
+                                    });
+                                }}
+                            >
+                                Limpiar
+                            </Button>
+                        </div>
                     </div>
                 </CardBody>
             </Card>
@@ -768,44 +804,88 @@ export default function MusicianReportsView() {
                                             </tr>
                                         </thead>
                                         <tbody>
-                                            {data.bookings_table.map((row) => (
-                                                <tr
-                                                    key={row.booking_id}
-                                                    className="border-b border-default-100"
-                                                >
-                                                    <td className="py-2.5 pr-3 font-medium">
-                                                        {row.event_type}
-                                                    </td>
-                                                    <td className="py-2.5 pr-3 text-default-600">
-                                                        {formatBookingDate(row.event_date)}
-                                                    </td>
-                                                    <td className="py-2.5 pr-3">
-                                                        {getBookingStatusLabel(
-                                                            row.status as BookingStatus,
-                                                            "musician",
-                                                        )}
-                                                    </td>
-                                                    <td className="py-2.5 pr-3">
-                                                        {row.price_agreed != null
-                                                            ? formatCurrency(row.price_agreed)
-                                                            : "—"}
-                                                    </td>
-                                                    <td className="py-2.5 pr-3">
-                                                        {formatCurrency(row.released)}
-                                                    </td>
-                                                    <td className="py-2.5">
-                                                        <Button
-                                                            as={Link}
-                                                            href={`/musician/bookings/${row.booking_id}`}
-                                                            size="sm"
-                                                            variant="flat"
-                                                            radius="lg"
-                                                        >
-                                                            Ver
-                                                        </Button>
-                                                    </td>
-                                                </tr>
-                                            ))}
+                                            {data.bookings_table.map((row) => {
+                                                const isDirectRow =
+                                                    row.released <= 0 &&
+                                                    row.retained <= 0 &&
+                                                    (row.price_agreed ?? 0) > 0 &&
+                                                    row.status !== "cancelled" &&
+                                                    row.status !== "requested";
+                                                const effectiveCollected =
+                                                    isDirectRow &&
+                                                    row.status === "completed"
+                                                        ? Number(
+                                                              row.price_agreed ??
+                                                                  0,
+                                                          )
+                                                        : row.released;
+                                                return (
+                                                    <tr
+                                                        key={row.booking_id}
+                                                        className="border-b border-default-100"
+                                                    >
+                                                        <td className="py-2.5 pr-3 font-medium">
+                                                            <div className="flex flex-wrap items-center gap-1.5">
+                                                                <span>
+                                                                    {formatEventTitle(
+                                                                        row.event_type,
+                                                                    )}
+                                                                </span>
+                                                                {isDirectRow ? (
+                                                                    <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-secondary/15 text-secondary">
+                                                                        Directa
+                                                                    </span>
+                                                                ) : null}
+                                                            </div>
+                                                        </td>
+                                                        <td className="py-2.5 pr-3 text-default-600">
+                                                            {formatBookingDate(
+                                                                row.event_date,
+                                                            )}
+                                                        </td>
+                                                        <td className="py-2.5 pr-3">
+                                                            {getBookingStatusLabel(
+                                                                row.status as BookingStatus,
+                                                                "musician",
+                                                            )}
+                                                        </td>
+                                                        <td className="py-2.5 pr-3 tabular-nums">
+                                                            {row.price_agreed !=
+                                                            null
+                                                                ? formatCurrency(
+                                                                      row.price_agreed,
+                                                                  )
+                                                                : "—"}
+                                                        </td>
+                                                        <td className="py-2.5 pr-3 tabular-nums">
+                                                            <span className="font-semibold text-foreground">
+                                                                {formatCurrency(
+                                                                    effectiveCollected,
+                                                                )}
+                                                            </span>
+                                                            {isDirectRow &&
+                                                            row.status ===
+                                                                "completed" ? (
+                                                                <span className="ml-1.5 text-[11px] text-success-text font-medium">
+                                                                    (Directo)
+                                                                </span>
+                                                            ) : null}
+                                                        </td>
+                                                        <td className="py-2.5">
+                                                            <Button
+                                                                as={Link}
+                                                                href={`/musician/bookings/${row.booking_id}`}
+                                                                size="sm"
+                                                                variant="flat"
+                                                                radius="full"
+                                                                className="font-semibold"
+                                                            >
+                                                                Ver expediente
+                                                            </Button>
+                                                        </td>
+                                                    </tr>
+                                                );
+                                            })}
                                         </tbody>
                                     </table>
                                     {data.bookings_table.length === 0 ? (
