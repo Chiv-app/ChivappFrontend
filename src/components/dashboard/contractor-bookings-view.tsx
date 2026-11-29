@@ -72,6 +72,13 @@ function actionLabel(booking: BookingOut) {
     if (status === "contract_pending") return "Firmar contrato";
     if (status === "contract_signed") return "Completar pago";
     if (status === "in_progress") return "Calificar presentación";
+    if (
+        status === "completed" ||
+        status === "payment_released" ||
+        status === "cancelled"
+    ) {
+        return "Ver expediente y contrato";
+    }
     return "Gestionar reserva";
 }
 
@@ -195,16 +202,52 @@ export default function ContractorBookingsView() {
         );
     }
 
-    const filterPills: Array<{
+    const kpiFilters: Array<{
         key: FilterKey;
         label: string;
         count: number;
+        dotClass?: string;
+        activeClass: string;
     }> = [
-        { key: "all", label: "Todas", count: bookings.length },
-        { key: "action", label: "Por atender", count: stats.action },
-        { key: "active", label: "Activas", count: stats.active },
-        { key: "completed", label: "Finalizadas", count: stats.completed },
-        { key: "cancelled", label: "Canceladas", count: stats.cancelled },
+        {
+            key: "all",
+            label: "Todas",
+            count: bookings.length,
+            activeClass:
+                "bg-primary text-primary-foreground border-primary shadow-xs",
+        },
+        {
+            key: "action",
+            label: "Por atender",
+            count: stats.action,
+            dotClass: "bg-warning",
+            activeClass:
+                "bg-warning/15 border-warning/40 text-foreground shadow-xs",
+        },
+        {
+            key: "active",
+            label: "Activas",
+            count: stats.active,
+            dotClass: "bg-primary",
+            activeClass:
+                "bg-primary/15 border-primary/40 text-foreground shadow-xs",
+        },
+        {
+            key: "completed",
+            label: "Finalizadas",
+            count: stats.completed,
+            dotClass: "bg-success",
+            activeClass:
+                "bg-success/15 border-success/40 text-foreground shadow-xs",
+        },
+        {
+            key: "cancelled",
+            label: "Canceladas",
+            count: stats.cancelled,
+            dotClass: "bg-danger",
+            activeClass:
+                "bg-danger/15 border-danger/40 text-foreground shadow-xs",
+        },
     ];
 
     return (
@@ -258,36 +301,15 @@ export default function ContractorBookingsView() {
                 </div>
             ) : null}
 
-            {/* 2. Barra compacta clicable de indicadores (Tira en Desktop, grilla 2x2 en Mobile) */}
+            {/* 2. Barra única de filtros de estado y KPI financiero */}
             <div className="rounded-2xl border border-default-200/80 bg-content1 p-2.5 sm:px-4 sm:py-2.5 shadow-soft">
-                <div className="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-2 sm:gap-4">
-                    <div className="contents sm:flex sm:flex-wrap sm:items-center sm:gap-2">
-                        {[
-                            {
-                                key: "action" as FilterKey,
-                                label: "Por atender",
-                                count: stats.action,
-                                dotClass: "bg-warning",
-                                activeClass:
-                                    "bg-warning/15 border-warning/40 text-foreground",
-                            },
-                            {
-                                key: "active" as FilterKey,
-                                label: "Activas",
-                                count: stats.active,
-                                dotClass: "bg-primary",
-                                activeClass:
-                                    "bg-primary/15 border-primary/40 text-foreground",
-                            },
-                            {
-                                key: "completed" as FilterKey,
-                                label: "Finalizadas",
-                                count: stats.completed,
-                                dotClass: "bg-success",
-                                activeClass:
-                                    "bg-success/15 border-success/40 text-foreground",
-                            },
-                        ].map((item) => {
+                <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-4">
+                    <div
+                        role="group"
+                        aria-label="Filtrar reservas por estado"
+                        className="flex flex-wrap items-center gap-1.5 sm:gap-2"
+                    >
+                        {kpiFilters.map((item) => {
                             const isSelected = filter === item.key;
                             return (
                                 <button
@@ -296,26 +318,34 @@ export default function ContractorBookingsView() {
                                     aria-pressed={isSelected}
                                     onClick={() => {
                                         setFilter((prev) =>
-                                            prev === item.key ? "all" : item.key,
+                                            prev === item.key && item.key !== "all"
+                                                ? "all"
+                                                : item.key,
                                         );
                                         setPage(1);
                                     }}
-                                    className={`inline-flex items-center justify-between sm:justify-start gap-2 rounded-xl border px-3 py-2 sm:py-1.5 text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                         isSelected
                                             ? item.activeClass
-                                            : "border-transparent bg-default-100/70 sm:bg-transparent hover:bg-default-100 text-default-700"
+                                            : "border-default-200/70 sm:border-transparent bg-default-100/60 sm:bg-transparent hover:bg-default-100 text-default-700"
                                     }`}
                                 >
-                                    <span className="inline-flex items-center gap-2 min-w-0">
+                                    {item.dotClass ? (
                                         <span
                                             aria-hidden="true"
-                                            className={`size-2.5 rounded-full shrink-0 ${item.dotClass}`}
+                                            className={`size-2 rounded-full shrink-0 ${item.dotClass}`}
                                         />
-                                        <span className="truncate font-medium">
-                                            {item.label}
-                                        </span>
+                                    ) : null}
+                                    <span className="font-medium whitespace-nowrap">
+                                        {item.label}
                                     </span>
-                                    <span className="font-extrabold text-foreground tabular-nums">
+                                    <span
+                                        className={`font-extrabold tabular-nums ${
+                                            isSelected && item.key === "all"
+                                                ? "text-primary-foreground"
+                                                : "text-foreground"
+                                        }`}
+                                    >
                                         {item.count}
                                     </span>
                                 </button>
@@ -323,23 +353,14 @@ export default function ContractorBookingsView() {
                         })}
                     </div>
 
-                    <button
-                        type="button"
-                        aria-pressed={filter === "all"}
-                        onClick={() => {
-                            setFilter("all");
-                            setPage(1);
-                        }}
-                        title="Suma de reservas activas y finalizadas (no incluye canceladas)"
-                        className="inline-flex items-center justify-between sm:justify-end gap-2 rounded-xl border border-transparent bg-default-100/70 sm:bg-transparent px-3 py-2 sm:py-1.5 text-xs sm:text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                    >
+                    <div className="flex items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 border-default-200/60 pt-2 sm:pt-0 px-1 sm:px-0 text-xs sm:text-sm">
                         <span className="text-default-600 font-medium">
-                            Cotizado:
+                            Total cotizado:
                         </span>
                         <span className="font-extrabold text-primary-text text-sm sm:text-base tabular-nums">
                             {formatCurrency(stats.quoted)}
                         </span>
-                    </button>
+                    </div>
                 </div>
             </div>
 
@@ -347,59 +368,31 @@ export default function ContractorBookingsView() {
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(21rem,26rem)_minmax(0,1fr)] xl:grid-cols-[28rem_minmax(0,1fr)] gap-4 items-start">
                 {/* Columna Izquierda */}
                 <div className="flex flex-col gap-3 min-w-0">
-                    <Input
-                        aria-label="Buscar reservas por evento, músico o lugar"
-                        value={query}
-                        onValueChange={(val) => {
-                            setQuery(val);
-                            setPage(1);
-                        }}
-                        placeholder="Buscar por evento, músico o lugar..."
-                        variant="bordered"
-                        radius="full"
-                        size="sm"
-                        classNames={{
-                            inputWrapper: "bg-content1 border-default-200/80 shadow-xs",
-                        }}
-                        startContent={
-                            <Icon
-                                icon="material-symbols:search"
-                                width={18}
-                                className="text-default-400"
-                            />
-                        }
-                    />
-
-                    <div
-                        role="group"
-                        aria-label="Filtrar reservas por estado"
-                        className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                    >
-                        {filterPills.map((pill) => {
-                            const active = filter === pill.key;
-                            return (
-                                <button
-                                    key={pill.key}
-                                    type="button"
-                                    aria-pressed={active}
-                                    onClick={() => {
-                                        setFilter(pill.key);
-                                        setPage(1);
-                                    }}
-                                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                                        active
-                                            ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                                            : "bg-content1 text-default-700 border-default-200/80 hover:border-default-300"
-                                    }`}
-                                >
-                                    <span>{pill.label}</span>
-                                    <span className="tabular-nums opacity-90">
-                                        ({pill.count})
-                                    </span>
-                                </button>
-                            );
-                        })}
-                    </div>
+                    <search aria-label="Buscar reservas">
+                        <Input
+                            aria-label="Buscar reservas por evento, músico o lugar"
+                            value={query}
+                            onValueChange={(val) => {
+                                setQuery(val);
+                                setPage(1);
+                            }}
+                            placeholder="Buscar por evento, músico o lugar..."
+                            variant="bordered"
+                            radius="full"
+                            size="sm"
+                            classNames={{
+                                inputWrapper:
+                                    "bg-content1 border-default-200/80 shadow-xs",
+                            }}
+                            startContent={
+                                <Icon
+                                    icon="material-symbols:search"
+                                    width={18}
+                                    className="text-default-400"
+                                />
+                            }
+                        />
+                    </search>
 
                     {filtered.length === 0 ? (
                         <Card className="border border-default-200/70 shadow-soft">

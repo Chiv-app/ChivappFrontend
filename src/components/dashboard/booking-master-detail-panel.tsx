@@ -76,6 +76,17 @@ function formatBookingCode(booking: BookingOut): string {
     return `#CHV-${year}-${shortId}`;
 }
 
+function formatEventTitle(eventType?: string | null): string {
+    const trimmed = eventType?.trim();
+    if (!trimmed) return "Evento";
+    return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+}
+
+function isPhonePlaceholderCustomerName(name?: string | null): boolean {
+    if (!name) return false;
+    return /^Cliente\s*\([+\d\s-]+\)$/i.test(name.trim());
+}
+
 function computeBookingDurationHours(
     startTime: string,
     endTime?: string | null,
@@ -189,6 +200,7 @@ function buildQuickWhatsAppUrl({
 function resolvePaymentStatusSummary(
     booking: BookingOut,
     isDirectBooking: boolean,
+    advanceAmount?: number | null,
 ): {
     label: string;
     toneClass: string;
@@ -200,9 +212,24 @@ function resolvePaymentStatusSummary(
         };
     }
     if (isDirectBooking) {
+        if (
+            booking.status === "completed" ||
+            booking.status === "payment_released"
+        ) {
+            return {
+                label: "Cobro directo finalizado",
+                toneClass: "text-success-text",
+            };
+        }
+        if (advanceAmount != null && advanceAmount > 0) {
+            return {
+                label: `Adelanto directo: ${formatCurrency(advanceAmount)}`,
+                toneClass: "text-success-text",
+            };
+        }
         return {
-            label: "Contrata directa (0 % comisión Chivapp)",
-            toneClass: "text-secondary",
+            label: "Cobro directo con el cliente",
+            toneClass: "text-default-500",
         };
     }
     switch (booking.status) {
@@ -270,6 +297,10 @@ export function BookingDetailPreviewContent({
             /^Cliente\s*\(/i.test(booking.contractor_name?.trim() || ""),
     );
 
+    const rawContractorName = booking.contractor_name?.trim() || "";
+    const hasPhonePlaceholderName =
+        isPhonePlaceholderCustomerName(rawContractorName);
+
     const party =
         role === "contractor"
             ? {
@@ -283,9 +314,13 @@ export function BookingDetailPreviewContent({
               }
             : {
                   label: "Cliente",
-                  name: booking.contractor_name?.trim() || "Cliente",
+                  name: hasPhonePlaceholderName
+                      ? "Cliente directo"
+                      : rawContractorName || "Cliente",
                   subtitle: isGuestContractor
-                      ? "Cliente de contrata directa"
+                      ? hasPhonePlaceholderName
+                          ? "Contacto registrado por teléfono"
+                          : "Cliente de contrata directa"
                       : "Contratista registrado en Chivapp",
                   imageUrl: resolveUploadUrl(booking.contractor_image_url),
                   profileHref: `/contractors/${booking.contractor_id}`,
@@ -303,10 +338,18 @@ export function BookingDetailPreviewContent({
           })
         : null;
 
+    const durationComputed = computeBookingDurationHours(
+        booking.start_time,
+        booking.end_time,
+    );
     const timeLabel = `${formatBookingTime(booking.start_time)}${
         booking.end_time ? ` – ${formatBookingTime(booking.end_time)}` : ""
-    }`;
-    const whenLabel = `${formatBookingDate(booking.event_date)} · ${timeLabel}`;
+    }${durationComputed ? ` (${durationComputed})` : ""}`;
+    const rawDateLabel = formatBookingDate(booking.event_date);
+    const dateLabel = rawDateLabel
+        ? rawDateLabel.charAt(0).toUpperCase() + rawDateLabel.slice(1)
+        : "";
+    const whenLabel = `${dateLabel} · ${timeLabel}`;
     const coords = parseLocationReference(booking.location_reference);
     const nonCoordReference =
         !coords && booking.location_reference?.trim()
@@ -321,6 +364,10 @@ export function BookingDetailPreviewContent({
     const addressLine =
         booking.location_address?.trim() || "Dirección exacta por confirmar";
     const cityLine = booking.location_city?.trim() || null;
+    const showCityLine = Boolean(
+        cityLine &&
+            !addressLine.toLowerCase().includes(cityLine.toLowerCase()),
+    );
 
     const totalService =
         booking.price_agreed != null ? Number(booking.price_agreed) : null;
@@ -328,13 +375,14 @@ export function BookingDetailPreviewContent({
     const contractorTotal = contractorPayableTotal(booking);
     const priceLabel =
         totalService != null ? formatCurrency(totalService) : "Sin cotizar";
-    const paymentSummary = resolvePaymentStatusSummary(
-        booking,
-        isDirectBooking,
-    );
     const directAdvanceInfo = parseDirectBookingAdvance(
         booking.musician_quote_notes,
         totalService,
+    );
+    const paymentSummary = resolvePaymentStatusSummary(
+        booking,
+        isDirectBooking,
+        directAdvanceInfo.advanceAmount,
     );
 
     const stage = getBookingStage(booking.status);
@@ -349,12 +397,12 @@ export function BookingDetailPreviewContent({
                   : step.id === "payment"
                     ? "Adelanto"
                     : step.id === "event"
-                      ? "Show"
+                      ? "Show y cierre"
                       : step.title
             : step.id === "quote"
               ? "Cotización"
               : step.id === "event"
-                ? "Show"
+                ? "Show y cierre"
                 : step.title,
         state:
             step.state === "done"
@@ -363,37 +411,41 @@ export function BookingDetailPreviewContent({
                   ? "current"
                   : "upcoming",
     }));
+    const stageHeaderTitle =
+        stage.index === 5 ? "Show y cierre" : stage.title;
 
     const disputeHint = complaintHint(booking, role);
+    const isCompletedWithoutDispute =
+        (booking.status === "completed" ||
+            booking.status === "payment_released") &&
+        !disputeHint;
     const hintText = disputeHint
         ? disputeHint
-        : isDirectBooking
-          ? booking.status === "payment_retained"
-              ? "Contrata directa confirmada (pago gestionado directamente con tu cliente, 0 % comisión). Coordina por llamada o WhatsApp y registra el inicio del show el día del evento."
-              : booking.status === "in_progress"
-                ? "Presentación en curso — al finalizar puedes cerrarla con un clic o desde el expediente."
-                : booking.status === "completed"
-                  ? "Contrata directa finalizada con éxito (100 % de tu tarifa sin comisión)."
+        : isCompletedWithoutDispute
+          ? null
+          : isDirectBooking
+            ? booking.status === "payment_retained"
+                ? "Contrata directa confirmada (pago gestionado directamente con tu cliente, 0 % comisión). Coordina por llamada o WhatsApp y registra el inicio del show el día del evento."
+                : booking.status === "in_progress"
+                  ? "Presentación en curso — al finalizar puedes cerrarla con un clic o desde el expediente."
                   : getBookingStatusHint(booking.status, role)
-          : getBookingStatusHint(booking.status, role);
+            : getBookingStatusHint(booking.status, role);
 
     const complaintOpen = booking.complaint_status === "open";
     const inDispute =
         Boolean(booking.complaint_status) &&
         booking.complaint_status !== "settled";
-    const durationComputed = computeBookingDurationHours(
-        booking.start_time,
-        booking.end_time,
-    );
+    const isClosedBooking =
+        booking.status === "completed" ||
+        booking.status === "payment_released" ||
+        booking.status === "cancelled";
 
     const displayQuoteNotes = isDirectBooking
         ? directAdvanceInfo.cleanNote
         : booking.musician_quote_notes?.trim() || null;
 
     const hasEventExtraDetails = Boolean(
-        booking.event_description?.trim() ||
-            displayQuoteNotes ||
-            durationComputed,
+        booking.event_description?.trim() || displayQuoteNotes,
     );
 
     const canQuickStartShow =
@@ -581,9 +633,9 @@ export function BookingDetailPreviewContent({
                     </div>
 
                     <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight mt-2">
-                        {booking.event_type}
+                        {formatEventTitle(booking.event_type)}
                     </h2>
-                    <p className="text-sm text-default-600 mt-1 capitalize">
+                    <p className="text-sm text-default-600 mt-1">
                         {whenLabel}
                     </p>
                 </div>
@@ -613,7 +665,7 @@ export function BookingDetailPreviewContent({
                             Progreso de la contrata
                         </p>
                         <span className="text-xs font-semibold text-primary-text">
-                            Etapa {stage.index} de {stage.total} · {stage.title}
+                            Etapa {stage.index} de {stage.total} · {stageHeaderTitle}
                         </span>
                     </div>
                     <CircularStepper
@@ -815,7 +867,7 @@ export function BookingDetailPreviewContent({
                         <p className="font-bold text-foreground text-sm sm:text-base break-words">
                             {addressLine}
                         </p>
-                        {cityLine && cityLine !== addressLine ? (
+                        {showCityLine ? (
                             <p className="text-xs font-medium text-default-600 mt-0.5">
                                 {cityLine}
                             </p>
@@ -861,9 +913,11 @@ export function BookingDetailPreviewContent({
                                 />
                             }
                             onPress={() => {
-                                const textToCopy = [addressLine, cityLine]
-                                    .filter(Boolean)
-                                    .join(", ");
+                                const textToCopy = showCityLine
+                                    ? [addressLine, cityLine]
+                                          .filter(Boolean)
+                                          .join(", ")
+                                    : addressLine;
                                 void navigator.clipboard.writeText(textToCopy);
                                 addToast({
                                     title: "Ubicación copiada",
@@ -880,19 +934,10 @@ export function BookingDetailPreviewContent({
             {/* 4. Detalles adicionales del evento */}
             {hasEventExtraDetails ? (
                 <div className="rounded-2xl border border-default-200/70 bg-default-50/50 p-4 flex flex-col gap-2.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-xs font-semibold text-default-500 flex items-center gap-1.5">
-                            <Icon icon="material-symbols:notes" width={16} />
-                            Detalles y requerimientos del evento
-                        </p>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                            {durationComputed ? (
-                                <Chip size="sm" variant="flat" color="default">
-                                    Duración: {durationComputed}
-                                </Chip>
-                            ) : null}
-                        </div>
-                    </div>
+                    <p className="text-xs font-semibold text-default-500 flex items-center gap-1.5">
+                        <Icon icon="material-symbols:notes" width={16} />
+                        Detalles y requerimientos del evento
+                    </p>
                     {booking.event_description?.trim() ? (
                         <p className="text-xs sm:text-sm text-default-700 italic bg-content1 rounded-xl px-3 py-2 border border-default-200/60">
                             “{booking.event_description.trim()}”
@@ -1171,25 +1216,42 @@ export function BookingDetailPreviewContent({
                     <Button
                         as={Link}
                         href={detailHref}
-                        color={urgent || inDispute ? "warning" : "primary"}
-                        variant="solid"
+                        color={
+                            urgent || inDispute
+                                ? "warning"
+                                : isClosedBooking
+                                  ? "default"
+                                  : "primary"
+                        }
+                        variant={
+                            isClosedBooking && !urgent && !inDispute
+                                ? "flat"
+                                : "solid"
+                        }
                         radius="full"
                         size="md"
-                        className="font-bold shadow-soft"
+                        className={
+                            isClosedBooking && !urgent && !inDispute
+                                ? "font-semibold bg-default-100 hover:bg-default-200/80 text-foreground"
+                                : "font-bold shadow-soft"
+                        }
                         startContent={
                             <Icon
                                 icon={
                                     urgent || inDispute
                                         ? "material-symbols:bolt"
-                                        : "material-symbols:open-in-new"
+                                        : isClosedBooking
+                                          ? "material-symbols:description-outline"
+                                          : "material-symbols:open-in-new"
                                 }
                                 width={18}
                             />
                         }
                     >
-                        {urgent || inDispute
-                            ? primaryActionLabel
-                            : "Gestionar presentación"}
+                        {primaryActionLabel ||
+                            (isClosedBooking
+                                ? "Ver expediente y contrato"
+                                : "Gestionar presentación")}
                     </Button>
                 </div>
             </div>
@@ -1199,7 +1261,7 @@ export function BookingDetailPreviewContent({
                 onOpenChange={setIsShareAchievementOpen}
                 role={role}
                 musicianName={booking.musician_name?.trim() || "Agrupación Musical"}
-                eventType={booking.event_type}
+                eventType={formatEventTitle(booking.event_type)}
                 eventDate={booking.event_date}
                 startTime={booking.start_time}
                 city={booking.location_city || booking.location_address}
@@ -1292,14 +1354,25 @@ export function BookingAgendaListItem({
     const durationLabel =
         computeBookingDurationHours(booking.start_time, booking.end_time) ??
         (booking.end_time ? formatBookingTime(booking.end_time) : "Show");
+    const rawAddr = booking.location_address?.trim() || "";
+    const rawCity = booking.location_city?.trim() || "";
     const placeLabel =
-        [booking.location_address, booking.location_city]
-            .filter(Boolean)
-            .join(", ") || "Ubicación por definir";
-    const counterpartyName =
+        rawAddr && rawCity
+            ? rawAddr.toLowerCase().includes(rawCity.toLowerCase())
+                ? rawAddr
+                : `${rawAddr}, ${rawCity}`
+            : rawAddr || rawCity || "Ubicación por definir";
+    const phoneInfo = resolveCounterpartyPhone(booking, role);
+    const rawCounterpartyName =
         role === "contractor"
             ? booking.musician_name?.trim() || "Músico"
             : booking.contractor_name?.trim() || "Cliente";
+    const counterpartyName =
+        role === "musician" &&
+        isPhonePlaceholderCustomerName(rawCounterpartyName) &&
+        phoneInfo.displayPhone
+            ? `Cliente · ${phoneInfo.displayPhone}`
+            : rawCounterpartyName;
     const priceLabel =
         booking.price_agreed != null
             ? formatCurrency(Number(booking.price_agreed))
@@ -1344,7 +1417,7 @@ export function BookingAgendaListItem({
             <div className="min-w-0 flex-1 flex flex-col gap-0.5">
                 <div className="flex items-center gap-1.5 min-w-0">
                     <span className="font-bold text-sm sm:text-base text-foreground truncate">
-                        {booking.event_type}
+                        {formatEventTitle(booking.event_type)}
                     </span>
                     {isDirect ? (
                         <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full bg-secondary/15 text-secondary shrink-0">
