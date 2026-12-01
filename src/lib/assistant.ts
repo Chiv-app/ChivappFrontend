@@ -417,6 +417,17 @@ export async function updateAssistantConversationStatus(
   return toConversation(row);
 }
 
+export async function sendManualAssistantReply(
+  conversationId: string,
+  message: string
+): Promise<AssistantConversationOut> {
+  const row = await apiFetch<ServerConversation>(`/assistant/conversations/${conversationId}/reply`, {
+    method: "POST",
+    body: JSON.stringify({ message }),
+  });
+  return toConversation(row);
+}
+
 // --- Entrenamiento del asistente: conocimiento, dudas, versiones, preparación y vistas previas ---
 
 /** Arma `?profile_id=...` (y otros parámetros) para las rutas que aceptan perfil opcional. */
