@@ -24,6 +24,8 @@ import {
   simulateAssistantChat,
   getWhatsAppChannel,
   updateWhatsAppChannel,
+  connectWhatsAppEmbeddedSignup,
+  disconnectWhatsAppChannel,
   listAssistantConversations,
   listAssistantPending,
   updateAssistantConversationStatus,
@@ -37,6 +39,10 @@ import {
   type AssistantConversationOut,
 } from "@/lib/assistant";
 import { formatCurrency } from "@/lib/booking-labels";
+import {
+  EmbeddedSignupCancelled,
+  runEmbeddedSignup,
+} from "@/lib/whatsapp-embedded-signup";
 import AssistantUsageBanner from "@/components/musician/assistant-usage-banner";
 import { startVoiceDictation, type VoiceDictationSession } from "@/lib/voice-dictation";
 import AssistantHomeTab from "@/components/musician/assistant/home-tab";
@@ -165,6 +171,7 @@ export default function MusicianAssistantView() {
     null,
   );
   const [savingWa, setSavingWa] = useState(false);
+  const [connectingWa, setConnectingWa] = useState(false);
   const [waPhoneNumberId, setWaPhoneNumberId] = useState("");
   const [waWabaId, setWaWabaId] = useState("");
   const [waDisplayPhone, setWaDisplayPhone] = useState("");
@@ -490,6 +497,56 @@ export default function MusicianAssistantView() {
       });
     } finally {
       setSavingWa(false);
+    }
+  };
+
+  const handleConnectWhatsApp = async () => {
+    if (!waChannel?.meta_app_id || !waChannel.embedded_signup_config_id) return;
+    setConnectingWa(true);
+    try {
+      const signup = await runEmbeddedSignup({
+        appId: waChannel.meta_app_id,
+        configId: waChannel.embedded_signup_config_id,
+      });
+      const updated = await connectWhatsAppEmbeddedSignup(signup);
+      hydrateWaForm(updated);
+      addToast({
+        title: "WhatsApp conectado",
+        description:
+          "Tu asistente ya puede responder a los clientes que te escriban a ese número.",
+        color: "success",
+      });
+    } catch (err: unknown) {
+      if (err instanceof EmbeddedSignupCancelled) return;
+      addToast({
+        title: "No se pudo conectar WhatsApp",
+        description: (err as Error).message || "Intenta nuevamente.",
+        color: "danger",
+      });
+    } finally {
+      setConnectingWa(false);
+    }
+  };
+
+  const handleDisconnectWhatsApp = async () => {
+    if (
+      !window.confirm(
+        "¿Desconectar tu WhatsApp? El asistente dejará de responder a tus clientes.",
+      )
+    )
+      return;
+    setConnectingWa(true);
+    try {
+      hydrateWaForm(await disconnectWhatsAppChannel());
+      addToast({ title: "WhatsApp desconectado", color: "success" });
+    } catch (err: unknown) {
+      addToast({
+        title: "No se pudo desconectar",
+        description: (err as Error).message || "Intenta nuevamente.",
+        color: "danger",
+      });
+    } finally {
+      setConnectingWa(false);
     }
   };
 
@@ -1435,7 +1492,7 @@ export default function MusicianAssistantView() {
                         className="text-emerald-600"
                         width={22}
                       />
-                      Conectar tu número con Meta WhatsApp Cloud API
+                      Conectar tu WhatsApp Business
                     </h2>
                     <p className="text-xs text-default-500">
                       El asistente responderá desde tu propio número de WhatsApp
@@ -1454,6 +1511,88 @@ export default function MusicianAssistantView() {
                   </Chip>
                 </div>
 
+                {waChannel?.phone_number_id ? (
+                  <div className="rounded-xl border border-success-200 bg-success-50 p-3.5 flex items-center justify-between gap-3">
+                    <div className="text-sm">
+                      <p className="font-bold text-foreground">
+                        {waChannel.display_phone || "Número conectado"}
+                      </p>
+                      <p className="text-xs text-default-600">
+                        Tu asistente responde cuando un cliente te escribe a
+                        este número. Nunca inicia la conversación.
+                      </p>
+                    </div>
+                    <Button
+                      size="sm"
+                      color="danger"
+                      variant="flat"
+                      isLoading={connectingWa}
+                      onPress={handleDisconnectWhatsApp}
+                    >
+                      Desconectar
+                    </Button>
+                  </div>
+                ) : waChannel?.embedded_signup_available ? (
+                  <div className="rounded-xl border border-default-200 bg-default-50 p-3.5 flex flex-col gap-2">
+                    <p className="text-xs text-default-600">
+                      Conecta el número de tu app WhatsApp Business sin perder
+                      tus chats: seguirás escribiendo desde tu celular y el
+                      asistente contestará a quienes te pregunten por tu tarifa.
+                      Si respondes tú en una conversación, el asistente se pausa
+                      en ella.
+                    </p>
+                    <ul className="list-disc pl-5 text-xs text-default-600 flex flex-col gap-1">
+                      <li>
+                        Usa la app <strong>WhatsApp Business</strong> (no el
+                        WhatsApp personal), versión actualizada.
+                      </li>
+                      <li>
+                        Meta te pedirá entrar con Facebook y elegir o crear tu
+                        negocio.
+                      </li>
+                      <li>
+                        Al conectar, se cierran los dispositivos vinculados (los
+                        puedes volver a vincular), y los mensajes temporales,
+                        &quot;ver una vez&quot; y las listas de difusión pasan a
+                        funcionar de forma limitada.
+                      </li>
+                      <li>
+                        Abre tu app de WhatsApp Business al menos cada dos
+                        semanas, o Meta desconectará el asistente.
+                      </li>
+                      <li>
+                        Los primeros 1.000 mensajes del asistente cada mes son
+                        gratis. Si lo superas, Meta te cobra a ti con la
+                        tarjeta que registres en tu cuenta de WhatsApp
+                        Business.
+                      </li>
+                    </ul>
+                    <div>
+                      <Button
+                        color="success"
+                        className="text-white"
+                        isLoading={connectingWa}
+                        onPress={handleConnectWhatsApp}
+                        startContent={
+                          <Icon icon="ic:baseline-whatsapp" width={18} />
+                        }
+                      >
+                        Conectar WhatsApp
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-default-500">
+                    La conexión automática aún no está habilitada. Pronto podrás
+                    conectar tu número con un solo botón.
+                  </p>
+                )}
+
+                <details className="group">
+                  <summary className="cursor-pointer text-xs font-semibold text-default-500 select-none">
+                    Conexión manual (avanzado)
+                  </summary>
+                  <div className="flex flex-col gap-4 pt-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input
                     label="Phone Number ID (Meta)"
@@ -1557,6 +1696,8 @@ export default function MusicianAssistantView() {
                     Guardar conexión de WhatsApp
                   </Button>
                 </div>
+                  </div>
+                </details>
               </CardBody>
             </Card>
 

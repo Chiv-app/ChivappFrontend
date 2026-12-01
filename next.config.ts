@@ -52,6 +52,8 @@ const googleAnalyticsSources = [
   "https://*.google-analytics.com",
   "https://*.analytics.google.com",
 ];
+// SDK de Facebook para "Conectar WhatsApp" (Embedded Signup): el flujo de Meta corre en una ventana de facebook.com.
+const facebookSources = ["https://connect.facebook.net", "https://www.facebook.com", "https://web.facebook.com"];
 const recaptchaSources = ["https://www.google.com/recaptcha/", "https://www.gstatic.com/recaptcha/"];
 
 const reportOnlyDirectives: Record<string, string[]> = {
@@ -64,6 +66,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
     ...recaptchaSources,
+    ...facebookSources,
   ],
   "style-src": ["'self'", "'unsafe-inline'", "https://*.mlstatic.com"],
   "img-src": [
@@ -90,6 +93,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     "https://api.mercadolibre.com",
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...facebookSources,
     ...(isProduction ? [] : ["ws:", "wss:", "http://localhost:*", "http://127.0.0.1:*"]),
   ],
   "frame-src": [
@@ -101,6 +105,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     "https://www.google.com",
     ...uploadSources,
     ...mercadoPagoSources,
+    ...facebookSources,
   ],
   "media-src": ["'self'", "blob:", ...uploadSources],
   "worker-src": ["'self'", "blob:"],

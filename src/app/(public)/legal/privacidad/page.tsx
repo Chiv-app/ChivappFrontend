@@ -36,7 +36,7 @@ export default function PrivacyPage() {
                     Política de Privacidad y Protección de Datos
                 </h1>
                 <p className="text-default-500 text-sm">
-                    Última actualización: 17 de noviembre de 2026 · Conforme a la Ley N° 29733 (Perú) y estándares internacionales
+                    Última actualización: 1 de diciembre de 2026 · Conforme a la Ley N° 29733 (Perú) y estándares internacionales
                 </p>
             </header>
 
@@ -88,6 +88,13 @@ export default function PrivacyPage() {
                         contratista y músico, contratos electrónicos celebrados, importes facturados y comprobantes de pago.
                     </li>
                     <li>
+                        <strong className="text-foreground">Datos del asistente de WhatsApp (músicos y sus clientes):</strong>{" "}
+                        si un músico conecta su número de WhatsApp Business, recibimos a través de Meta los mensajes de texto y notas de voz
+                        que sus clientes le envían, el número de teléfono y el nombre de perfil de WhatsApp de esos clientes, y las respuestas
+                        que genera el asistente. Del músico guardamos el identificador y el número conectados y un token de acceso, almacenado cifrado.
+                        Más detalle en la sección 5.
+                    </li>
+                    <li>
                         <strong className="text-foreground">Datos técnicos y de navegación:</strong>{" "}
                         dirección IP, tipo de navegador, sistema operativo, identificadores de sesión y registros de actividad para
                         fines de auditoría, seguridad y prevención de fraudes.
@@ -133,6 +140,7 @@ export default function PrivacyPage() {
                     <li>Gestionar la creación y mantenimiento de tu cuenta de usuario.</li>
                     <li>Permitir la publicación de perfiles artísticos, cotización y contratación de servicios musicales.</li>
                     <li>Procesar las reservas, formalizar contratos de prestación de servicios con firma electrónica y gestionar pagos y desembolsos.</li>
+                    <li>Responder por WhatsApp, a nombre del músico y solo cuando el cliente escribe primero, consultas de tarifas y disponibilidad mediante el asistente, y entregar el enlace para completar la reserva y el pago.</li>
                     <li>Garantizar la seguridad de la plataforma, prevenir fraudes, usurpación de identidad y actividades ilícitas.</li>
                     <li>Remitir notificaciones transaccionales y operativas (confirmación de reserva, avisos de pago y de cambios en tu reserva) mediante correo electrónico o mensajería.</li>
                     <li>Atender solicitudes, reclamos, quejas o disputas mediante nuestro centro de soporte y mediación.</li>
@@ -140,7 +148,35 @@ export default function PrivacyPage() {
                 </ul>
             </Section>
 
-            <Section title="5. Política de Datos de Usuario de Google (Google API Services User Data Policy)">
+            <Section id="asistente-whatsapp" title="5. Asistente de WhatsApp para músicos">
+                <p>
+                    Los músicos pueden, de forma opcional, conectar el número de su app WhatsApp Business para que un asistente de {SITE_NAME}
+                    responda las consultas que sus clientes les envían. El asistente{" "}
+                    <strong className="text-foreground">solo responde a mensajes que el cliente envió primero</strong>: nunca inicia
+                    conversaciones ni envía mensajes masivos, publicitarios o de plantilla. Si el músico responde desde su celular, el asistente
+                    se pausa en esa conversación, y el músico puede desactivarlo en cualquier momento.
+                </p>
+                <p>
+                    <strong className="text-foreground">Datos que recibimos de Meta (WhatsApp Business Platform):</strong> los mensajes de texto
+                    y las notas de voz que los clientes envían al número conectado, su número de teléfono y su nombre de perfil de WhatsApp. Los usamos
+                    únicamente para responder esa consulta, calcular la cotización según las tarifas que el músico configuró en {SITE_NAME} y
+                    generar el enlace de reserva y pago. Al conectar una cuenta, Meta puede enviarnos además el historial reciente de chats y
+                    la lista de contactos de la app; {SITE_NAME} no los guarda ni los utiliza.
+                </p>
+                <p>
+                    <strong className="text-foreground">Procesamiento con inteligencia artificial:</strong> para redactar las respuestas, el texto de
+                    los mensajes y, cuando se reciben notas de voz, el audio se envían a un modelo de inteligencia artificial de Google (Gemini),
+                    que actúa como encargado del tratamiento. {SITE_NAME} no usa estos datos con fines publicitarios, no los vende y no los
+                    comparte con terceros distintos de los proveedores indicados en la sección 8.
+                </p>
+                <p>
+                    <strong className="text-foreground">Control del músico:</strong> el músico puede desconectar su WhatsApp desde {SITE_NAME} o desde
+                    su app WhatsApp Business. Al desconectar eliminamos el token de acceso y la vinculación del número. Los clientes que quieran que
+                    eliminemos su conversación pueden solicitarlo según la sección 10.
+                </p>
+            </Section>
+
+            <Section title="6. Política de Datos de Usuario de Google (Google API Services User Data Policy)">
                 <p>
                     En caso de utilizar el inicio de sesión con Google, el uso y transferencia a cualquier otra aplicación de la información
                     recibida de las APIs de Google por parte de {SITE_NAME} se apega a la{" "}
@@ -153,7 +189,7 @@ export default function PrivacyPage() {
                 </p>
             </Section>
 
-            <Section id="cookies" title="6. Cookies y Almacenamiento de Sesión">
+            <Section id="cookies" title="7. Cookies y Almacenamiento de Sesión">
                 <p>
                     {SITE_NAME} utiliza cookies técnicas y de seguridad indispensables para el funcionamiento y la integridad del servicio:
                 </p>
@@ -178,7 +214,7 @@ export default function PrivacyPage() {
                 </p>
             </Section>
 
-            <Section title="7. Transferencia y Destinatarios de los Datos">
+            <Section title="8. Transferencia y Destinatarios de los Datos">
                 <p>
                     Tus datos personales no serán vendidos ni compartidos con fines comerciales. Únicamente se transfieren o comunican a:
                 </p>
@@ -187,7 +223,7 @@ export default function PrivacyPage() {
                         <strong className="text-foreground">La contraparte de la reserva:</strong> los datos estrictamente necesarios para la ejecución del evento (nombres, contacto directo y detalles del servicio musical acordado).
                     </li>
                     <li>
-                        <strong className="text-foreground">Proveedores de servicios esenciales (Encargados del Tratamiento):</strong> empresas de infraestructura en la nube (Google Cloud Platform con altos estándares de seguridad física y lógica ISO/IEC 27001), plataformas de pago (Mercado Pago Perú S.R.L.) y servicios de envío de correos transaccionales (Brevo), todos ellos sujetos a estrictos acuerdos de confidencialidad y protección de datos.
+                        <strong className="text-foreground">Proveedores de servicios esenciales (Encargados del Tratamiento):</strong> empresas de infraestructura en la nube (Google Cloud Platform con altos estándares de seguridad física y lógica ISO/IEC 27001), plataformas de pago (Mercado Pago Perú S.R.L.), servicios de envío de correos transaccionales (Brevo), Meta Platforms (WhatsApp Business Platform) como canal de mensajería del asistente y Google (modelo de inteligencia artificial Gemini) para generar las respuestas del asistente de WhatsApp, todos ellos sujetos a estrictos acuerdos de confidencialidad y protección de datos.
                     </li>
                     <li>
                         <strong className="text-foreground">Autoridades competentes:</strong> cuando sea requerido formalmente por mandato legal, fiscal o judicial en el marco de la legislación peruana.
@@ -195,16 +231,21 @@ export default function PrivacyPage() {
                 </ul>
             </Section>
 
-            <Section title="8. Plazo de Conservación de Datos">
+            <Section title="9. Plazo de Conservación de Datos">
                 <p>
                     Los datos personales se conservarán mientras mantengas activa tu cuenta en {SITE_NAME}. Una vez solicitada la cancelación o eliminación de tu cuenta,
                     los datos serán bloqueados y conservados únicamente durante los plazos legalmente exigibles para la atención de responsabilidades contractuales,
                     civiles o tributarias (conforme al Código Tributario del Perú ante la SUNAT, que exige la custodia de información transaccional por un plazo mínimo de 5 años).
                     Transcurrido dicho periodo, se procederá a su eliminación segura o anonimización definitiva.
                 </p>
+                <p>
+                    <strong className="text-foreground">Conversaciones del asistente de WhatsApp:</strong> se conservan mientras el músico mantenga activa su cuenta
+                    y se eliminan o anonimizan cuando el músico o el cliente lo solicitan conforme a la sección 10, o al cancelarse la cuenta del músico.
+                    Al desconectar el WhatsApp, el token de acceso y la vinculación del número se eliminan de inmediato.
+                </p>
             </Section>
 
-            <Section id="eliminacion-datos" title="9. Ejercicio de Derechos ARCO y Eliminación de Datos de Usuario (Facebook / Google)">
+            <Section id="eliminacion-datos" title="10. Ejercicio de Derechos ARCO y Eliminación de Datos de Usuario (Facebook / Google / WhatsApp)">
                 <p>
                     De conformidad con la Ley N° 29733 y los lineamientos de las plataformas de autenticación (Meta / Facebook y Google),
                     tienes derecho a solicitar la eliminación o cancelación definitiva de tus datos personales y cuentas vinculadas en cualquier momento:
@@ -223,7 +264,7 @@ export default function PrivacyPage() {
                 </p>
             </Section>
 
-            <Section title="10. Medidas de Seguridad">
+            <Section title="11. Medidas de Seguridad">
                 <p>
                     {SITE_NAME} adopta medidas técnicas, organizativas y legales apropiadas para salvaguardar la confidencialidad, integridad y disponibilidad
                     de los datos personales, mitigando riesgos de acceso no autorizado, alteración, pérdida o divulgación indebida. Esto incluye comunicaciones
@@ -231,7 +272,7 @@ export default function PrivacyPage() {
                 </p>
             </Section>
 
-            <Section title="11. Modificaciones y Contacto">
+            <Section title="12. Modificaciones y Contacto">
                 <p>
                     Nos reservamos el derecho de modificar esta Política de Privacidad para adecuarla a novedades legislativas o mejoras en la plataforma.
                     Cualquier cambio sustancial será comunicado mediante la app o al correo electrónico registrado.

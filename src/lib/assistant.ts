@@ -85,6 +85,10 @@ export type MusicianWhatsAppChannelOut = {
   ignore_ensemble_members: boolean;
   ignore_personal_chats: boolean;
   ignored_phones: string[];
+  /** App de Meta y configuración de Embedded Signup (para el botón "Conectar WhatsApp"). */
+  meta_app_id?: string | null;
+  embedded_signup_config_id?: string | null;
+  embedded_signup_available: boolean;
   connected_at?: string | null;
   updated_at: string;
 };
@@ -182,6 +186,9 @@ type ServerWhatsAppChannel = {
   ignored_phones: string[];
   webhook_url: string;
   verify_token?: string | null;
+  meta_app_id?: string | null;
+  embedded_signup_config_id?: string | null;
+  embedded_signup_available?: boolean;
   connected_at?: string | null;
 };
 
@@ -266,6 +273,9 @@ function toChannel(row: ServerWhatsAppChannel): MusicianWhatsAppChannelOut {
     ignore_ensemble_members: row.ignore_ensemble_members,
     ignore_personal_chats: row.ignore_personal_chats,
     ignored_phones: row.ignored_phones ?? [],
+    meta_app_id: row.meta_app_id ?? null,
+    embedded_signup_config_id: row.embedded_signup_config_id ?? null,
+    embedded_signup_available: row.embedded_signup_available ?? false,
     connected_at: row.connected_at ?? null,
     updated_at: row.connected_at ?? "",
   };
@@ -337,6 +347,29 @@ export async function simulateAssistantChat(payload: {
 
 export async function getWhatsAppChannel(): Promise<MusicianWhatsAppChannelOut> {
   return toChannel(await apiFetch<ServerWhatsAppChannel>("/assistant/whatsapp"));
+}
+
+/** Cierra "Conectar WhatsApp": el servidor cambia el código de Meta por el token y suscribe el número. */
+export async function connectWhatsAppEmbeddedSignup(payload: {
+  code: string;
+  waba_id: string;
+  phone_number_id?: string | null;
+}): Promise<MusicianWhatsAppChannelOut> {
+  return toChannel(
+    await apiFetch<ServerWhatsAppChannel>("/assistant/whatsapp/embedded-signup", {
+      method: "POST",
+      body: JSON.stringify({
+        code: payload.code,
+        waba_id: payload.waba_id,
+        phone_number_id: payload.phone_number_id ?? null,
+      }),
+    }),
+  );
+}
+
+/** Desvincula el número: el servidor deja de recibir los mensajes de esa cuenta. */
+export async function disconnectWhatsAppChannel(): Promise<MusicianWhatsAppChannelOut> {
+  return toChannel(await apiFetch<ServerWhatsAppChannel>("/assistant/whatsapp", { method: "DELETE" }));
 }
 
 /** Guarda las credenciales de Meta (si vienen) y las reglas del canal en dos llamadas, como las expone el servidor. */
