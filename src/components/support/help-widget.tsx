@@ -267,7 +267,8 @@ export default function HelpWidget() {
 
     const hasBottomStickyBar =
         /^\/musicians\/[^/]+/.test(pathname) ||
-        pathname.startsWith("/musician/onboarding/preview") ||
+        pathname.startsWith("/musician/onboarding") ||
+        pathname.startsWith("/contractor/onboarding") ||
         pathname.startsWith("/musician/profile") ||
         pathname.startsWith("/contractor/profile") ||
         pathname.startsWith("/musician/bookings") ||
@@ -297,10 +298,10 @@ export default function HelpWidget() {
                 ? "right-3 sm:right-4 top-[var(--help-snap-offset)] -translate-y-1/2 transition-all duration-200 cursor-grab"
                 : snapPos.edge === "top"
                   ? "top-[4.5rem] left-[var(--help-snap-offset)] -translate-x-1/2 transition-all duration-200 cursor-grab"
-                  : "bottom-[calc(var(--cookie-h,0px)+1.25rem)] left-[var(--help-snap-offset)] -translate-x-1/2 transition-all duration-200 cursor-grab"
+                  : "bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+1rem)] left-[var(--help-snap-offset)] -translate-x-1/2 transition-all duration-200 cursor-grab"
           : hasBottomStickyBar
-            ? "right-4 sm:right-6 bottom-[calc(var(--cookie-h,0px)+10rem)] sm:bottom-[calc(var(--cookie-h,0px)+7rem)] lg:bottom-[calc(var(--cookie-h,0px)+5.5rem)] transition-all duration-200 cursor-grab"
-            : "right-4 sm:right-6 bottom-[calc(var(--cookie-h,0px)+6rem)] lg:bottom-[calc(var(--cookie-h,0px)+1.5rem)] transition-all duration-200 cursor-grab";
+            ? "right-4 sm:right-6 bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+6rem)] sm:bottom-[calc(var(--cookie-h,0px)+7rem)] lg:bottom-[calc(var(--cookie-h,0px)+5.5rem)] transition-all duration-200 cursor-grab"
+            : "right-4 sm:right-6 bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+1.25rem)] lg:bottom-[calc(var(--cookie-h,0px)+1.5rem)] transition-all duration-200 cursor-grab";
 
     return (
         <>

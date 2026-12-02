@@ -1278,7 +1278,7 @@ export function BookingDetailPreviewContent({
                 </div>
 
                 {isDirectBooking ? (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <p className="text-[11px] text-default-500">
                                 Tarifa acordada
@@ -1318,7 +1318,7 @@ export function BookingDetailPreviewContent({
                         </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <p className="text-[11px] text-default-500">
                                 {role === "musician"

@@ -993,8 +993,8 @@ export default function CheckoutClient({
 
           {/* LADO DERECHO: Portafolio Visual y Multimedia */}
           <div className="flex flex-col lg:w-[55%] relative z-10 space-y-4">
-            <div className="flex items-center justify-between px-2">
-              <div className="flex items-center gap-2 sm:gap-4" role="tablist" aria-label="Multimedia del músico">
+            <div className="flex items-center justify-between gap-2 px-1 sm:px-2 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-3 overflow-x-auto max-w-full pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Multimedia del músico">
                 <button
                   id="checkout-tab-videos"
                   type="button"
@@ -1002,7 +1002,7 @@ export default function CheckoutClient({
                   aria-selected={activeMediaTab === "videos"}
                   aria-controls="checkout-media-tabpanel"
                   onClick={() => handleMediaTab("videos")}
-                  className={`text-xs font-bold px-4 py-2 min-h-10 rounded-full flex items-center gap-1.5 transition-all ${
+                  className={`shrink-0 whitespace-nowrap text-xs font-bold px-3.5 sm:px-4 py-2 min-h-10 rounded-full flex items-center gap-1.5 transition-all ${
                     activeMediaTab === "videos"
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-default-500 hover:text-foreground"
@@ -1017,7 +1017,7 @@ export default function CheckoutClient({
                   aria-selected={activeMediaTab === "fotos"}
                   aria-controls="checkout-media-tabpanel"
                   onClick={() => handleMediaTab("fotos")}
-                  className={`text-xs font-bold px-4 py-2 min-h-10 rounded-full flex items-center gap-1.5 transition-all ${
+                  className={`shrink-0 whitespace-nowrap text-xs font-bold px-3.5 sm:px-4 py-2 min-h-10 rounded-full flex items-center gap-1.5 transition-all ${
                     activeMediaTab === "fotos"
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-default-500 hover:text-foreground"
@@ -1032,7 +1032,7 @@ export default function CheckoutClient({
                   aria-selected={activeMediaTab === "comentarios"}
                   aria-controls="checkout-media-tabpanel"
                   onClick={() => handleMediaTab("comentarios")}
-                  className={`text-xs font-bold px-4 py-2 min-h-10 rounded-full flex items-center gap-1.5 transition-all ${
+                  className={`shrink-0 whitespace-nowrap text-xs font-bold px-3.5 sm:px-4 py-2 min-h-10 rounded-full flex items-center gap-1.5 transition-all ${
                     activeMediaTab === "comentarios"
                       ? "bg-primary text-primary-foreground shadow-sm"
                       : "text-default-500 hover:text-foreground"

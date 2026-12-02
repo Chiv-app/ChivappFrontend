@@ -76,7 +76,7 @@ export function MultiQuoteBar({ selected, onClear }: BarProps) {
         <div
             role="region"
             aria-label={MULTI_QUOTE_NAME}
-            className="fixed inset-x-3 bottom-3 z-50 mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-default-200 bg-content1 p-3 shadow-elevated sm:flex-row sm:items-center sm:justify-between sm:p-4"
+            className="fixed inset-x-3 bottom-[calc(0.75rem+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px))] z-50 mx-auto flex max-w-3xl flex-col gap-3 rounded-2xl border border-default-200 bg-content1 p-3 shadow-elevated sm:flex-row sm:items-center sm:justify-between sm:p-4"
         >
             <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">

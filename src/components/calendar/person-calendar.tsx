@@ -271,42 +271,49 @@ export default function PersonCalendar({ role }: Props) {
     function renderMonth() {
         const weekdays = visibleDays("week", new Date(2026, 0, 5)); // un lunes cualquiera, solo para los nombres
         return (
-            <div className="overflow-hidden rounded-2xl border border-default-200 bg-content1">
-                <div className="grid grid-cols-7 border-b border-default-200 text-center text-xs uppercase tracking-wide text-default-500">
-                    {weekdays.map((d) => (
-                        <div key={d.getDay()} className="py-2">
-                            {new Intl.DateTimeFormat("es-PE", { weekday: "short" }).format(d)}
-                        </div>
-                    ))}
-                </div>
-                <div className="grid grid-cols-7">
-                    {days.map((day) => {
-                        const list = eventsOnDay(visibleEvents, day).sort((a, b) => a.start.localeCompare(b.start));
-                        const inMonth = day.getMonth() === anchor.getMonth();
-                        const isToday = isSameDay(day, today);
-                        const hasBusy = busyForDay(day).length > 0;
-                        return (
-                            <div key={toIsoDate(day)} className={`min-h-24 border-b border-r border-default-100 p-1 ${inMonth ? "" : "bg-default-50 text-default-400"}`}>
-                                <button
-                                    type="button"
-                                    onClick={() => openDay(day)}
-                                    className={`${FOCUS_RING} mb-1 flex size-7 items-center justify-center rounded-full text-xs ${isToday ? "bg-primary-text font-bold text-background" : "hover:bg-default-100"}`}
-                                    aria-label={`Ver el día ${new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long" }).format(day)}`}
-                                >
-                                    {day.getDate()}
-                                </button>
-                                <div className="grid gap-0.5">
-                                    {list.slice(0, 3).map((event) => renderEvent(event, undefined, true))}
-                                    {list.length > 3 ? (
-                                        <button type="button" onClick={() => openDay(day)} className={`${FOCUS_RING} rounded px-1.5 text-left text-[11px] text-primary-text hover:underline`}>
-                                            +{list.length - 3} más
-                                        </button>
-                                    ) : null}
-                                    {hasBusy && list.length === 0 ? <span className={`h-2 rounded ${BUSY_STRIPES}`} title="Ocupado en Google" aria-label="Ocupado en Google" /> : null}
-                                </div>
+            <div
+                tabIndex={0}
+                role="region"
+                aria-label="Calendario mensual"
+                className="overflow-x-auto max-w-full rounded-2xl border border-default-200 bg-content1"
+            >
+                <div className="min-w-[38rem] sm:min-w-0">
+                    <div className="grid grid-cols-7 border-b border-default-200 text-center text-xs uppercase tracking-wide text-default-500">
+                        {weekdays.map((d) => (
+                            <div key={d.getDay()} className="py-2">
+                                {new Intl.DateTimeFormat("es-PE", { weekday: "short" }).format(d)}
                             </div>
-                        );
-                    })}
+                        ))}
+                    </div>
+                    <div className="grid grid-cols-7">
+                        {days.map((day) => {
+                            const list = eventsOnDay(visibleEvents, day).sort((a, b) => a.start.localeCompare(b.start));
+                            const inMonth = day.getMonth() === anchor.getMonth();
+                            const isToday = isSameDay(day, today);
+                            const hasBusy = busyForDay(day).length > 0;
+                            return (
+                                <div key={toIsoDate(day)} className={`min-h-24 border-b border-r border-default-100 p-1 min-w-0 ${inMonth ? "" : "bg-default-50 text-default-400"}`}>
+                                    <button
+                                        type="button"
+                                        onClick={() => openDay(day)}
+                                        className={`${FOCUS_RING} mb-1 flex size-7 items-center justify-center rounded-full text-xs ${isToday ? "bg-primary-text font-bold text-background" : "hover:bg-default-100"}`}
+                                        aria-label={`Ver el día ${new Intl.DateTimeFormat("es-PE", { weekday: "long", day: "numeric", month: "long" }).format(day)}`}
+                                    >
+                                        {day.getDate()}
+                                    </button>
+                                    <div className="grid gap-0.5">
+                                        {list.slice(0, 3).map((event) => renderEvent(event, undefined, true))}
+                                        {list.length > 3 ? (
+                                            <button type="button" onClick={() => openDay(day)} className={`${FOCUS_RING} rounded px-1.5 text-left text-[11px] text-primary-text hover:underline`}>
+                                                +{list.length - 3} más
+                                            </button>
+                                        ) : null}
+                                        {hasBusy && list.length === 0 ? <span className={`h-2 rounded ${BUSY_STRIPES}`} title="Ocupado en Google" aria-label="Ocupado en Google" /> : null}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
                 </div>
             </div>
         );

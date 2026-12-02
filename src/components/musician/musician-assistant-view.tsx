@@ -2432,7 +2432,7 @@ export default function MusicianAssistantView() {
               )}
             </div>
 
-            {/* Bottom Sheet (Mobile) para detalle de conversación */}
+            {/* Bottom Sheet (Mobile) para detalle de conversación (paridad total con Desktop) */}
             <Modal
               closeButton={<ModalCloseButton aria-label="Cerrar chat" />}
               isOpen={isMobileConvOpen && Boolean(selectedConversation)}
@@ -2443,35 +2443,157 @@ export default function MusicianAssistantView() {
               backdrop="blur"
             >
               <ModalContent>
-                <ModalBody className="p-5 flex flex-col gap-4">
+                <ModalBody className="p-4 sm:p-5 flex flex-col gap-3.5">
                   {selectedConversation && (
                     <>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-default-200/70 pb-3">
-                        <div>
-                          <h3 className="text-base font-bold text-foreground">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-default-200/70 pb-3 pr-8">
+                        <div className="min-w-0">
+                          <h3 className="text-base font-bold text-foreground truncate">
                             {selectedConversation.client_name ||
                               selectedConversation.client_phone ||
                               "Cliente"}
                           </h3>
-                          <p className="text-xs text-default-500">
-                            {selectedConversation.client_phone || "Simulador"}
+                          <p className="text-xs text-default-500 truncate">
+                            {selectedConversation.client_phone
+                              ? `${selectedConversation.client_phone} · `
+                              : ""}
+                            {selectedConversation.profile_stage_name ||
+                              activeProfileName}
                           </p>
                         </div>
-                        <Button
-                          size="sm"
-                          variant="bordered"
-                          radius="full"
-                          onPress={() =>
-                            void handleToggleConvStatus(selectedConversation)
-                          }
-                        >
-                          {selectedConversation.status === "bot_active" ||
-                          selectedConversation.status === "link_sent"
-                            ? "Pausar IA"
-                            : "Reactivar IA"}
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {selectedConversation.client_phone && (
+                            <Button
+                              as="a"
+                              href={`https://wa.me/${selectedConversation.client_phone.replace(/\D/g, "")}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              size="sm"
+                              color="success"
+                              variant="flat"
+                              radius="full"
+                              className="font-semibold"
+                              startContent={
+                                <Icon icon="ic:baseline-whatsapp" width={15} />
+                              }
+                            >
+                              WhatsApp
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            color={
+                              selectedConversation.status === "bot_active" ||
+                              selectedConversation.status === "link_sent"
+                                ? "warning"
+                                : "success"
+                            }
+                            variant="bordered"
+                            radius="full"
+                            className="font-semibold"
+                            onPress={() =>
+                              void handleToggleConvStatus(selectedConversation)
+                            }
+                          >
+                            {selectedConversation.status === "bot_active" ||
+                            selectedConversation.status === "link_sent"
+                              ? "Pausar IA"
+                              : "Reactivar IA"}
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex flex-col gap-2 max-h-[45vh] overflow-y-auto p-3 rounded-2xl bg-default-50/60 border border-default-200/80">
+
+                      {selectedConversation.escalation_reason && (
+                        <div className="rounded-2xl bg-warning/15 border border-warning/30 p-3 text-xs text-warning-text">
+                          <strong>Motivo de aviso:</strong>{" "}
+                          {selectedConversation.escalation_reason}
+                        </div>
+                      )}
+
+                      {/* Resumen de datos extraídos */}
+                      <div className="grid grid-cols-2 gap-2.5 bg-default-50/60 rounded-2xl p-3 border border-default-200/80 text-xs">
+                        <div>
+                          <span className="text-default-500 block">Fecha:</span>
+                          <strong>
+                            {String(
+                              selectedConversation.extracted_data?.event_date ||
+                                "Por definir",
+                            )}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-default-500 block">Hora:</span>
+                          <strong>
+                            {String(
+                              selectedConversation.extracted_data?.start_time ||
+                                "Por definir",
+                            )}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-default-500 block">Evento:</span>
+                          <strong>
+                            {String(
+                              selectedConversation.extracted_data?.event_type ||
+                                "Por definir",
+                            )}
+                          </strong>
+                        </div>
+                        <div>
+                          <span className="text-default-500 block">
+                            Cotización:
+                          </span>
+                          <strong className="text-primary-text tabular-nums">
+                            {selectedConversation.extracted_data?.calculated_price
+                              ? formatCurrency(
+                                  Number(
+                                    selectedConversation.extracted_data
+                                      .calculated_price,
+                                  ),
+                                )
+                              : "—"}
+                          </strong>
+                        </div>
+                        <div className="col-span-2">
+                          <span className="text-default-500 block">
+                            Dirección:
+                          </span>
+                          <strong>
+                            {String(
+                              selectedConversation.extracted_data
+                                ?.location_address || "Por definir",
+                            )}
+                          </strong>
+                        </div>
+                      </div>
+
+                      {selectedConversation.last_booking_link_url && (
+                        <div className="flex items-center justify-between gap-2 rounded-2xl bg-success/10 border border-success/30 p-3">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-success-text">
+                              Enlace de contrato enviado
+                            </p>
+                            <p className="text-xs truncate text-default-600">
+                              {selectedConversation.last_booking_link_url}
+                            </p>
+                          </div>
+                          <Button
+                            size="sm"
+                            color="success"
+                            variant="flat"
+                            radius="full"
+                            className="font-semibold shrink-0"
+                            as="a"
+                            href={selectedConversation.last_booking_link_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            Ver contrato
+                          </Button>
+                        </div>
+                      )}
+
+                      <div className="flex flex-col gap-2 max-h-[38vh] overflow-y-auto overscroll-contain p-3 rounded-2xl bg-default-50/60 border border-default-200/80">
                         {selectedConversation.messages.map((m) => (
                           <div
                             key={m.id}
@@ -2483,6 +2605,11 @@ export default function MusicianAssistantView() {
                                   : "self-end bg-emerald-600 text-white"
                             }`}
                           >
+                            {m.sender === "musician" && (
+                              <span className="block text-[10px] font-bold opacity-85 mb-0.5">
+                                Tú (manual)
+                              </span>
+                            )}
                             {m.text}
                           </div>
                         ))}
@@ -2492,11 +2619,15 @@ export default function MusicianAssistantView() {
                           e.preventDefault();
                           void handleSendManualReply(selectedConversation);
                         }}
-                        className="flex items-center gap-2"
+                        className="flex items-center gap-2 pt-1"
                       >
                         <Input
                           aria-label="Responder al cliente"
-                          placeholder="Escribe tu respuesta..."
+                          placeholder={
+                            selectedConversation.channel === "whatsapp"
+                              ? "Responder por WhatsApp (pausa IA)..."
+                              : "Escribe tu respuesta..."
+                          }
                           value={manualReply}
                           onValueChange={setManualReply}
                           variant="bordered"

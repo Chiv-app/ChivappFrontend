@@ -357,7 +357,7 @@ export default function MusicianBookingsView() {
                 {/* Sub-navegación de Agenda en Mobile */}
                 <nav
                     aria-label="Secciones de Agenda móvil"
-                    className="grid sm:hidden grid-cols-3 gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs"
+                    className={`grid sm:hidden ${memberOnly ? "grid-cols-2" : "grid-cols-3"} gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs`}
                 >
                     <Link
                         href="/musician/bookings"

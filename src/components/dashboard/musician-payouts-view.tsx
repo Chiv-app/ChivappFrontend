@@ -113,7 +113,7 @@ function PayoutDetailContent({
             </div>
 
             {/* Resumen económico del reparto */}
-            <div className="grid grid-cols-3 gap-2.5 rounded-2xl border border-default-200/80 bg-default-50/50 p-3.5 text-xs sm:text-sm">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-2xl border border-default-200/80 bg-default-50/50 p-3.5 text-xs sm:text-sm">
                 <div>
                     <p className="text-default-500">Asignado</p>
                     <p className="font-bold text-foreground tabular-nums mt-0.5">

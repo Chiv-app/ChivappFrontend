@@ -407,7 +407,7 @@ export default function RoleDashboardShell({
                 <>
                     <nav
                         aria-label="Navegación rápida del panel"
-                        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-content1/95 backdrop-blur-xl border-t border-default-200/80 px-2 py-1.5 shadow-[0_-4px_20px_rgb(0,0,0,0.06)]"
+                        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-content1/95 backdrop-blur-xl border-t border-default-200/80 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_rgb(0,0,0,0.06)]"
                     >
                         <ul
                             className="grid gap-1 max-w-md mx-auto"

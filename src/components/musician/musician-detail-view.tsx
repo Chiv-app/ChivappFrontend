@@ -823,16 +823,16 @@ export default function MusicianDetailView({
                         isOwner ? "Acciones del perfil" : "Precio y contratación"
                     }
                 >
-                    <div className="w-full max-w-content mx-auto px-4 sm:px-6 py-3 sm:py-4 flex items-center justify-between gap-4">
+                    <div className="w-full max-w-content mx-auto px-3.5 sm:px-6 py-2.5 sm:py-4 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 sm:gap-4">
                         <div className="flex items-center gap-3 sm:gap-6 min-w-0">
                             {hasPricing ? (
                                 <>
                                     {visiblePrices.pricePerHour != null ? (
                                         <div className="flex flex-col min-w-0">
-                                            <span className="text-xs font-bold text-default-500">
+                                            <span className="text-[11px] sm:text-xs font-bold text-default-500 whitespace-nowrap">
                                                 Por hora
                                             </span>
-                                            <span className="text-base sm:text-xl font-bold text-foreground tabular-nums">
+                                            <span className="text-sm sm:text-xl font-bold text-foreground tabular-nums whitespace-nowrap">
                                                 {formatPrice(visiblePrices.pricePerHour)}
                                             </span>
                                         </div>
@@ -845,10 +845,10 @@ export default function MusicianDetailView({
                                                     : ""
                                             }`}
                                         >
-                                            <span className="text-xs font-bold text-default-500">
+                                            <span className="text-[11px] sm:text-xs font-bold text-default-500 whitespace-nowrap">
                                                 Por evento
                                             </span>
-                                            <span className="text-base sm:text-xl font-bold text-foreground tabular-nums">
+                                            <span className="text-sm sm:text-xl font-bold text-foreground tabular-nums whitespace-nowrap">
                                                 {formatPrice(visiblePrices.pricePerEvent)}
                                             </span>
                                         </div>
@@ -856,10 +856,10 @@ export default function MusicianDetailView({
                                 </>
                             ) : (
                                 <div className="flex flex-col">
-                                    <span className="text-xs font-bold text-default-500">
+                                    <span className="text-[11px] sm:text-xs font-bold text-default-500">
                                         Precio
                                     </span>
-                                    <span className="text-lg font-bold text-foreground">
+                                    <span className="text-base sm:text-lg font-bold text-foreground">
                                         Consultar
                                     </span>
                                 </div>
@@ -877,7 +877,7 @@ export default function MusicianDetailView({
                         </div>
 
                         {isOwner ? (
-                            <div className="flex flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
                                 <Button
                                     as={Link}
                                     href={`/musicians/${musician.slug || musician.id}`}
@@ -885,7 +885,7 @@ export default function MusicianDetailView({
                                     variant="flat"
                                     radius="full"
                                     size="sm"
-                                    className="font-semibold px-2 sm:px-4 sm:h-10 sm:text-sm"
+                                    className="font-semibold px-2.5 sm:px-4 sm:h-10 sm:text-sm"
                                     startContent={
                                         <Icon
                                             icon="material-symbols:open-in-new"
@@ -894,7 +894,7 @@ export default function MusicianDetailView({
                                     }
                                 >
                                     <span className="hidden sm:inline">Ver página pública</span>
-                                    <span className="sm:hidden">Ver público</span>
+                                    <span className="sm:hidden">Público</span>
                                 </Button>
                                 <Button
                                     color="primary"
@@ -915,7 +915,7 @@ export default function MusicianDetailView({
                                 label="Pedir cotización"
                                 radius="full"
                                 size="md"
-                                className="font-semibold text-primary-foreground shadow-glow hover:shadow-glow-lg shrink-0"
+                                className="font-semibold text-primary-foreground shadow-glow hover:shadow-glow-lg shrink-0 ml-auto"
                                 onBook={onBookingOpen}
                             />
                         )}

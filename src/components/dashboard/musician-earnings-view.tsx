@@ -1096,10 +1096,7 @@ export default function MusicianEarningsView() {
                             <div
                                 role="group"
                                 aria-label="Cambiar vista de ingresos"
-                                className="grid grid-cols-2 sm:grid-cols-3 gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs"
-                                style={{
-                                    gridTemplateColumns: `repeat(${mainTabItems.length}, minmax(0, 1fr))`,
-                                }}
+                                className="flex items-center gap-1 overflow-x-auto rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                             >
                                 {mainTabItems.map((tab) => {
                                     const active = mainTab === tab.key;
@@ -1112,7 +1109,7 @@ export default function MusicianEarningsView() {
                                                 setMainTab(tab.key);
                                                 setPage(1);
                                             }}
-                                            className={`inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                                            className={`flex-1 shrink-0 whitespace-nowrap inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 px-3 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                                 active
                                                     ? "bg-primary/15 text-primary-text font-bold"
                                                     : "text-default-600 font-semibold hover:text-foreground hover:bg-default-100/70"
@@ -1903,7 +1900,7 @@ function DebtFinancialDetailContent({
                 </div>
 
                 {isDirect ? (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <p className="text-[11px] text-default-500">
                                 Tarifa acordada
@@ -1930,7 +1927,7 @@ function DebtFinancialDetailContent({
                         </div>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div>
                             <p className="text-[11px] text-default-500">
                                 Tarifa acordada

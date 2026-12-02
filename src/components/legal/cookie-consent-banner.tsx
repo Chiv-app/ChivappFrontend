@@ -84,7 +84,7 @@ export default function CookieConsentBanner() {
             aria-label="Preferencias de cookies"
             className="fixed inset-x-0 bottom-0 z-[60] border-t border-default-200/70 bg-content1/95 backdrop-blur-md shadow-elevated"
         >
-            <div className="container mx-auto px-4 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="container mx-auto px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex items-start gap-2 text-sm text-foreground max-w-3xl">
                     <Icon
                         icon="material-symbols:cookie-outline"

@@ -613,7 +613,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                         <span>Resumen del acuerdo directo</span>
                         <span>0 % comisión Chivapp</span>
                     </div>
-                    <div className="grid grid-cols-3 gap-2 pt-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
                         <div>
                             <p className="text-[11px] text-default-500">Tarifa total</p>
                             <p className="text-sm font-bold text-foreground tabular-nums">

@@ -122,9 +122,9 @@ export default function AuthModal({
             <ModalContent>
                 {(onClose) => (
                     <ModalBody className="p-0">
-                        <div className="flex flex-col sm:flex-row w-full min-h-[580px] rounded-[2rem] sm:rounded-[2.25rem] overflow-hidden bg-content1">
+                        <div className="flex flex-col md:flex-row w-full min-h-[540px] rounded-[2rem] sm:rounded-[2.25rem] overflow-hidden bg-content1">
                             {/* Left Column (Brand/Info) */}
-                            <div className="hidden sm:flex flex-col justify-between w-[420px] shrink-0 bg-[#0B1221] text-white p-10 relative overflow-hidden">
+                            <div className="hidden md:flex flex-col justify-between md:w-[320px] lg:w-[400px] shrink-0 bg-[#0B1221] text-white p-8 lg:p-10 relative overflow-hidden">
                                 <div className="absolute inset-0 bg-gradient-to-br from-[#0e2240] via-[#0B1221] to-[#070c17] opacity-80 pointer-events-none" />
 
                                 <div className="relative z-10 flex-1 flex flex-col justify-center">

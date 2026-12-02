@@ -986,7 +986,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                             />
                         </div>
                         {Number(priceAgreed) > 0 ? (
-                            <div className="grid grid-cols-3 gap-2 rounded-2xl border border-default-200/80 bg-default-50/70 p-3 text-xs">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-2xl border border-default-200/80 bg-default-50/70 p-3 text-xs">
                                 <div>
                                     <p className="text-default-500">Tarifa total</p>
                                     <p className="font-bold text-foreground text-sm tabular-nums mt-0.5">
