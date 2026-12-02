@@ -270,10 +270,10 @@ export default function MusicianLinksView() {
                 actions={
                     <>
                         <Button
-                            variant="flat"
+                            variant="bordered"
                             radius="full"
                             size="sm"
-                            className="font-semibold"
+                            className="font-semibold border-default-300"
                             isLoading={isRefreshing}
                             onPress={() => void loadLinks({ silent: true })}
                             startContent={

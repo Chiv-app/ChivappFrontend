@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
     Button,
     Card,
@@ -294,16 +295,29 @@ export default function MusicianEarningsView() {
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
 
+    const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const initialUrlId = searchParams.get("id");
+
     const [selectedDebtBookingId, setSelectedDebtBookingId] = useState<
         string | null
-    >(null);
+    >(initialUrlId);
     const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(
-        null,
+        initialUrlId,
     );
     const [selectedMemberPayoutId, setSelectedMemberPayoutId] = useState<
         string | null
-    >(null);
+    >(initialUrlId);
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+
+    function syncUrlId(id: string | null) {
+        if (typeof window !== "undefined") {
+            const nextUrl = id
+                ? `${pathname}?id=${encodeURIComponent(id)}`
+                : pathname;
+            window.history.replaceState(null, "", nextUrl);
+        }
+    }
 
     useEffect(() => {
         let cancelled = false;
@@ -602,37 +616,31 @@ export default function MusicianEarningsView() {
     }, [filteredMemberItems, currentPage]);
 
     const activeSelectedDebt = useMemo(() => {
-        if (filteredDebts.length === 0) return null;
-        if (selectedDebtBookingId) {
-            const found = filteredDebts.find(
+        if (!selectedDebtBookingId) return null;
+        return (
+            filteredDebts.find(
                 (d) => d.booking_id === selectedDebtBookingId,
-            );
-            if (found) return found;
-        }
-        return pagedDebts[0] ?? filteredDebts[0] ?? null;
-    }, [filteredDebts, pagedDebts, selectedDebtBookingId]);
+            ) ?? null
+        );
+    }, [filteredDebts, selectedDebtBookingId]);
 
     const activeSelectedPayment = useMemo(() => {
-        if (filteredPayments.length === 0) return null;
-        if (selectedPaymentId) {
-            const found = filteredPayments.find(
+        if (!selectedPaymentId) return null;
+        return (
+            filteredPayments.find(
                 (p) => p.payment_id === selectedPaymentId,
-            );
-            if (found) return found;
-        }
-        return pagedPayments[0] ?? filteredPayments[0] ?? null;
-    }, [filteredPayments, pagedPayments, selectedPaymentId]);
+            ) ?? null
+        );
+    }, [filteredPayments, selectedPaymentId]);
 
     const activeSelectedMemberItem = useMemo(() => {
-        if (filteredMemberItems.length === 0) return null;
-        if (selectedMemberPayoutId) {
-            const found = filteredMemberItems.find(
+        if (!selectedMemberPayoutId) return null;
+        return (
+            filteredMemberItems.find(
                 (m) => m.payout_id === selectedMemberPayoutId,
-            );
-            if (found) return found;
-        }
-        return pagedMemberItems[0] ?? filteredMemberItems[0] ?? null;
-    }, [filteredMemberItems, pagedMemberItems, selectedMemberPayoutId]);
+            ) ?? null
+        );
+    }, [filteredMemberItems, selectedMemberPayoutId]);
 
     if (isLoading) {
         return (
@@ -1175,6 +1183,7 @@ export default function MusicianEarningsView() {
                                                     setSelectedDebtBookingId(
                                                         item.booking_id,
                                                     );
+                                                    syncUrlId(item.booking_id);
                                                     if (
                                                         typeof window !==
                                                             "undefined" &&
@@ -1213,6 +1222,7 @@ export default function MusicianEarningsView() {
                                                     setSelectedPaymentId(
                                                         item.payment_id,
                                                     );
+                                                    syncUrlId(item.payment_id);
                                                     if (
                                                         typeof window !==
                                                             "undefined" &&
@@ -1251,6 +1261,7 @@ export default function MusicianEarningsView() {
                                                     setSelectedMemberPayoutId(
                                                         item.payout_id,
                                                     );
+                                                    syncUrlId(item.payout_id);
                                                     if (
                                                         typeof window !==
                                                             "undefined" &&
@@ -1314,10 +1325,22 @@ export default function MusicianEarningsView() {
                                         item={activeSelectedMemberItem}
                                     />
                                 ) : (
-                                    <div className="py-10 text-center text-default-500 text-sm">
-                                        Selecciona un registro de la lista para
-                                        ver su desglose contable, estado de
-                                        liquidación y transacciones asociadas.
+                                    <div className="flex flex-col items-center justify-center gap-4 px-4 py-12 text-center">
+                                        <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
+                                            <Icon
+                                                icon="material-symbols:payments-outline-rounded"
+                                                width={28}
+                                                aria-hidden="true"
+                                            />
+                                        </div>
+                                        <div className="space-y-1.5 max-w-sm">
+                                            <h2 className="text-base font-bold text-foreground">
+                                                Selecciona un registro financiero
+                                            </h2>
+                                            <p className="text-xs sm:text-sm text-default-500 leading-relaxed">
+                                                Haz clic en cualquier show o transacción de la lista para ver su desglose contable, estado de liquidación y comprobantes.
+                                            </p>
+                                        </div>
                                     </div>
                                 )}
                             </CardBody>
