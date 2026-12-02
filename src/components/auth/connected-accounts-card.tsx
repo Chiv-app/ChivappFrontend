@@ -13,20 +13,25 @@ import {
 
 const PROVIDER_META = {
     google: { label: "Google", icon: "logos:google-icon" },
+    facebook: { label: "Facebook", icon: "logos:facebook" },
 } as const;
+
+type SocialProvider = keyof typeof PROVIDER_META;
 
 const OAUTH_LINK_ERROR_MESSAGES: Record<string, string> = {
     account_already_linked:
-        "Esta cuenta de Google ya está vinculada a otro usuario.",
+        "Esta cuenta social ya está vinculada a otro usuario.",
     session_required:
         "Tu sesión expiró antes de completar la vinculación. Inicia sesión e inténtalo de nuevo.",
-    access_denied: "Cancelaste la vinculación en Google.",
+    access_denied: "Cancelaste la vinculación con tu cuenta social.",
     invalid_state:
         "La solicitud de vinculación expiró. Vuelve a intentarlo desde tu perfil.",
     google_not_configured:
         "La vinculación con Google no está disponible en este momento.",
+    facebook_not_configured:
+        "La vinculación con Facebook no está disponible en este momento.",
     oauth_failed:
-        "No se pudo vincular tu cuenta de Google. Inténtalo nuevamente.",
+        "No se pudo vincular tu cuenta social. Inténtalo nuevamente.",
 };
 
 function oauthStartUrl(provider: "google" | "facebook") {
@@ -70,8 +75,8 @@ export default function ConnectedAccountsCard() {
 
         if (linkedProvider) {
             const label =
-                linkedProvider === "google"
-                    ? PROVIDER_META.google.label
+                linkedProvider in PROVIDER_META
+                    ? PROVIDER_META[linkedProvider as SocialProvider].label
                     : linkedProvider;
             addToast({
                 title: "Cuenta vinculada",
@@ -96,7 +101,7 @@ export default function ConnectedAccountsCard() {
         router.replace(`${pathname}${qs ? `?${qs}` : ""}`, { scroll: false });
     }, [searchParams, pathname, router, refresh]);
 
-    async function handleUnlink(provider: "google") {
+    async function handleUnlink(provider: SocialProvider) {
         setBusy(provider);
         try {
             await unlinkOAuthAccount(provider);
@@ -125,14 +130,14 @@ export default function ConnectedAccountsCard() {
             <CardHeader className="flex flex-col items-start gap-1 px-6 pt-6">
                 <h2 className="text-lg font-bold text-foreground">Cuentas conectadas</h2>
                 <p className="text-sm text-default-500">
-                    Vincula Google para iniciar sesión más rápido.
+                    Vincula Google o Facebook para iniciar sesión más rápido.
                 </p>
             </CardHeader>
             <CardBody className="gap-3 px-6 pb-6">
                 {loading || !data ? (
                     <div className="h-20 rounded-2xl bg-default-100 animate-pulse" />
                 ) : (
-                    (["google"] as const).map((provider) => {
+                    (["google", "facebook"] as const).map((provider) => {
                         const meta = PROVIDER_META[provider];
                         const account = data.accounts.find((item) => item.provider === provider);
                         const linked = Boolean(account?.linked);
