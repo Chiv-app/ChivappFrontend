@@ -50,20 +50,21 @@ export default function LoginForm({
             loggedIn.role,
             redirect,
             loggedIn.is_verified,
+            loggedIn.is_ensemble_member,
         );
 
         if (loggedIn.role === "musician") {
-            if (!loggedIn.is_verified && !loggedIn.is_ensemble_member) {
+            if (!loggedIn.is_verified) {
                 destination = "/musician/onboarding";
-            } else {
-                if (
-                    destination === "/musician/onboarding" &&
-                    (loggedIn.is_verified || loggedIn.is_ensemble_member)
-                ) {
-                    destination = "/musician/bookings";
-                } else if (destination === "/") {
-                    destination = "/musician/bookings";
-                }
+            } else if (
+                destination === "/musician/onboarding" ||
+                destination === "/"
+            ) {
+                destination = "/musician/bookings";
+            }
+        } else if (loggedIn.role === "contractor" && !loggedIn.is_verified) {
+            if (destination === "/" || destination === "/contractor/profile") {
+                destination = "/contractor/onboarding";
             }
         }
 

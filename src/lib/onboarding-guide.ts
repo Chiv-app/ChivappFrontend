@@ -41,12 +41,18 @@ export const GUIDE_STEPS: GuideStepId[] = ["welcome", ...FLOW_STEPS, "enviado"];
  */
 export const ADDITIONAL_FLOW: GuideStepId[] = FLOW_STEPS.filter((s) => s !== "dni" && s !== "firma");
 
-export function flowFor(additional: boolean): GuideStepId[] {
+/**
+ * Guía corta de un integrante de agrupación: solo 4 pasos básicos (sin tarifa, bio, DNI ni firma).
+ */
+export const MEMBER_FLOW: GuideStepId[] = ["tipo", "nombre", "toca", "revision"];
+
+export function flowFor(additional: boolean, memberOnly = false): GuideStepId[] {
+    if (memberOnly) return MEMBER_FLOW;
     return additional ? ADDITIONAL_FLOW : FLOW_STEPS;
 }
 
-export function guideStepsFor(additional: boolean): GuideStepId[] {
-    return ["welcome", ...flowFor(additional), "enviado"];
+export function guideStepsFor(additional: boolean, memberOnly = false): GuideStepId[] {
+    return ["welcome", ...flowFor(additional, memberOnly), "enviado"];
 }
 
 /** Pasos que no bloquean: se pueden omitir y completar después desde «Mi perfil». */
@@ -160,6 +166,8 @@ export const NAME_MIN_LENGTH = 2;
 export type GuideData = {
     /** null mientras la persona no haya elegido: es la primera pregunta de la guía. */
     profileType: ProfileKind | null;
+    /** true cuando la persona elige la rama corta «Soy integrante de una agrupación». */
+    isEnsembleOnly: boolean;
     groupSize: GroupSize | null;
     details: ProfileDetails;
     name: string;
@@ -196,6 +204,7 @@ export type GuideError = { field: GuideField; message: string };
 export function emptyGuideData(): GuideData {
     return {
         profileType: null,
+        isEnsembleOnly: false,
         groupSize: null,
         details: {},
         name: "",
@@ -221,11 +230,13 @@ function toPriceText(value: number | string | null | undefined): string {
 }
 
 export function dataFromProfile(profile: MusicianProfileOut, fallbackFullname?: string | null): GuideData {
+    const isEnsembleOnly = Boolean(profile.is_ensemble_only);
     const data: GuideData = {
-        profileType: null,
+        profileType: isEnsembleOnly ? "solo" : null,
+        isEnsembleOnly,
         groupSize: null,
         details: parseDetails(profile.details),
-        name: profile.stage_name ?? "",
+        name: (profile.stage_name ?? (isEnsembleOnly ? fallbackFullname : "") ?? "").trim(),
         fullname: (profile.fullname ?? fallbackFullname ?? "").trim(),
         genres: profile.genres ?? [],
         instruments: profile.instruments ?? [],
@@ -240,7 +251,7 @@ export function dataFromProfile(profile: MusicianProfileOut, fallbackFullname?: 
     };
     // El backend siempre devuelve un tipo («solo» por defecto), así que no distingue «elegí solista» de
     // «aún no elegí». Un perfil sin ningún avance vuelve a preguntarlo; uno con avance conserva el suyo.
-    if (hasAnyProgress(data)) {
+    if (!isEnsembleOnly && hasAnyProgress(data)) {
         data.profileType = profile.profile_type === "group" ? "group" : "solo";
         data.groupSize = GROUP_SIZE_OPTIONS.find((o) => o.value === profile.group_size)?.value ?? null;
     }
@@ -251,7 +262,8 @@ export function dataFromProfile(profile: MusicianProfileOut, fallbackFullname?: 
 export function validateStep(step: GuideStepId, d: GuideData, additional = false): GuideError | null {
     switch (step) {
         case "tipo":
-            if (!d.profileType) return { field: "kind", message: "Elige cómo trabajas: solo o en grupo." };
+            if (d.isEnsembleOnly) return null;
+            if (!d.profileType) return { field: "kind", message: "Elige cómo trabajas: solo, en grupo o como integrante." };
             if (d.profileType === "group" && !d.groupSize) {
                 return { field: "groupSize", message: "Indica cuántas personas son." };
             }
@@ -259,9 +271,16 @@ export function validateStep(step: GuideStepId, d: GuideData, additional = false
         case "nombre":
             return d.name.trim().length >= NAME_MIN_LENGTH
                 ? null
-                : { field: "name", message: "Escribe tu nombre artístico (mínimo 2 letras)." };
+                : {
+                      field: "name",
+                      message: d.isEnsembleOnly
+                          ? "Escribe tu nombre completo (mínimo 2 letras)."
+                          : "Escribe tu nombre artístico (mínimo 2 letras).",
+                  };
         case "toca":
-            if (d.genres.length === 0) return { field: "genres", message: "Elige al menos un género." };
+            if (!d.isEnsembleOnly && d.genres.length === 0) {
+                return { field: "genres", message: "Elige al menos un género." };
+            }
             if (d.instruments.length === 0) {
                 return { field: "instruments", message: "Elige al menos un instrumento. La voz también cuenta." };
             }
@@ -304,9 +323,13 @@ export function validateStep(step: GuideStepId, d: GuideData, additional = false
 }
 
 const DATA_STEPS: GuideStepId[] = ["tipo", "nombre", "toca", "donde", "foto", "bio", "dni", "firma"];
+const MEMBER_DATA_STEPS: GuideStepId[] = ["tipo", "nombre", "toca"];
 
 /** Pasos con datos que aún faltan, en orden. */
 export function incompleteSteps(d: GuideData, additional = false): GuideStepId[] {
+    if (d.isEnsembleOnly) {
+        return MEMBER_DATA_STEPS.filter((s) => validateStep(s, d) !== null);
+    }
     return DATA_STEPS.filter((s) => !(additional && (s === "dni" || s === "firma"))).filter((s) => validateStep(s, d) !== null);
 }
 
@@ -320,6 +343,9 @@ function hasAnyProgress(d: GuideData): boolean {
 
 /** Paso en el que retomar: la bienvenida si no hay avance, o el primer paso incompleto. */
 export function resumeStep(d: GuideData, additional = false): GuideStepId {
+    if (d.isEnsembleOnly) {
+        return incompleteSteps(d, additional)[0] ?? "revision";
+    }
     if (!hasAnyProgress(d)) return "welcome";
     return incompleteSteps(d, additional)[0] ?? "revision";
 }

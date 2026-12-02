@@ -1,10 +1,12 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal, ModalBody, ModalContent, ModalHeader, Textarea, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
 import AppLogo from "@/components/layout/app-logo";
+import CalendarConnectionCard from "@/components/musician/calendar-connection-card";
 import ProfilePreview from "@/components/musician/onboarding-preview/profile-preview";
 import { isSafePhotoSrc, type PreviewDraft, type PreviewFocus } from "@/components/musician/onboarding-preview/types";
 import ChoiceChip from "@/components/ui/choice-chip";
@@ -142,24 +144,25 @@ function FieldError({ id, error, field }: { id: string; error: GuideError | null
 }
 
 /** Progreso por capítulos: cada tramo se llena a medida que se avanza y el capítulo actual se lee a la vista. */
-function ChapterBar({ step, flow }: { step: GuideStepId; flow: GuideStepId[] }) {
+function ChapterBar({ step, flow, isMember = false }: { step: GuideStepId; flow: GuideStepId[]; isMember?: boolean }) {
+    const activeChapters = CHAPTERS.filter((c) => flow.some((s) => STEP_CHAPTER[s] === c.id));
     const currentId = STEP_CHAPTER[step];
     const done = step === "enviado";
-    const currentIndex = done ? CHAPTERS.length : CHAPTERS.findIndex((c) => c.id === currentId);
+    const currentIndex = done ? activeChapters.length : activeChapters.findIndex((c) => c.id === currentId);
     return (
         <div className="grid gap-1.5">
             <div
                 role="progressbar"
                 aria-label="Progreso del perfil"
                 aria-valuemin={0}
-                aria-valuemax={CHAPTERS.length}
+                aria-valuemax={activeChapters.length}
                 aria-valuenow={Math.max(0, currentIndex)}
                 className="flex gap-1.5"
             >
-                {CHAPTERS.map((chapter, index) => {
+                {activeChapters.map((chapter, index) => {
                     const stepsHere = flow.filter((s) => STEP_CHAPTER[s] === chapter.id);
                     const position = currentId === chapter.id ? stepsHere.indexOf(step) : 0;
-                    const fill = index < currentIndex ? 100 : index === currentIndex ? ((position + 0.4) / stepsHere.length) * 100 : 0;
+                    const fill = index < currentIndex ? 100 : index === currentIndex ? ((position + 0.4) / Math.max(1, stepsHere.length)) * 100 : 0;
                     return (
                         <div key={chapter.id} className="h-[5px] flex-1 overflow-hidden rounded-full bg-default-200">
                             <div className="h-full rounded-full bg-primary-text transition-[width] duration-500 motion-reduce:transition-none" style={{ width: `${fill}%` }} />
@@ -168,9 +171,9 @@ function ChapterBar({ step, flow }: { step: GuideStepId; flow: GuideStepId[] }) 
                 })}
             </div>
             <div className="hidden gap-1.5 sm:flex" aria-hidden="true">
-                {CHAPTERS.map((chapter, index) => (
+                {activeChapters.map((chapter, index) => (
                     <span key={chapter.id} className={`flex-1 text-[11px] ${index === currentIndex ? "font-semibold text-primary-text" : index < currentIndex ? "text-default-600" : "text-default-400"}`}>
-                        {chapter.title}
+                        {isMember && chapter.id === "verificacion" ? "Confirmación" : chapter.title}
                     </span>
                 ))}
             </div>
@@ -216,8 +219,9 @@ export default function MusicianGuidedOnboarding() {
     const [isAdditional, setIsAdditional] = useState(false);
     const [currentProfileId, setCurrentProfileId] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
-    const flow = useMemo(() => flowFor(isAdditional), [isAdditional]);
-    const guideSteps = useMemo(() => guideStepsFor(isAdditional), [isAdditional]);
+    const isMember = data.isEnsembleOnly && !isAdditional;
+    const flow = useMemo(() => flowFor(isAdditional, isMember), [isAdditional, isMember]);
+    const guideSteps = useMemo(() => guideStepsFor(isAdditional, isMember), [isAdditional, isMember]);
     const [announce, setAnnounce] = useState("");
     // El campo que se está editando manda sobre el paso: la vista previa resalta lo que tocas.
     const [fieldFocus, setFieldFocus] = useState<PreviewFocus>(null);
@@ -242,13 +246,17 @@ export default function MusicianGuidedOnboarding() {
         setLoadError(null);
         try {
             const profile = await getMusicianProfile();
+            const memberAlreadyReady =
+                Boolean(profile.is_ensemble_only) &&
+                Boolean((profile.fullname || profile.stage_name || "").trim()) &&
+                (profile.instruments?.length ?? 0) > 0;
             if (
                 profile.status === "published" ||
                 profile.status === "pending_review" ||
                 profile.status === "rejected" ||
-                profile.is_ensemble_only
+                memberAlreadyReady
             ) {
-                router.replace("/musician");
+                router.replace(memberAlreadyReady ? "/musician/bookings" : "/musician");
                 return;
             }
             const initial = dataFromProfile(profile, user.fullname);
@@ -362,17 +370,41 @@ export default function MusicianGuidedOnboarding() {
     async function persist(current: GuideStepId) {
         switch (current) {
             case "tipo":
-                await updateMusicianProfile({
-                    profile_type: data.profileType ?? "solo",
-                    group_size: data.profileType === "group" ? data.groupSize : null,
-                    details: data.details,
-                });
+                if (data.isEnsembleOnly) {
+                    await updateMusicianProfile({
+                        is_ensemble_only: true,
+                        profile_type: "solo",
+                        group_size: null,
+                    });
+                } else {
+                    await updateMusicianProfile({
+                        profile_type: data.profileType ?? "solo",
+                        group_size: data.profileType === "group" ? data.groupSize : null,
+                        details: data.details,
+                    });
+                }
                 break;
             case "nombre":
-                await updateMusicianProfile({ stage_name: data.name.trim() });
+                if (data.isEnsembleOnly) {
+                    await updateMusicianProfile({
+                        is_ensemble_only: true,
+                        fullname: data.name.trim(),
+                        stage_name: data.name.trim(),
+                        ...(data.photoUrl ? { profile_image_url: data.photoUrl } : {}),
+                    });
+                } else {
+                    await updateMusicianProfile({ stage_name: data.name.trim() });
+                }
                 break;
             case "toca":
-                await updateMusicianProfile({ genres: data.genres, instruments: data.instruments, details: data.details });
+                if (data.isEnsembleOnly) {
+                    await updateMusicianProfile({
+                        is_ensemble_only: true,
+                        instruments: data.instruments,
+                    });
+                } else {
+                    await updateMusicianProfile({ genres: data.genres, instruments: data.instruments, details: data.details });
+                }
                 break;
             case "eventos":
             case "show":
@@ -460,6 +492,7 @@ export default function MusicianGuidedOnboarding() {
         if (step === "enviado") {
             // Un perfil adicional ya enviado: se vuelve al perfil principal, que es el que tiene el panel completo.
             if (isAdditional) leaveAdditionalProfile();
+            else if (isMember) router.replace("/musician/bookings");
             else router.replace("/musician");
             return;
         }
@@ -473,9 +506,22 @@ export default function MusicianGuidedOnboarding() {
         setBusy(true);
         try {
             if (step === "revision") {
-                await submitMusicianProfile();
-                await refresh();
-                goTo("enviado");
+                if (isMember) {
+                    await updateMusicianProfile({
+                        is_ensemble_only: true,
+                        fullname: data.name.trim(),
+                        stage_name: data.name.trim(),
+                        instruments: data.instruments,
+                        ...(data.photoUrl ? { profile_image_url: data.photoUrl } : {}),
+                    });
+                    invalidateProfileVerificationCache("musician");
+                    await refresh();
+                    goTo("enviado");
+                } else {
+                    await submitMusicianProfile();
+                    await refresh();
+                    goTo("enviado");
+                }
             } else {
                 await persist(step);
                 setShowSaved(true);
@@ -534,9 +580,21 @@ export default function MusicianGuidedOnboarding() {
     function chooseKind(value: "solo" | "group") {
         setData((current) => ({
             ...current,
+            isEnsembleOnly: false,
             profileType: value,
             groupSize: value === "group" ? current.groupSize : null,
             details: value === "solo" ? withoutGroupOnly(current.details) : current.details,
+        }));
+        setFormError(null);
+        if (error?.field === "kind") setError(null);
+    }
+
+    function chooseMember() {
+        setData((current) => ({
+            ...current,
+            isEnsembleOnly: true,
+            profileType: "solo",
+            groupSize: null,
         }));
         setFormError(null);
         if (error?.field === "kind") setError(null);
@@ -622,13 +680,22 @@ export default function MusicianGuidedOnboarding() {
         step === "welcome"
             ? "Empezar"
             : step === "revision"
-              ? "Enviar a revisión"
+              ? isMember
+                  ? "Finalizar perfil de integrante"
+                  : "Enviar a revisión"
               : step === "enviado"
-                ? "Ir a mi panel"
+                ? isMember
+                    ? "Ir a mis eventos"
+                    : "Ir a mi panel"
                 : returnTo
                   ? "Guardar y volver"
                   : "Continuar";
-    const ctaIcon = step === "revision" ? "material-symbols:send-outline" : "material-symbols:arrow-forward";
+    const ctaIcon =
+        step === "revision"
+            ? isMember
+                ? "material-symbols:check-circle-outline"
+                : "material-symbols:send-outline"
+            : "material-symbols:arrow-forward";
 
     if (isAuthLoading || phase === "loading") {
         return (
@@ -665,7 +732,7 @@ export default function MusicianGuidedOnboarding() {
                 </h1>
                 {lead ? <p className="mt-2.5 max-w-[42ch] text-default-500">{lead}</p> : null}
                 {/* Texto informativo: sin fondo ni borde para que no parezca un botón. */}
-                {STEP_FEEDS[step] ? (
+                {!isMember && STEP_FEEDS[step] ? (
                     <p className="mt-3 flex items-center gap-1.5 text-sm text-primary-text">
                         <Icon icon="material-symbols:visibility-outline" width={16} aria-hidden="true" />
                         {STEP_FEEDS[step]}
@@ -703,7 +770,7 @@ export default function MusicianGuidedOnboarding() {
                         {title("¿Cómo trabajas?", "Así armamos tu perfil con lo que realmente te sirve. Puedes cambiarlo después.")}
                         <div id="guide-kind" role="radiogroup" aria-label="Cómo trabajas" className="grid gap-3">
                             {PROFILE_KIND_OPTIONS.map((option) => {
-                                const on = data.profileType === option.value;
+                                const on = !data.isEnsembleOnly && data.profileType === option.value;
                                 return (
                                     <button
                                         key={option.value}
@@ -726,9 +793,29 @@ export default function MusicianGuidedOnboarding() {
                                     </button>
                                 );
                             })}
+                            {!isAdditional ? (
+                                <button
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={data.isEnsembleOnly}
+                                    onClick={chooseMember}
+                                    className={`${FOCUS_RING} flex min-h-24 items-start gap-4 rounded-2xl border-2 p-4 text-left transition active:scale-[0.98] motion-reduce:transition-none ${
+                                        data.isEnsembleOnly ? "border-primary-text bg-primary/10" : "border-default-200 bg-content1 hover:border-primary-text"
+                                    }`}
+                                >
+                                    <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl ${data.isEnsembleOnly ? "bg-primary-text text-background" : "bg-default-100"}`}>
+                                        <Icon icon="mdi:account-check-outline" width={26} aria-hidden="true" />
+                                    </span>
+                                    <span className="grid gap-0.5">
+                                        <span className="text-lg font-semibold">Soy integrante de una agrupación</span>
+                                        <span className="text-default-600">Tocas con una banda, mariachi u orquesta ya registrada.</span>
+                                        <span className="text-sm text-default-500">Solo 4 pasos rápidos. Puedes convertirte en Perfil Pro cuando quieras.</span>
+                                    </span>
+                                </button>
+                            ) : null}
                         </div>
                         <FieldError id="err-kind" error={error} field="kind" />
-                        {data.profileType === "group" ? (
+                        {!data.isEnsembleOnly && data.profileType === "group" ? (
                             <div className="grid gap-3 motion-safe:animate-appearance-in" role="group" aria-labelledby="lbl-group-size">
                                 <span id="lbl-group-size" className="text-[15px] font-semibold">
                                     ¿Cuántas personas son?
@@ -752,21 +839,38 @@ export default function MusicianGuidedOnboarding() {
             case "nombre":
                 return (
                     <>
-                        {title("¿Cómo te conocen?", "Es lo primero que verá un cliente. Usa tu nombre artístico o el de tu grupo.")}
+                        {title(
+                            isMember ? "¿Cómo te llamas?" : "¿Cómo te conocen?",
+                            isMember
+                                ? "Así te identifican el líder de tu agrupación y tus compañeros en cada evento."
+                                : "Es lo primero que verá un cliente. Usa tu nombre artístico o el de tu grupo.",
+                        )}
                         <div className="grid gap-2">
                             <Input
                                 id="guide-name"
-                                label={data.profileType === "group" ? "Nombre del grupo" : "Nombre artístico"}
+                                label={
+                                    isMember
+                                        ? "Nombre completo"
+                                        : data.profileType === "group"
+                                          ? "Nombre del grupo"
+                                          : "Nombre artístico"
+                                }
                                 labelPlacement="outside"
-                                placeholder={data.profileType === "group" ? "Ej. Grupo Aurora" : "Ej. Carlos Rivera"}
+                                placeholder={
+                                    isMember
+                                        ? "Ej. Miguel Torres"
+                                        : data.profileType === "group"
+                                          ? "Ej. Grupo Aurora"
+                                          : "Ej. Carlos Rivera"
+                                }
                                 variant="bordered"
                                 radius="lg"
                                 size="lg"
                                 classNames={inputClasses}
-                                startContent={<Icon icon={data.profileType === "group" ? "mdi:account-group-outline" : "mdi:account-music-outline"} width={22} className="text-default-500" aria-hidden="true" />}
+                                startContent={<Icon icon={!isMember && data.profileType === "group" ? "mdi:account-group-outline" : "mdi:account-music-outline"} width={22} className="text-default-500" aria-hidden="true" />}
                                 value={data.name}
                                 onValueChange={(value) => patch({ name: value }, "name")}
-                                autoComplete="nickname"
+                                autoComplete={isMember ? "name" : "nickname"}
                                 enterKeyHint="next"
                                 maxLength={60}
                                 autoFocus
@@ -775,66 +879,117 @@ export default function MusicianGuidedOnboarding() {
                             />
                             <FieldError id="err-name" error={error} field="name" />
                         </div>
+                        {isMember ? (
+                            <div className="grid gap-2.5 rounded-2xl border border-default-200/80 bg-content1 p-4">
+                                <div className="flex items-center justify-between gap-3">
+                                    <div className="flex items-center gap-3 min-w-0">
+                                        {photoSrc ? (
+                                            // eslint-disable-next-line @next/next/no-img-element
+                                            <img src={photoSrc} alt="Tu foto de perfil" className="h-12 w-12 rounded-full object-cover shrink-0 border border-default-200" />
+                                        ) : (
+                                            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-default-100 text-default-500">
+                                                <Icon icon="mdi:camera-outline" width={22} aria-hidden="true" />
+                                            </span>
+                                        )}
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-semibold text-foreground">
+                                                Foto de perfil <span className="font-normal text-default-500">(opcional)</span>
+                                            </p>
+                                            <p className="text-xs text-default-500">
+                                                Ayuda a tu líder a reconocerte rápido en la lista de convocados.
+                                            </p>
+                                        </div>
+                                    </div>
+                                    <input
+                                        ref={photoInput}
+                                        type="file"
+                                        accept="image/jpeg,image/png,image/webp"
+                                        className="hidden"
+                                        onChange={(e) => void handleFile("photo", e.target.files?.[0])}
+                                    />
+                                    <Button
+                                        id="guide-photo-pick"
+                                        type="button"
+                                        size="sm"
+                                        variant="bordered"
+                                        radius="full"
+                                        className="shrink-0 font-semibold"
+                                        isLoading={uploading === "photo"}
+                                        onPress={() => photoInput.current?.click()}
+                                    >
+                                        {photoSrc ? "Cambiar" : "Subir foto"}
+                                    </Button>
+                                </div>
+                                <FieldError id="err-photo" error={error} field="photo" />
+                            </div>
+                        ) : null}
                     </>
                 );
             case "toca":
                 return (
                     <>
-                        {title("¿Qué tocas?", "Así te encuentran cuando buscan por género o instrumento.")}
-                        <div className="grid gap-3" role="group" aria-labelledby="lbl-genres">
-                            <span id="lbl-genres" className="text-[15px] font-semibold">
-                                Géneros <span className="font-normal text-default-500">({data.genres.length} de {MAX_GENRES})</span>
-                            </span>
-                            <div id="guide-genres" className="flex flex-wrap gap-2.5">
-                                {genreOptions.map((genre) => (
-                                    <ChoiceChip
-                                        key={genre}
-                                        label={genre}
-                                        icon={getGenreIcon(genre)}
-                                        selected={data.genres.includes(genre)}
-                                        disabled={genresFull && !data.genres.includes(genre)}
-                                        onToggle={() => toggle("genres", genre)}
+                        {title(
+                            isMember ? "¿Qué instrumentos tocas?" : "¿Qué tocas?",
+                            isMember
+                                ? "El líder verá tu especialidad al asignarte a una presentación."
+                                : "Así te encuentran cuando buscan por género o instrumento.",
+                        )}
+                        {!isMember ? (
+                            <div className="grid gap-3" role="group" aria-labelledby="lbl-genres">
+                                <span id="lbl-genres" className="text-[15px] font-semibold">
+                                    Géneros <span className="font-normal text-default-500">({data.genres.length} de {MAX_GENRES})</span>
+                                </span>
+                                <div id="guide-genres" className="flex flex-wrap gap-2.5">
+                                    {genreOptions.map((genre) => (
+                                        <ChoiceChip
+                                            key={genre}
+                                            label={genre}
+                                            icon={getGenreIcon(genre)}
+                                            selected={data.genres.includes(genre)}
+                                            disabled={genresFull && !data.genres.includes(genre)}
+                                            onToggle={() => toggle("genres", genre)}
+                                        />
+                                    ))}
+                                </div>
+                                {genresFull ? (
+                                    <p role="status" className="flex items-start gap-2 text-sm text-default-500">
+                                        <Icon icon="material-symbols:info-outline" width={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                                        Llegaste al máximo de {MAX_GENRES} géneros. Quita uno para elegir otro.
+                                    </p>
+                                ) : null}
+                                <div className="flex gap-2">
+                                    <Input
+                                        aria-label="Agregar otro género"
+                                        placeholder="Otro género"
+                                        variant="bordered"
+                                        radius="lg"
+                                        startContent={<Icon icon={OTHER_GENRE_ICON} width={20} className="text-default-500" aria-hidden="true" />}
+                                        value={otherGenre}
+                                        onValueChange={setOtherGenre}
+                                        isDisabled={genresFull}
+                                        enterKeyHint="done"
+                                        onKeyDown={(e) => {
+                                            if (e.key === "Enter") {
+                                                e.preventDefault();
+                                                addOther("genres");
+                                            }
+                                        }}
                                     />
-                                ))}
+                                    <Button
+                                        type="button"
+                                        variant="bordered"
+                                        radius="lg"
+                                        className="h-12 shrink-0"
+                                        isDisabled={!otherGenre.trim() || genresFull}
+                                        startContent={<Icon icon="material-symbols:add" width={20} aria-hidden="true" />}
+                                        onPress={() => addOther("genres")}
+                                    >
+                                        Agregar
+                                    </Button>
+                                </div>
+                                <FieldError id="err-genres" error={error} field="genres" />
                             </div>
-                            {genresFull ? (
-                                <p role="status" className="flex items-start gap-2 text-sm text-default-500">
-                                    <Icon icon="material-symbols:info-outline" width={16} className="mt-0.5 shrink-0" aria-hidden="true" />
-                                    Llegaste al máximo de {MAX_GENRES} géneros. Quita uno para elegir otro.
-                                </p>
-                            ) : null}
-                            <div className="flex gap-2">
-                                <Input
-                                    aria-label="Agregar otro género"
-                                    placeholder="Otro género"
-                                    variant="bordered"
-                                    radius="lg"
-                                    startContent={<Icon icon={OTHER_GENRE_ICON} width={20} className="text-default-500" aria-hidden="true" />}
-                                    value={otherGenre}
-                                    onValueChange={setOtherGenre}
-                                    isDisabled={genresFull}
-                                    enterKeyHint="done"
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            addOther("genres");
-                                        }
-                                    }}
-                                />
-                                <Button
-                                    type="button"
-                                    variant="bordered"
-                                    radius="lg"
-                                    className="h-12 shrink-0"
-                                    isDisabled={!otherGenre.trim() || genresFull}
-                                    startContent={<Icon icon="material-symbols:add" width={20} aria-hidden="true" />}
-                                    onPress={() => addOther("genres")}
-                                >
-                                    Agregar
-                                </Button>
-                            </div>
-                            <FieldError id="err-genres" error={error} field="genres" />
-                        </div>
+                        ) : null}
                         <div className="grid gap-3" role="group" aria-labelledby="lbl-instruments">
                             <span id="lbl-instruments" className="text-[15px] font-semibold">
                                 Instrumentos
@@ -881,7 +1036,7 @@ export default function MusicianGuidedOnboarding() {
                             </div>
                             <FieldError id="err-instruments" error={error} field="instruments" />
                         </div>
-                        {data.profileType === "group" ? (
+                        {!isMember && data.profileType === "group" ? (
                             <fieldset className="grid gap-3">
                                 <legend className="text-[15px] font-semibold">
                                     ¿Cómo suena tu grupo? <span className="font-normal text-default-500">(opcional)</span>
@@ -1265,38 +1420,61 @@ export default function MusicianGuidedOnboarding() {
                     .filter((row) => ["notice", "cities", "travel"].includes(row.key))
                     .map((row) => row.value)
                     .join(" · ");
-                const allRows: { label: string; value: React.ReactNode; go: GuideStepId; optional?: boolean }[] = [
-                    {
-                        label: "Cómo trabajas",
-                        value: data.profileType ? profileBadge(data.profileType, data.groupSize) : "—",
-                        go: "tipo",
-                    },
-                    { label: "Nombre", value: data.name.trim() || "—", go: "nombre" },
-                    { label: "Toca", value: `${data.genres.join(", ")} · ${data.instruments.join(", ")}`, go: "toca" },
-                    { label: "Eventos", value: events || SIN_COMPLETAR, go: "eventos", optional: true },
-                    { label: "Ciudad", value: `${data.city || "—"} · S/ ${data.price || "—"} por evento`, go: "donde" },
-                    { label: "Tu show", value: showText || SIN_COMPLETAR, go: "show", optional: true },
-                    { label: "Reservas", value: bookingText || SIN_COMPLETAR, go: "reservas", optional: true },
-                    {
-                        label: "Foto",
-                        value: photoSrc ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={photoSrc} alt="Tu foto" className="h-10 w-10 rounded-full object-cover" />
-                        ) : (
-                            "—"
-                        ),
-                        go: "foto",
-                    },
-                    { label: "Biografía", value: data.bio.trim() || "—", go: "bio" },
-                    { label: "Documento", value: data.dniUrl ? <span className="font-semibold text-success-text">Recibido ✓</span> : "—", go: "dni" },
-                    { label: "Firma", value: data.signatureDataUrl || data.signatureUrl ? <span className="font-semibold text-success-text">Lista ✓</span> : "—", go: "firma" },
-                ];
+                const allRows: { label: string; value: React.ReactNode; go: GuideStepId; optional?: boolean }[] = isMember
+                    ? [
+                          { label: "Cómo trabajas", value: "Integrante de agrupación", go: "tipo" },
+                          {
+                              label: "Nombre",
+                              value: (
+                                  <span className="inline-flex items-center gap-2.5">
+                                      {photoSrc ? (
+                                          // eslint-disable-next-line @next/next/no-img-element
+                                          <img src={photoSrc} alt="Tu foto" className="h-8 w-8 rounded-full object-cover shrink-0" />
+                                      ) : null}
+                                      <span>{data.name.trim() || "—"}</span>
+                                  </span>
+                              ),
+                              go: "nombre",
+                          },
+                          { label: "Instrumentos", value: data.instruments.join(", ") || "—", go: "toca" },
+                      ]
+                    : [
+                          {
+                              label: "Cómo trabajas",
+                              value: data.profileType ? profileBadge(data.profileType, data.groupSize) : "—",
+                              go: "tipo",
+                          },
+                          { label: "Nombre", value: data.name.trim() || "—", go: "nombre" },
+                          { label: "Toca", value: `${data.genres.join(", ")} · ${data.instruments.join(", ")}`, go: "toca" },
+                          { label: "Eventos", value: events || SIN_COMPLETAR, go: "eventos", optional: true },
+                          { label: "Ciudad", value: `${data.city || "—"} · S/ ${data.price || "—"} por evento`, go: "donde" },
+                          { label: "Tu show", value: showText || SIN_COMPLETAR, go: "show", optional: true },
+                          { label: "Reservas", value: bookingText || SIN_COMPLETAR, go: "reservas", optional: true },
+                          {
+                              label: "Foto",
+                              value: photoSrc ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img src={photoSrc} alt="Tu foto" className="h-10 w-10 rounded-full object-cover" />
+                              ) : (
+                                  "—"
+                              ),
+                              go: "foto",
+                          },
+                          { label: "Biografía", value: data.bio.trim() || "—", go: "bio" },
+                          { label: "Documento", value: data.dniUrl ? <span className="font-semibold text-success-text">Recibido ✓</span> : "—", go: "dni" },
+                          { label: "Firma", value: data.signatureDataUrl || data.signatureUrl ? <span className="font-semibold text-success-text">Lista ✓</span> : "—", go: "firma" },
+                      ];
                 // En un perfil adicional el documento y la firma ya están dados: no hay nada que cambiar aquí.
                 const rows = isAdditional ? allRows.filter((row) => row.go !== "dni" && row.go !== "firma") : allRows;
                 const skipped = rows.filter((row) => row.optional && row.value === SIN_COMPLETAR).length;
                 return (
                     <>
-                        {title("Revisa y envía", "Confirma tus datos para verificar y publicar tu perfil automáticamente.")}
+                        {title(
+                            isMember ? "Revisa y finaliza" : "Revisa y envía",
+                            isMember
+                                ? "Tu perfil de integrante queda activo al instante, sin esperar revisión."
+                                : "Confirma tus datos para verificar y publicar tu perfil automáticamente.",
+                        )}
                         {skipped > 0 ? (
                             <p className="flex items-start gap-2 rounded-xl bg-primary/10 p-3 text-sm text-primary-text">
                                 <Icon icon="mdi:lightbulb-on-outline" width={18} className="mt-0.5 shrink-0" aria-hidden="true" />
@@ -1334,6 +1512,33 @@ export default function MusicianGuidedOnboarding() {
                 );
             }
             case "enviado":
+                if (isMember) {
+                    return (
+                        <div className="grid justify-items-center gap-6 text-center">
+                            <span className="flex h-20 w-20 items-center justify-center rounded-full bg-success/15 text-success-text">
+                                <Icon icon="material-symbols:check" width={40} aria-hidden="true" />
+                            </span>
+                            {title(
+                                "¡Tu perfil de integrante está listo!",
+                                "Ya puedes recibir convocatorias de tu agrupación y revisar tus eventos.",
+                            )}
+                            <div className="w-full text-left flex flex-col gap-4 pt-2">
+                                <div className="space-y-1">
+                                    <h2 className="text-base font-bold text-foreground">
+                                        Activa tus integraciones (opcional)
+                                    </h2>
+                                    <p className="text-sm text-default-500">
+                                        Conecta tu calendario para ver tus presentaciones automáticamente y vincula tu cuenta para entrar más rápido.
+                                    </p>
+                                </div>
+                                <CalendarConnectionCard />
+                                <Suspense fallback={null}>
+                                    <ConnectedAccountsCard />
+                                </Suspense>
+                            </div>
+                        </div>
+                    );
+                }
                 return (
                     <div className="grid justify-items-center gap-5 text-center">
                         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-success/15 text-success-text">
@@ -1403,7 +1608,13 @@ export default function MusicianGuidedOnboarding() {
                 {announce}
             </p>
 
-            <div className="grid w-full gap-10 px-3 sm:px-6 pb-8 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] lg:gap-14">
+            <div
+                className={
+                    isMember
+                        ? "mx-auto w-full max-w-2xl px-3 sm:px-6 pb-8"
+                        : "grid w-full gap-10 px-3 sm:px-6 pb-8 lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_28rem] lg:gap-14"
+                }
+            >
                 <form onSubmit={handleSubmit} noValidate aria-label="Crear tu perfil" className="flex min-h-[calc(100dvh-6rem)] flex-col">
                     <div className="grid gap-1.5 pb-3">
                         <div className="flex min-h-11 items-center justify-between gap-2">
@@ -1415,7 +1626,13 @@ export default function MusicianGuidedOnboarding() {
                                 ) : null}
                                 <span className="inline-flex items-center gap-1.5 text-sm text-default-600" aria-live="polite">
                                     {inFlow && chapter ? <Icon icon={chapter.icon} width={18} className="text-primary-text" aria-hidden="true" /> : null}
-                                    {inFlow ? `${chapter?.title} · ${chapterPosition} de ${chapterSteps.length}` : step === "enviado" ? "Enviado" : "Tu perfil en Chivapp"}
+                                    {inFlow
+                                        ? `${isMember && chapter?.id === "verificacion" ? "Confirmación" : chapter?.title} · ${chapterPosition} de ${chapterSteps.length}`
+                                        : step === "enviado"
+                                          ? isMember
+                                              ? "Listo"
+                                              : "Enviado"
+                                          : "Tu perfil en Chivapp"}
                                 </span>
                             </div>
                             <div className="flex items-center gap-1">
@@ -1428,14 +1645,14 @@ export default function MusicianGuidedOnboarding() {
                                     </Button>
                                 ) : null}
                                 {inFlow ? <span className="hidden text-[13px] text-default-500 sm:inline">≈ {minutesLeft(step, flow)} min restantes</span> : null}
-                                {inFlow && !isDesktop ? (
+                                {inFlow && !isDesktop && !isMember ? (
                                     <Button type="button" variant="light" radius="lg" size="sm" className="min-h-11 px-2 text-primary-text" startContent={<Icon icon="material-symbols:visibility-outline" width={18} aria-hidden="true" />} onPress={() => setPreviewOpen(true)}>
                                         Ver cómo te ven
                                     </Button>
                                 ) : null}
                             </div>
                         </div>
-                        <ChapterBar step={step} flow={flow} />
+                        <ChapterBar step={step} flow={flow} isMember={isMember} />
                     </div>
 
                     {chapterNote ? (
@@ -1466,8 +1683,20 @@ export default function MusicianGuidedOnboarding() {
                             isLoading={busy || uploading !== null}
                             endContent={busy || uploading ? null : <Icon icon={ctaIcon} width={22} aria-hidden="true" />}
                         >
-                            {uploading ? "Subiendo…" : busy && step === "revision" ? "Enviando…" : ctaLabel}
+                            {uploading ? "Subiendo…" : busy && step === "revision" ? (isMember ? "Guardando…" : "Enviando…") : ctaLabel}
                         </Button>
+                        {isMember && step === "enviado" ? (
+                            <Button
+                                type="button"
+                                variant="light"
+                                radius="lg"
+                                fullWidth
+                                className="min-h-11 font-medium text-default-600"
+                                onPress={() => router.replace("/musician/profile")}
+                            >
+                                Ver mi perfil
+                            </Button>
+                        ) : null}
                         {isOptional && !returnTo ? (
                             <Button type="button" variant="light" radius="lg" fullWidth className="min-h-11" isDisabled={busy || cancelling} onPress={advance}>
                                 Omitir por ahora
@@ -1491,14 +1720,14 @@ export default function MusicianGuidedOnboarding() {
                     </div>
                 </form>
 
-                {isDesktop ? (
+                {isDesktop && !isMember ? (
                     <aside aria-label="Vista previa de tu perfil" className="lg:sticky lg:top-4 lg:max-h-[calc(100dvh-2rem)] lg:self-start lg:overflow-y-auto lg:pb-2">
                         <ProfilePreview draft={previewDraft} focus={previewFocus} />
                     </aside>
                 ) : null}
             </div>
 
-            {!isDesktop ? (
+            {!isDesktop && !isMember ? (
                 <Modal isOpen={previewOpen} onOpenChange={setPreviewOpen} placement="bottom" size="lg" scrollBehavior="inside">
                     <ModalContent>
                         <ModalHeader className="text-base">Vista previa de tu perfil</ModalHeader>

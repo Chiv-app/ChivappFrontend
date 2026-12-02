@@ -140,17 +140,19 @@ function matchesPathPrefix(path: string, prefix: string): boolean {
 /**
  * Destino por defecto tras login/registro según rol.
  *
- * Un músico que aún no está aprobado va a la guía de alta: si no la terminó, la retoma; si ya la envió,
- * la propia guía lo lleva a su panel. Quien es solo integrante de una agrupación no tiene perfil propio
- * que armar y va a sus reservas.
+ * Si el músico (líder, solista o integrante) o el contratista aún no ha completado/verificado su perfil,
+ * entra directo a su guía de onboarding para retomarla en el paso exacto donde se quedó.
+ * Si el integrante ya completó sus datos básicos, la propia guía lo redirige a `/musician/bookings`.
  */
-export function getPostLoginPath(role: string, isVerified = true, isEnsembleMember = false): string {
+export function getPostLoginPath(role: string, isVerified = true, _isEnsembleMember = false): string {
+    void _isEnsembleMember;
     if (role === "admin") return "/admin";
     if (role === "musician") {
-        if (isEnsembleMember) return "/musician/bookings";
         return isVerified ? "/" : "/musician/onboarding";
     }
-    // El contratista vuelve al landing (home público).
+    if (role === "contractor") {
+        return isVerified ? "/" : "/contractor/onboarding";
+    }
     return "/";
 }
 

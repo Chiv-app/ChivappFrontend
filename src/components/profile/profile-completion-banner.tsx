@@ -13,6 +13,11 @@ import {
 import type { ProfileValidationOut } from "@/types/api";
 
 function shouldShowBanner(validation: ProfileValidationOut): boolean {
+    // Los integrantes tienen un perfil básico y no pasan por el flujo de 9 pasos de líder/solista.
+    if (validation.is_ensemble_only) {
+        return false;
+    }
+
     if (validation.status === "pending_review" || validation.status === "rejected") {
         return true;
     }
@@ -38,7 +43,11 @@ function shouldShowBanner(validation: ProfileValidationOut): boolean {
     return !validation.is_public;
 }
 
-export default function ProfileCompletionBanner() {
+export default function ProfileCompletionBanner({
+    className = "mb-6 sm:mb-8",
+}: {
+    className?: string;
+}) {
     const isClient = useIsClient();
     const router = useRouter();
     const { user, isLoading } = useAuth();
@@ -86,7 +95,13 @@ export default function ProfileCompletionBanner() {
     }, [needsOnboarding, router]);
 
     // SSR + hydration: always empty so late auth resolution cannot mismatch HTML.
-    if (!isClient || isLoading || !user || user.role === "admin") {
+    if (
+        !isClient ||
+        isLoading ||
+        !user ||
+        user.role === "admin" ||
+        (user.role === "musician" && user.is_ensemble_member)
+    ) {
         return null;
     }
 
@@ -102,9 +117,9 @@ export default function ProfileCompletionBanner() {
 
     if (statusError) {
         return (
-            <section className="mb-6 sm:mb-8">
-                <Card className="border border-danger/30 bg-danger/10 shadow-soft">
-                    <CardBody className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 p-4 sm:p-6">
+            <section className={className}>
+                <Card className="border border-danger/30 bg-danger/10 shadow-soft rounded-2xl">
+                    <CardBody className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 p-4 sm:p-5">
                         <div className="min-w-0">
                             <p className="font-semibold text-foreground text-sm sm:text-base">
                                 No pudimos cargar el estado de tu perfil
@@ -117,8 +132,8 @@ export default function ProfileCompletionBanner() {
                             as={Link}
                             href={profileHref}
                             color="primary"
-                            radius="lg"
-                            className="w-full sm:w-auto shrink-0"
+                            radius="full"
+                            className="font-semibold w-full sm:w-auto shrink-0 px-5"
                         >
                             Ir a mi perfil
                         </Button>
@@ -136,9 +151,9 @@ export default function ProfileCompletionBanner() {
     const total = validation.steps.length;
 
     return (
-        <section className="mb-6 sm:mb-8">
-            <Card className="border border-warning/30 bg-warning/10 shadow-soft">
-                <CardBody className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 p-4 sm:p-6">
+        <section className={className}>
+            <Card className="border border-warning/35 bg-warning/10 backdrop-blur-sm shadow-soft rounded-2xl">
+                <CardBody className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 sm:gap-4 p-4 sm:p-5">
                     <div className="min-w-0">
                         <p className="font-semibold text-foreground text-sm sm:text-base">
                             {user.role === "musician"
@@ -162,8 +177,8 @@ export default function ProfileCompletionBanner() {
                         as={Link}
                         href={profileHref}
                         color="warning"
-                        radius="lg"
-                        className="font-semibold w-full sm:w-auto shrink-0"
+                        radius="full"
+                        className="font-bold w-full sm:w-auto shrink-0 px-5"
                     >
                         {validation.status === "pending_review"
                             ? "Ver estado"

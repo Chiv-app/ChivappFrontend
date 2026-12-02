@@ -1,11 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useState } from "react";
-import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
-import CalendarConnectionCard from "@/components/musician/calendar-connection-card";
+import { useEffect, useState } from "react";
 import MusicianProfileWizard from "@/components/musician/musician-profile-wizard";
 import EnsembleMemberProfileEditor from "@/components/musician/ensemble-member-profile-editor";
-import MyEnsemblesCard from "@/components/musician/my-ensembles-card";
 import { getMusicianProfile } from "@/lib/profiles";
 import type { MusicianProfileOut } from "@/types/api";
 
@@ -44,22 +41,13 @@ export default function MusicianProfileEditor() {
     // Si es un integrante que aún no convierte su perfil a pro
     if (profile.is_ensemble_only) {
         return (
-            <div className="flex flex-col gap-6 pb-10">
-                <MyEnsemblesCard />
-                <EnsembleMemberProfileEditor
-                    profile={profile}
-                    onUpgradeToPro={() => {
-                        // Recargar perfil para mostrar el wizard
-                        void loadProfile();
-                    }}
-                />
-                <div className="w-full">
-                    <Suspense fallback={null}>
-                        <ConnectedAccountsCard />
-                    </Suspense>
-                    <CalendarConnectionCard />
-                </div>
-            </div>
+            <EnsembleMemberProfileEditor
+                profile={profile}
+                onUpgradeToPro={() => {
+                    // Recargar perfil para mostrar el editor completo
+                    void loadProfile();
+                }}
+            />
         );
     }
 

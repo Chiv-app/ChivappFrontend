@@ -10,12 +10,12 @@ describe("getPostLoginPath", () => {
         expect(getPostLoginPath("musician", true)).toBe("/");
     });
 
-    it("quien solo es integrante de una agrupación va a sus reservas, no a la guía", () => {
-        expect(getPostLoginPath("musician", false, true)).toBe("/musician/bookings");
+    it("un integrante sin completar también pasa por la guía (si ya completó, la guía lo lleva a sus reservas)", () => {
+        expect(getPostLoginPath("musician", false, true)).toBe("/musician/onboarding");
     });
 
-    it("el contratante y el admin no cambian", () => {
-        expect(getPostLoginPath("contractor", false)).toBe("/");
+    it("un contratista sin verificar va a su onboarding; verificado vuelve al inicio; admin va a /admin", () => {
+        expect(getPostLoginPath("contractor", false)).toBe("/contractor/onboarding");
         expect(getPostLoginPath("contractor", true)).toBe("/");
         expect(getPostLoginPath("admin", false)).toBe("/admin");
     });
@@ -27,8 +27,13 @@ describe("resolveAuthRedirect para músicos sin aprobar", () => {
         expect(resolveAuthRedirect("musician", "/", false)).toBe("/musician/onboarding");
     });
 
-    it("un integrante sin destino pedido va a sus reservas", () => {
-        expect(resolveAuthRedirect("musician", null, false, true)).toBe("/musician/bookings");
+    it("un integrante sin destino pedido entra a la guía para retomar o validar", () => {
+        expect(resolveAuthRedirect("musician", null, false, true)).toBe("/musician/onboarding");
+    });
+
+    it("un contratista sin verificar entra a su guía si no tiene otro destino", () => {
+        expect(resolveAuthRedirect("contractor", null, false)).toBe("/contractor/onboarding");
+        expect(resolveAuthRedirect("contractor", "/", false)).toBe("/contractor/onboarding");
     });
 
     it("respeta un destino pedido del panel (el panel decide si lo deja pasar)", () => {

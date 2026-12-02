@@ -21,11 +21,7 @@ type Props = {
 export default function HomeView({ musicians, hasMoreMusicians = false, stats = null, reviews = [] }: Props) {
     return (
         <div className="relative w-full overflow-x-clip">
-            <div className="absolute top-[var(--app-navbar-height)] left-0 right-0 z-40 px-3 sm:px-6">
-                <div className="w-full">
-                    <ProfileCompletionBanner />
-                </div>
-            </div>
+            <ProfileCompletionBanner className="relative z-30 max-w-7xl mx-auto px-3 sm:px-6 pt-[calc(var(--app-navbar-height)+1.25rem)] -mb-14 sm:-mb-20" />
 
             <HeroSearchSection stats={stats} />
             <HomeIntroSection musicians={musicians} hasMoreMusicians={hasMoreMusicians} />

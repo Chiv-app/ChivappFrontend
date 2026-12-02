@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
     Button,
     Card,
     CardBody,
-    CardHeader,
     Chip,
     Input,
     Select,
@@ -14,14 +14,16 @@ import {
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
 import FileUploadField from "@/components/ui/file-upload-field";
-import ContractorVerifiedPreview from "@/components/contractor/contractor-verified-preview";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import ChangePasswordModal from "@/components/profile/change-password-modal";
-import ContractorProfileWizardStepper from "@/components/contractor/profile-wizard/profile-wizard-stepper";
-import {
-    CONTRACTOR_WIZARD_STEPS,
-    getInitialStepIndex,
-} from "@/components/contractor/profile-wizard/constants";
+import ProfileSettingsShell, {
+    readInitialSection,
+    syncSectionUrl,
+    type ProfileSettingsGroup,
+    type ProfileStatusPill,
+} from "@/components/profile/profile-settings-shell";
 import {
     getContractorProfile,
     getContractorProfileStatus,
@@ -36,12 +38,43 @@ import {
 import { validateContractorForm } from "@/lib/profile-validation/contractor";
 import type { ContractorProfileOut, ContractorProfileUpdate, ProfileValidationOut } from "@/types/api";
 
+type ContractorSectionId = "personal" | "documents" | "integrations" | "security";
+
+const VALID_CONTRACTOR_SECTIONS: ContractorSectionId[] = [
+    "personal",
+    "documents",
+    "integrations",
+    "security",
+];
+
+const CONTRACTOR_SECTION_META: Record<ContractorSectionId, { title: string; description: string }> = {
+    personal: {
+        title: "Datos personales y ubicación",
+        description: "Tu nombre, contacto y dirección para coordinaciones y contratos de reserva.",
+    },
+    documents: {
+        title: "Documento de identidad",
+        description: "Confirma tu documento oficial para validar tu cuenta y firmar contratos.",
+    },
+    integrations: {
+        title: "Integraciones",
+        description: "Vincula cuentas externas para iniciar sesión más rápido.",
+    },
+    security: {
+        title: "Correo y contraseña",
+        description: "Administra el correo registrado y tu contraseña de acceso.",
+    },
+};
+
 export default function ContractorProfileWizard() {
     const { user, refresh } = useAuth();
     const [profile, setProfile] = useState<ContractorProfileOut | null>(null);
     const [validation, setValidation] = useState<ProfileValidationOut | null>(null);
-    const [isEditingVerified, setIsEditingVerified] = useState(false);
-    const [activeStep, setActiveStep] = useState(0);
+    const [activeSection, setActiveSection] = useState<ContractorSectionId>(
+        () => readInitialSection(VALID_CONTRACTOR_SECTIONS, "personal", "integrations") as ContractorSectionId,
+    );
+    const [pendingSection, setPendingSection] = useState<ContractorSectionId | null>(null);
+    const [savedSnapshot, setSavedSnapshot] = useState<string>("");
     const [isLoading, setIsLoading] = useState(true);
     const [isSaving, setIsSaving] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
@@ -61,7 +94,6 @@ export default function ContractorProfileWizard() {
     const [bio, setBio] = useState("");
     const [idDocumentUrl, setIdDocumentUrl] = useState<string | null>(null);
 
-    const currentStepDef = CONTRACTOR_WIZARD_STEPS[activeStep];
     const liveValidation = useMemo(() => {
         if (!validation) return null;
         return validateContractorForm(
@@ -81,17 +113,72 @@ export default function ContractorProfileWizard() {
     }, [validation, fullname, username, phone, documentType, documentNumber, address, city, idDocumentUrl]);
     const displayValidation = liveValidation ?? validation;
 
+    function snapshotFromValues(vals: {
+        fullname: string;
+        username: string;
+        phone: string;
+        documentType: string;
+        documentNumber: string;
+        address: string;
+        city: string;
+        bio: string;
+        idDocumentUrl: string | null;
+    }) {
+        return JSON.stringify(vals);
+    }
+
+    const currentSnapshot = useMemo(
+        () =>
+            snapshotFromValues({
+                fullname,
+                username,
+                phone,
+                documentType,
+                documentNumber,
+                address,
+                city,
+                bio,
+                idDocumentUrl,
+            }),
+        [fullname, username, phone, documentType, documentNumber, address, city, bio, idDocumentUrl],
+    );
+    const isDirty = savedSnapshot !== "" && currentSnapshot !== savedSnapshot;
+
     function applyProfileData(profileData: ContractorProfileOut) {
-        setFullname(profileData.fullname ?? user?.fullname ?? "");
-        setUsername(profileData.username ?? user?.username ?? "");
-        setPhone(profileData.phone ?? user?.phone ?? "");
-        setEmail(profileData.email ?? user?.email ?? "");
-        setDocumentType(profileData.document_type ?? "DNI");
-        setDocumentNumber(profileData.document_number ?? "");
-        setAddress(profileData.address ?? "");
-        setCity(profileData.city ?? "");
-        setBio(profileData.bio ?? "");
-        setIdDocumentUrl(profileData.id_document_url);
+        const nextFullname = profileData.fullname ?? user?.fullname ?? "";
+        const nextUsername = profileData.username ?? user?.username ?? "";
+        const nextPhone = profileData.phone ?? user?.phone ?? "";
+        const nextEmail = profileData.email ?? user?.email ?? "";
+        const nextDocType = profileData.document_type ?? "DNI";
+        const nextDocNum = profileData.document_number ?? "";
+        const nextAddress = profileData.address ?? "";
+        const nextCity = profileData.city ?? "";
+        const nextBio = profileData.bio ?? "";
+        const nextDocUrl = profileData.id_document_url;
+
+        setFullname(nextFullname);
+        setUsername(nextUsername);
+        setPhone(nextPhone);
+        setEmail(nextEmail);
+        setDocumentType(nextDocType);
+        setDocumentNumber(nextDocNum);
+        setAddress(nextAddress);
+        setCity(nextCity);
+        setBio(nextBio);
+        setIdDocumentUrl(nextDocUrl);
+        setSavedSnapshot(
+            snapshotFromValues({
+                fullname: nextFullname,
+                username: nextUsername,
+                phone: nextPhone,
+                documentType: nextDocType,
+                documentNumber: nextDocNum,
+                address: nextAddress,
+                city: nextCity,
+                bio: nextBio,
+                idDocumentUrl: nextDocUrl,
+            }),
+        );
     }
 
     function buildPayload(): ContractorProfileUpdate {
@@ -125,7 +212,6 @@ export default function ContractorProfileWizard() {
             setProfile(profileData);
             setValidation(statusData);
             applyProfileData(profileData);
-            setActiveStep(getInitialStepIndex(statusData.steps));
         } catch (error) {
             const message =
                 error instanceof Error
@@ -166,24 +252,21 @@ export default function ContractorProfileWizard() {
     }, []);
 
     async function handleSave(showToast = true) {
-        const wasPublished = profile?.status === "published";
         setIsSaving(true);
         try {
             const updated = await updateContractorProfile(buildPayload());
             setProfile(updated);
+            applyProfileData(updated);
             try {
                 await refresh();
             } catch {
                 // auth refresh is non-blocking
             }
             const statusData = await refreshValidation();
-            if (wasPublished && updated.status === "draft") {
-                setIsEditingVerified(true);
-            }
             if (showToast) {
                 if (updated.status === "published") {
                     addToast({
-                        title: "¡Perfil verificado!",
+                        title: "Cambios guardados",
                         description: "Tu cuenta de contratista está activa y verificada.",
                         color: "success",
                     });
@@ -210,19 +293,6 @@ export default function ContractorProfileWizard() {
         }
     }
 
-    async function handleNext() {
-        const saved = await handleSave(false);
-        if (!saved) return;
-        if (activeStep < CONTRACTOR_WIZARD_STEPS.length - 1) {
-            setActiveStep((current) => current + 1);
-            addToast({
-                title: "Paso guardado",
-                description: `Continúa con "${CONTRACTOR_WIZARD_STEPS[activeStep + 1].title}".`,
-                color: "success",
-            });
-        }
-    }
-
     async function handleSubmitProfile() {
         setIsSubmitting(true);
         try {
@@ -236,7 +306,7 @@ export default function ContractorProfileWizard() {
                     title: "Campos obligatorios incompletos",
                     description:
                         missing.length > 0
-                            ? `No hace falta recorrer todos los pasos, pero debes completar: ${missing.join(", ")}.`
+                            ? `Debes completar: ${missing.join(", ")}.`
                             : "Revisa los campos obligatorios pendientes antes de enviar.",
                     color: "warning",
                 });
@@ -245,13 +315,13 @@ export default function ContractorProfileWizard() {
 
             const updated = await submitContractorProfile();
             setProfile(updated);
+            applyProfileData(updated);
             try {
                 await refresh();
             } catch {
                 // auth refresh is non-blocking
             }
             await refreshValidation();
-            setIsEditingVerified(false);
             addToast({
                 title: "¡Perfil verificado!",
                 description: "Tu perfil de contratista quedó verificado automáticamente.",
@@ -271,11 +341,22 @@ export default function ContractorProfileWizard() {
         }
     }
 
-    function renderStepContent() {
-        switch (currentStepDef.key) {
+    function handleSelectSection(nextId: string) {
+        const next = nextId as ContractorSectionId;
+        if (next === activeSection) return;
+        if (isDirty) {
+            setPendingSection(next);
+            return;
+        }
+        setActiveSection(next);
+        syncSectionUrl(next);
+    }
+
+    function renderSectionContent() {
+        switch (activeSection) {
             case "personal":
                 return (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                         <Input
                             label="Nombre completo"
                             labelPlacement="outside"
@@ -303,15 +384,6 @@ export default function ContractorProfileWizard() {
                             radius="lg"
                         />
                         <Input
-                            label="Correo electrónico"
-                            labelPlacement="outside"
-                            value={email || user?.email || ""}
-                            variant="bordered"
-                            radius="lg"
-                            isReadOnly
-                            description="Correo vinculado a tu cuenta"
-                        />
-                        <Input
                             label="Teléfono"
                             labelPlacement="outside"
                             placeholder="Ej. +51 999 888 777"
@@ -320,36 +392,6 @@ export default function ContractorProfileWizard() {
                             variant="bordered"
                             radius="lg"
                             description="Para coordinaciones de eventos y contacto directo"
-                        />
-                        <Select
-                            label="Tipo de documento"
-                            labelPlacement="outside"
-                            selectedKeys={[documentType]}
-                            onSelectionChange={(keys) => {
-                                const value = Array.from(keys)[0]?.toString();
-                                if (value) setDocumentType(value);
-                            }}
-                            variant="bordered"
-                            radius="lg"
-                            listboxProps={{
-                                itemClasses: {
-                                    base: "rounded-xl data-[hover=true]:bg-primary/10 data-[hover=true]:text-foreground data-[selectable=true]:focus:bg-primary/10 data-[selected=true]:bg-primary/15 data-[selected=true]:text-primary-text data-[selected=true]:font-semibold",
-                                },
-                            }}
-                        >
-                            <SelectItem key="DNI">DNI</SelectItem>
-                            <SelectItem key="CE">Carnet de extranjería</SelectItem>
-                            <SelectItem key="Pasaporte">Pasaporte</SelectItem>
-                        </Select>
-                        <Input
-                            label="Número de documento"
-                            labelPlacement="outside"
-                            placeholder="Ej. 71234567"
-                            value={documentNumber}
-                            onValueChange={setDocumentNumber}
-                            variant="bordered"
-                            radius="lg"
-                            isRequired
                         />
                         <Input
                             label="Ciudad"
@@ -370,6 +412,7 @@ export default function ContractorProfileWizard() {
                             variant="bordered"
                             radius="lg"
                             isRequired
+                            className="md:col-span-2"
                         />
                         <Textarea
                             label="Notas adicionales (opcional)"
@@ -381,7 +424,75 @@ export default function ContractorProfileWizard() {
                             radius="lg"
                             className="md:col-span-2"
                         />
-                        <div className="md:col-span-2 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-xl border border-default-200/80 bg-default-50/50 mt-1">
+                    </div>
+                );
+
+            case "documents":
+                return (
+                    <div className="flex flex-col gap-5">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <Select
+                                label="Tipo de documento"
+                                labelPlacement="outside"
+                                selectedKeys={[documentType]}
+                                onSelectionChange={(keys) => {
+                                    const value = Array.from(keys)[0]?.toString();
+                                    if (value) setDocumentType(value);
+                                }}
+                                variant="bordered"
+                                radius="lg"
+                                listboxProps={{
+                                    itemClasses: {
+                                        base: "rounded-xl data-[hover=true]:bg-primary/10 data-[hover=true]:text-foreground data-[selectable=true]:focus:bg-primary/10 data-[selected=true]:bg-primary/15 data-[selected=true]:text-primary-text data-[selected=true]:font-semibold",
+                                    },
+                                }}
+                            >
+                                <SelectItem key="DNI">DNI</SelectItem>
+                                <SelectItem key="CE">Carnet de extranjería</SelectItem>
+                                <SelectItem key="Pasaporte">Pasaporte</SelectItem>
+                            </Select>
+                            <Input
+                                label="Número de documento"
+                                labelPlacement="outside"
+                                placeholder="Ej. 71234567"
+                                value={documentNumber}
+                                onValueChange={setDocumentNumber}
+                                variant="bordered"
+                                radius="lg"
+                                isRequired
+                            />
+                        </div>
+                        <FileUploadField
+                            label="Foto de documento de identidad"
+                            privateUpload
+                            value={idDocumentUrl}
+                            onChange={setIdDocumentUrl}
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            helperText="Sube una foto clara de tu DNI, CE o pasaporte."
+                        />
+                    </div>
+                );
+
+            case "integrations":
+                return (
+                    <Suspense fallback={null}>
+                        <ConnectedAccountsCard />
+                    </Suspense>
+                );
+
+            case "security":
+                return (
+                    <div className="flex flex-col gap-5">
+                        <Input
+                            label="Correo electrónico"
+                            labelPlacement="outside"
+                            value={email || user?.email || ""}
+                            variant="bordered"
+                            radius="lg"
+                            isReadOnly
+                            description="Correo vinculado a tu cuenta"
+                        />
+                        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl border border-default-200/80 bg-default-50/50">
                             <div className="flex items-center gap-3">
                                 <div className="p-2.5 rounded-xl bg-primary/10 text-primary-text shrink-0">
                                     <Icon icon="solar:lock-password-bold-duotone" className="text-2xl" />
@@ -399,38 +510,24 @@ export default function ContractorProfileWizard() {
                                 type="button"
                                 variant="flat"
                                 color="primary"
+                                radius="full"
                                 size="sm"
                                 startContent={<Icon icon="solar:pen-new-square-linear" className="text-base" />}
                                 onPress={() => setIsPasswordModalOpen(true)}
-                                className="shrink-0"
+                                className="shrink-0 font-semibold px-4"
                             >
                                 {user?.has_password ? "Cambiar contraseña" : "Crear contraseña"}
                             </Button>
                         </div>
                     </div>
                 );
-
-            case "documents":
-                return (
-                    <FileUploadField
-                        label="Foto de documento de identidad"
-                        privateUpload
-                        value={idDocumentUrl}
-                        onChange={setIdDocumentUrl}
-                        accept="image/jpeg,image/png,image/webp,application/pdf"
-                        helperText="Sube una foto clara de tu DNI, CE o pasaporte."
-                    />
-                );
-
-            default:
-                return null;
         }
     }
 
     if (isLoading) {
         return (
             <div className="w-full">
-                <div className="h-96 rounded-4xl bg-content1 border border-default-200 animate-pulse" />
+                <div className="h-96 rounded-3xl bg-content1 border border-default-200 animate-pulse" />
             </div>
         );
     }
@@ -438,13 +535,13 @@ export default function ContractorProfileWizard() {
     if (loadError || !displayValidation) {
         return (
             <div className="w-full">
-                <Card className="border border-default-200/70 shadow-soft">
+                <Card className="border border-default-200/70 shadow-soft rounded-3xl">
                     <CardBody className="gap-4 p-6">
-                        <h1 className="text-2xl font-bold">Verificación de contratista</h1>
+                        <h1 className="text-2xl font-bold">Mi perfil</h1>
                         <p className="text-default-500">
                             {loadError ?? "No se pudo cargar la información de tu perfil."}
                         </p>
-                        <Button color="primary" onPress={loadData}>
+                        <Button color="primary" radius="full" onPress={loadData}>
                             Reintentar
                         </Button>
                     </CardBody>
@@ -453,250 +550,181 @@ export default function ContractorProfileWizard() {
         );
     }
 
-    const showVerifiedPreview =
-        profile?.status === "published" &&
-        displayValidation.is_public &&
-        !isEditingVerified;
+    const personalStep = displayValidation.steps.find((s) => s.key === "personal");
+    const documentsStep = displayValidation.steps.find((s) => s.key === "documents");
+    const currentValidationStep =
+        activeSection === "personal"
+            ? personalStep
+            : activeSection === "documents"
+              ? documentsStep
+              : null;
 
-    if (showVerifiedPreview && profile) {
-        return (
-            <ContractorVerifiedPreview
-                profile={profile}
-                fullname={user?.fullname}
-                email={user?.email}
-                onEdit={() => {
-                    setActiveStep(0);
-                    setIsEditingVerified(true);
-                }}
-            />
-        );
-    }
+    const statusBadge: ProfileStatusPill =
+        profile?.status === "published"
+            ? { label: "Verificado · Activo", color: "success" }
+            : profile?.status === "pending_review"
+              ? { label: "En revisión", color: "warning" }
+              : profile?.status === "rejected"
+                ? { label: "Requiere correcciones", color: "danger" }
+                : { label: "Pendiente de verificar", color: "warning" };
 
-    const currentValidationStep = displayValidation.steps.find(
-        (step) => step.key === currentStepDef.key,
-    );
-    const isCurrentStepComplete = currentValidationStep?.completed ?? false;
-    const isLastStep = activeStep === CONTRACTOR_WIZARD_STEPS.length - 1;
-    const isEditMode =
-        isEditingVerified ||
-        profile?.status === "rejected" ||
-        profile?.status === "published" ||
-        Boolean(profile?.submitted_at) ||
-        Boolean(profile?.published_at);
-    const canReturnToPreview =
-        isEditingVerified && profile?.status === "published" && activeStep === 0;
-    const canShowSubmit = isEditMode || isLastStep;
-    const submitDisabled = displayValidation.status === "pending_review";
+    const groups: ProfileSettingsGroup[] = [
+        {
+            id: "profile",
+            label: "Mi perfil",
+            items: [
+                {
+                    id: "personal",
+                    label: "Datos y ubicación",
+                    badge: personalStep?.completed ? null : "pending",
+                },
+            ],
+        },
+        {
+            id: "verification",
+            label: "Verificación",
+            items: [
+                {
+                    id: "documents",
+                    label: "Documento de identidad",
+                    badge: documentsStep?.completed ? null : "pending",
+                },
+            ],
+        },
+        {
+            id: "account",
+            label: "Cuenta",
+            items: [
+                { id: "integrations", label: "Integraciones" },
+                { id: "security", label: "Correo y contraseña" },
+            ],
+        },
+    ];
+
+    const isEditableSection = activeSection === "personal" || activeSection === "documents";
+    const meta = CONTRACTOR_SECTION_META[activeSection];
     const canSubmitNow =
-        displayValidation.can_submit && displayValidation.status !== "pending_review";
-
-    const timelineHeading =
-        profile?.status === "pending_review"
-            ? "Perfil en revisión"
-            : isEditMode
-              ? "Edita tu perfil"
-              : "Completa tu perfil paso a paso";
-    const timelineSubtitle =
-        profile?.status === "pending_review"
-            ? "Un administrador está revisando tu información."
-            : isEditMode
-              ? "Modifica lo que necesites; tu perfil se mantiene verificado mientras tenga los campos obligatorios."
-              : "Completa tus datos e identidad para verificar tu cuenta automáticamente y habilitar reservas.";
-    const timelineBadge =
-        isEditMode || profile?.status === "draft"
-            ? "Edición de perfil"
-            : "Verificación de contratista";
+        profile?.status !== "published" &&
+        displayValidation.can_submit &&
+        displayValidation.status !== "pending_review";
 
     return (
-        <div className="w-full flex flex-col gap-8">
-            {profile?.status === "published" && isEditingVerified ? (
-                <div className="flex justify-end">
-                    <Button
-                        size="sm"
-                        variant="light"
-                        radius="lg"
-                        onPress={() => {
-                            setIsEditingVerified(false);
-                            setActiveStep(0);
-                        }}
-                    >
-                        Volver a vista previa
-                    </Button>
-                </div>
-            ) : null}
-
-            <ContractorProfileWizardStepper
-                activeStep={activeStep}
-                validation={displayValidation}
-                onStepSelect={setActiveStep}
-                rejectionReason={profile?.rejection_reason}
-                heading={timelineHeading}
-                subtitle={timelineSubtitle}
-                badgeLabel={timelineBadge}
+        <>
+            <ConfirmDialog
+                isOpen={pendingSection !== null}
+                onClose={() => setPendingSection(null)}
+                onConfirm={() => {
+                    if (profile) applyProfileData(profile);
+                    if (pendingSection) {
+                        setActiveSection(pendingSection);
+                        syncSectionUrl(pendingSection);
+                    }
+                    setPendingSection(null);
+                }}
+                title="Tienes cambios sin guardar"
+                description="Si cambias de sección ahora, se descartarán los cambios que aún no has guardado."
+                confirmLabel="Descartar cambios"
+                cancelLabel="Seguir editando"
+                color="warning"
             />
 
-            <div className="flex flex-col gap-6">
-                    <Card className="border border-default-200/70 shadow-soft">
-                        <CardHeader className="flex flex-col items-start gap-2 px-6 pt-6 pb-0">
-                            <div className="flex items-center gap-3">
-                                <div className="flex size-11 items-center justify-center rounded-2xl bg-primary/15 text-primary-text">
-                                    <Icon icon={currentStepDef.icon} width={24} height={24} />
-                                </div>
-                                <div>
-                                    <p className="text-xs font-semibold uppercase tracking-wide text-default-500">
-                                        Paso {activeStep + 1} de {CONTRACTOR_WIZARD_STEPS.length}
-                                    </p>
-                                    <h2 className="text-xl font-bold">{currentStepDef.title}</h2>
-                                </div>
-                            </div>
-                            <p className="text-sm text-default-500 mt-2">{currentStepDef.description}</p>
-                            {currentValidationStep ? (
-                                currentValidationStep.completed ? (
-                                    <div className="mt-3 w-full rounded-2xl border border-success/30 bg-success/10 px-3 py-2.5 flex items-center gap-2">
-                                        <Icon
-                                            icon="material-symbols:check-circle"
-                                            width={18}
-                                            className="text-success-text shrink-0"
-                                        />
-                                        <p className="text-sm text-success-text font-medium">
-                                            Este paso está completo
-                                        </p>
-                                    </div>
-                                ) : (
-                                    <div className="mt-3 w-full rounded-2xl border border-warning/40 bg-warning/10 px-3 py-2.5">
-                                        <div className="flex items-start gap-2">
-                                            <Icon
-                                                icon="material-symbols:error-outline"
-                                                width={18}
-                                                className="text-warning-text shrink-0 mt-0.5"
-                                            />
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-semibold text-foreground">
-                                                    {isEditMode
-                                                        ? "Falta información obligatoria"
-                                                        : "Completa este paso para continuar"}
-                                                </p>
-                                                {currentValidationStep.missing.length > 0 ? (
-                                                    <div className="flex flex-wrap gap-1.5 mt-2">
-                                                        {currentValidationStep.missing.map(
-                                                            (field) => (
-                                                                <Chip
-                                                                    key={field}
-                                                                    size="sm"
-                                                                    color="warning"
-                                                                    variant="flat"
-                                                                >
-                                                                    {labelProfileField(field)}
-                                                                </Chip>
-                                                            ),
-                                                        )}
-                                                    </div>
-                                                ) : null}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )
-                            ) : null}
-                        </CardHeader>
-                        <CardBody className="p-6">{renderStepContent()}</CardBody>
-                    </Card>
-
-                    <div className="sticky bottom-[calc(var(--bottom-nav-h,0px)+1rem)] lg:bottom-4 z-20 rounded-3xl border border-default-200/70 bg-content1/90 backdrop-blur-xl p-4 shadow-elevated flex flex-wrap items-center justify-between gap-3">
+            <ProfileSettingsShell
+                title="Mi perfil"
+                subtitle="Administra tus datos personales, tu verificación y la seguridad de tu cuenta."
+                statusBadge={statusBadge}
+                headerAction={
+                    profile?.status === "published" && profile.id ? (
                         <Button
-                            variant="light"
+                            as={Link}
+                            href={`/contractors/${profile.id}`}
+                            size="sm"
+                            variant="bordered"
                             radius="full"
-                            className="font-medium text-default-600"
-                            isDisabled={activeStep === 0 && !canReturnToPreview}
-                            onPress={() => {
-                                if (canReturnToPreview) {
-                                    setIsEditingVerified(false);
-                                    setActiveStep(0);
-                                    return;
-                                }
-                                setActiveStep((current) => Math.max(0, current - 1));
-                            }}
+                            className="font-semibold border-default-300"
                             startContent={
-                                <Icon icon="material-symbols:arrow-back" width={20} height={20} />
+                                <Icon icon="material-symbols:visibility-outline" width={16} />
                             }
                         >
-                            {canReturnToPreview ? "Volver" : "Anterior"}
+                            Ver perfil público
                         </Button>
-
-                        <div className="flex flex-wrap gap-2">
-                            <Button
-                                variant="bordered"
-                                radius="full"
-                                className="font-semibold border-default-300"
-                                isLoading={isSaving}
-                                isDisabled={isSubmitting}
-                                onPress={() => handleSave()}
-                            >
-                                Guardar cambios
-                            </Button>
-
-                            {!isLastStep && !isEditMode ? (
+                    ) : null
+                }
+                groups={groups}
+                activeSection={activeSection}
+                onSelectSection={handleSelectSection}
+                sectionTitle={meta.title}
+                sectionDescription={meta.description}
+                sectionHeaderExtra={
+                    profile?.status === "rejected" && profile.rejection_reason ? (
+                        <div className="mt-3 rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
+                            <strong>Motivo de observación:</strong> {profile.rejection_reason}
+                        </div>
+                    ) : currentValidationStep && !currentValidationStep.completed && currentValidationStep.missing.length > 0 ? (
+                        <div className="mt-3 rounded-2xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 flex flex-wrap items-center gap-2">
+                            <span className="text-xs font-semibold text-warning-text">
+                                Pendiente en esta sección:
+                            </span>
+                            {currentValidationStep.missing.map((field) => (
+                                <Chip key={field} size="sm" color="warning" variant="flat">
+                                    {labelProfileField(field)}
+                                </Chip>
+                            ))}
+                        </div>
+                    ) : null
+                }
+                footer={
+                    isEditableSection ? (
+                        <>
+                            <span className="text-xs text-default-500">
+                                {isDirty
+                                    ? "Tienes cambios sin guardar."
+                                    : "Los cambios se aplican al guardar."}
+                            </span>
+                            <div className="flex flex-wrap items-center gap-2">
                                 <Button
                                     color="primary"
                                     radius="full"
-                                    className="font-bold shadow-soft px-5"
+                                    className="font-bold px-6 shadow-soft"
                                     isLoading={isSaving}
-                                    isDisabled={!isCurrentStepComplete}
-                                    onPress={handleNext}
-                                    endContent={
-                                        <Icon
-                                            icon="material-symbols:arrow-forward"
-                                            width={20}
-                                            height={20}
-                                        />
-                                    }
-                                >
-                                    Guardar y continuar
-                                </Button>
-                            ) : null}
-
-                            {!isLastStep && isEditMode ? (
-                                <Button
-                                    variant="flat"
-                                    isLoading={isSaving}
-                                    isDisabled={isSubmitting}
-                                    onPress={handleNext}
-                                    endContent={
-                                        <Icon
-                                            icon="material-symbols:arrow-forward"
-                                            width={20}
-                                            height={20}
-                                        />
-                                    }
-                                >
-                                    Siguiente
-                                </Button>
-                            ) : null}
-
-                            {canShowSubmit ? (
-                                <Button
-                                    color={canSubmitNow ? "primary" : "secondary"}
-                                    isLoading={isSubmitting}
-                                    isDisabled={submitDisabled}
-                                    onPress={handleSubmitProfile}
+                                    isDisabled={!isDirty || isSubmitting}
+                                    onPress={() => void handleSave()}
                                     startContent={
-                                        canSubmitNow ? (
-                                            <Icon
-                                                icon="material-symbols:send"
-                                                width={18}
-                                            />
+                                        !isSaving ? (
+                                            <Icon icon="material-symbols:save" width={18} />
                                         ) : undefined
                                     }
                                 >
-                                    Enviar a revisión
+                                    Guardar cambios
                                 </Button>
-                            ) : null}
-                        </div>
-                    </div>
-            </div>
+                                {canSubmitNow ? (
+                                    <Button
+                                        color="success"
+                                        variant="flat"
+                                        radius="full"
+                                        className="font-bold px-5"
+                                        isLoading={isSubmitting}
+                                        onPress={() => void handleSubmitProfile()}
+                                        startContent={
+                                            !isSubmitting ? (
+                                                <Icon icon="material-symbols:verified-outline" width={18} />
+                                            ) : undefined
+                                        }
+                                    >
+                                        Verificar perfil
+                                    </Button>
+                                ) : null}
+                            </div>
+                        </>
+                    ) : undefined
+                }
+            >
+                {renderSectionContent()}
+            </ProfileSettingsShell>
+
             <ChangePasswordModal
                 isOpen={isPasswordModalOpen}
                 onClose={() => setIsPasswordModalOpen(false)}
             />
-        </div>
+        </>
     );
 }

@@ -61,11 +61,22 @@ describe("ProfileCompletionBanner", () => {
         expect(routerMock.replace).not.toHaveBeenCalled();
     });
 
-    it("quien solo es integrante de una agrupación no pasa por la guía", async () => {
+    it("quien solo es integrante de una agrupación no pasa por la guía ni ve el banner de 9 pasos", async () => {
         authState.user = { id: "u1", role: "musician", is_ensemble_member: true };
         getStatus.mockResolvedValue(status({ is_ensemble_only: true }));
         render(<ProfileCompletionBanner />);
-        await screen.findByRole("button");
+        await waitFor(() => expect(getStatus).toHaveBeenCalled());
+        expect(screen.queryByRole("button")).toBeNull();
+        expect(screen.queryByText(/pasos listos/i)).toBeNull();
+        expect(routerMock.replace).not.toHaveBeenCalled();
+    });
+
+    it("un perfil marcado como integrante (is_ensemble_only) oculta el banner aunque is_ensemble_member sea falso", async () => {
+        authState.user = { id: "u1", role: "musician", is_ensemble_member: false };
+        getStatus.mockResolvedValue(status({ is_ensemble_only: true }));
+        render(<ProfileCompletionBanner />);
+        await waitFor(() => expect(getStatus).toHaveBeenCalled());
+        expect(screen.queryByRole("button")).toBeNull();
         expect(routerMock.replace).not.toHaveBeenCalled();
     });
 });

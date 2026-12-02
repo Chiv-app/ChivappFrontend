@@ -45,6 +45,14 @@ vi.mock("@/components/ui/signature-pad", () => ({
     default: () => <div data-testid="signature-pad" />,
 }));
 
+vi.mock("@/components/auth/connected-accounts-card", () => ({
+    default: () => <div data-testid="connected-accounts-card" />,
+}));
+
+vi.mock("@/components/musician/calendar-connection-card", () => ({
+    default: () => <div data-testid="calendar-connection-card" />,
+}));
+
 vi.mock("@heroui/react", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@heroui/react")>();
     return { ...actual, addToast: vi.fn() };
@@ -93,7 +101,7 @@ describe("MusicianGuidedOnboarding", () => {
         await user.click(await screen.findByRole("button", { name: "Empezar" }));
         await user.click(screen.getByRole("button", { name: "Continuar" }));
 
-        expect(await screen.findByText("Elige cómo trabajas: solo o en grupo.")).toBeTruthy();
+        expect(await screen.findByText("Elige cómo trabajas: solo, en grupo o como integrante.")).toBeTruthy();
         expect(updateProfile).not.toHaveBeenCalled();
     });
 
@@ -322,5 +330,38 @@ describe("MusicianGuidedOnboarding", () => {
         await waitFor(() => expect(deleteProfile).toHaveBeenCalledWith(newId));
         expect(window.localStorage.getItem("chivapp:active-musician-profile")).toBe(prevId);
         expect(routerMock.replace).toHaveBeenCalledWith("/musician/profile");
+    });
+
+    it("al elegir «Soy integrante de una agrupación» recorre el flujo corto de 4 pasos y muestra integraciones al cerrar", async () => {
+        getProfile.mockResolvedValue(draftProfile());
+        const user = userEvent.setup();
+        render(<MusicianGuidedOnboarding />);
+
+        await user.click(await screen.findByRole("button", { name: /Empezar/ }));
+        await user.click(screen.getByRole("radio", { name: /Soy integrante de una agrupación/ }));
+        await user.click(screen.getByRole("button", { name: /Continuar/ }));
+
+        // Paso 2: Nombre completo (con foto opcional)
+        expect(await screen.findByRole("heading", { name: "¿Cómo te llamas?" })).toBeTruthy();
+        await user.type(screen.getByLabelText(/Nombre completo/i), "Miguel Torres");
+        await user.click(screen.getByRole("button", { name: /Continuar/ }));
+
+        // Paso 3: Solo instrumentos (sin pedir géneros)
+        expect(await screen.findByRole("heading", { name: "¿Qué instrumentos tocas?" })).toBeTruthy();
+        expect(screen.queryByText(/Géneros/)).toBeNull();
+        await user.click(screen.getByRole("button", { name: "Guitarra" }));
+        await user.click(screen.getByRole("button", { name: /Continuar/ }));
+
+        // Paso 4: Confirmación rápida y cierre con integraciones
+        expect(await screen.findByRole("heading", { name: "Revisa y finaliza" })).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: /Finalizar perfil de integrante/ }));
+
+        expect(await screen.findByRole("heading", { name: "¡Tu perfil de integrante está listo!" })).toBeTruthy();
+        expect(screen.getByTestId("calendar-connection-card")).toBeTruthy();
+        expect(screen.getByTestId("connected-accounts-card")).toBeTruthy();
+        expect(submitProfile).not.toHaveBeenCalled();
+
+        await user.click(screen.getByRole("button", { name: /Ir a mis eventos/ }));
+        expect(routerMock.replace).toHaveBeenCalledWith("/musician/bookings");
     });
 });
