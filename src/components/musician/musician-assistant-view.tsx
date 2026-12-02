@@ -99,7 +99,7 @@ const PRIMARY_TABS: { key: AssistantTabKey; label: string; icon: string }[] = [
 const TRAINING_SUB_TABS: { key: AssistantTabKey; label: string; icon: string }[] = [
   {
     key: "training",
-    label: "Tarifario y Simulador",
+    label: "Tarifario",
     icon: "material-symbols:tune-rounded",
   },
   {
@@ -215,6 +215,7 @@ export default function MusicianAssistantView() {
     initialUrlConvId,
   );
   const [isMobileConvOpen, setIsMobileConvOpen] = useState(false);
+  const [isMobileSimOpen, setIsMobileSimOpen] = useState(false);
   const [manualReply, setManualReply] = useState("");
   const [sendingManualReply, setSendingManualReply] = useState(false);
 
@@ -634,7 +635,7 @@ export default function MusicianAssistantView() {
     }
   };
 
-  // Un ajuste de protección de WhatsApp hecho desde «Cómo atiende»: mismo dato y mismo endpoint que la pestaña de WhatsApp.
+  // Un ajuste de protección de WhatsApp hecho desde «Cómo atiende» o «WhatsApp»: mismo dato y mismo endpoint.
   const handleChannelChange = async (patch: MusicianWhatsAppChannelUpdate) => {
     try {
       const updated = await updateWhatsAppChannel(patch);
@@ -646,6 +647,8 @@ export default function MusicianAssistantView() {
         setWaIgnoreMembers(updated.ignore_ensemble_members);
       if (patch.ignore_personal_chats !== undefined)
         setWaIgnorePersonal(updated.ignore_personal_chats);
+      if (patch.ignored_phones !== undefined)
+        setWaIgnoredPhonesText((updated.ignored_phones || []).join(", "));
       addToast({ title: "Ajuste de WhatsApp guardado", color: "success" });
     } catch (err: unknown) {
       addToast({
@@ -653,6 +656,19 @@ export default function MusicianAssistantView() {
         description: (err as Error).message || "Intenta nuevamente.",
         color: "danger",
       });
+    }
+  };
+
+  const handleSaveIgnoredPhones = async () => {
+    setSavingWa(true);
+    try {
+      const ignoredList = waIgnoredPhonesText
+        .split(/[,\n]+/)
+        .map((s) => s.trim())
+        .filter(Boolean);
+      await handleChannelChange({ ignored_phones: ignoredList });
+    } finally {
+      setSavingWa(false);
     }
   };
 
@@ -754,139 +770,329 @@ export default function MusicianAssistantView() {
   // Reglas del formulario (sin guardar) para las vistas previas, y si difieren de lo guardado.
   const formPayload = buildConfigPayload();
   const formDiffersFromSaved = pricingDiffersFromSaved(formPayload, config);
+  const currentProfileLabel = config?.profile_stage_name || activeProfileName;
+
+  const simulatorCard = (
+    <Card className="border border-primary/30 shadow-soft rounded-3xl overflow-hidden">
+      <div className="bg-emerald-700 text-white px-4 py-3 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <Icon icon="ic:baseline-whatsapp" width={22} className="shrink-0" />
+          <div className="min-w-0">
+            <p className="text-sm font-bold leading-tight truncate">
+              Simulador en Vivo
+            </p>
+            <p className="text-[11px] text-emerald-100 truncate">
+              Prueba tus cambios al instante
+            </p>
+          </div>
+        </div>
+        <Button
+          size="sm"
+          variant="flat"
+          radius="full"
+          className="bg-white/15 text-white text-xs font-semibold shrink-0"
+          onPress={() => void handleSendSimulation("", true)}
+        >
+          Reiniciar
+        </Button>
+      </div>
+
+      <CardBody className="p-0 flex flex-col">
+        {/* Botones de prueba rápida */}
+        <div className="px-3 py-2 bg-default-100/80 border-b border-default-200 flex flex-wrap gap-1.5">
+          <button
+            type="button"
+            onClick={() =>
+              void handleSendSimulation(
+                "Hola, cuánto me cuesta una serenata de cumpleaños para este sábado a las 9pm",
+              )
+            }
+            className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
+          >
+            💬 Cumpleaños sáb 9pm
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void handleSendSimulation(
+                "Será en Av. Mariscal Cáceres 820, Huamanga. Soy Carlos Pérez",
+              )
+            }
+            className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
+          >
+            📍 Dirección y link
+          </button>
+          <button
+            type="button"
+            onClick={() =>
+              void handleSendSimulation(
+                "¿Me puedes hacer un descuentito por favor?",
+              )
+            }
+            className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
+          >
+            🤝 Regateo
+          </button>
+        </div>
+
+        {/* Historial de mensajes */}
+        <div
+          ref={chatScrollRef}
+          className="h-[360px] overflow-y-auto p-3.5 flex flex-col gap-3 bg-default-50/60"
+        >
+          {(!simConversation || simConversation.messages.length === 0) && (
+            <div className="my-auto text-center text-xs text-default-500 px-3">
+              Escribe o graba un audio como cliente para ver cómo responde tu
+              asistente con las tarifas, tono y reglas de este perfil.
+            </div>
+          )}
+          {simConversation?.messages.map((msg, msgIdx, allMsgs) => {
+            const isClientMsg = msg.sender === "client";
+            const previousClientText =
+              allMsgs
+                .slice(0, msgIdx)
+                .reverse()
+                .find((m) => m.sender === "client")?.text ?? null;
+            return (
+              <div
+                key={msg.id}
+                className={`flex flex-col max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm whitespace-pre-line ${
+                  isClientMsg
+                    ? "self-end bg-emerald-600 text-white rounded-br-xs"
+                    : "self-start bg-content1 border border-default-200 text-foreground rounded-bl-xs shadow-2xs"
+                }`}
+              >
+                {msg.media_type === "audio" && (
+                  <span className="text-[10px] uppercase tracking-wider opacity-80 mb-0.5 flex items-center gap-1">
+                    <Icon icon="lucide:mic" width={12} /> Nota de voz transcrita
+                  </span>
+                )}
+                <span>{msg.text}</span>
+                {!isClientMsg && msg.trace && (
+                  <div className="whitespace-normal">
+                    <AssistantMessageTools
+                      message={msg}
+                      previousClientText={previousClientText}
+                      profileId={activeProfileId}
+                    />
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {simSending && (
+            <div className="self-start bg-content1 border border-default-200 rounded-2xl px-3.5 py-2 text-xs text-default-500 flex items-center gap-2">
+              <Spinner size="sm" /> Revisando agenda y calculando...
+            </div>
+          )}
+        </div>
+
+        {/* Tarjeta del Link de Contrato generado en vivo */}
+        {(simQuoteSummary || simBookingUrl) && (
+          <div className="px-3.5 py-2.5 bg-success/10 border-t border-success/30 flex flex-col gap-2">
+            {simQuoteSummary && (
+              <p className="text-xs font-semibold text-foreground">
+                📊 {simQuoteSummary}
+              </p>
+            )}
+            {simBookingUrl && (
+              <div className="flex items-center justify-between gap-2 bg-content1 rounded-xl p-2 border border-success/40">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-success">
+                    ¡Enlace de contrato creado!
+                  </p>
+                  <p className="text-xs truncate text-default-600">
+                    {simBookingUrl}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    size="sm"
+                    color="success"
+                    variant="flat"
+                    radius="full"
+                    as="a"
+                    href={simBookingUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Abrir
+                  </Button>
+                  <Button
+                    isIconOnly
+                    size="sm"
+                    variant="light"
+                    radius="full"
+                    aria-label="Copiar enlace generado"
+                    onPress={() => {
+                      navigator.clipboard.writeText(simBookingUrl);
+                      addToast({
+                        title: "Enlace copiado",
+                        color: "success",
+                      });
+                    }}
+                  >
+                    <Icon icon="lucide:copy" width={15} />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Barra de entrada con soporte IME-safe Enter y micrófono */}
+        <div className="p-2.5 bg-content1 border-t border-default-200 flex items-center gap-2">
+          <Button
+            isIconOnly
+            size="sm"
+            radius="full"
+            color={isRecordingSim ? "danger" : "default"}
+            variant={isRecordingSim ? "solid" : "flat"}
+            aria-label={
+              isRecordingSim
+                ? "Detener grabación de voz"
+                : "Enviar nota de voz al simulador"
+            }
+            onPress={handleToggleSimAudio}
+          >
+            <Icon
+              icon={isRecordingSim ? "lucide:square" : "lucide:mic"}
+              width={16}
+            />
+          </Button>
+          <input
+            type="text"
+            aria-label="Mensaje de prueba como cliente"
+            placeholder="Escribe como cliente..."
+            value={simInput}
+            onChange={(e) => setSimInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (
+                e.key === "Enter" &&
+                !e.shiftKey &&
+                !e.nativeEvent.isComposing
+              ) {
+                e.preventDefault();
+                void handleSendSimulation();
+              }
+            }}
+            className="flex-1 min-w-0 bg-default-100 rounded-full px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
+          />
+          <Button
+            isIconOnly
+            size="sm"
+            radius="full"
+            color="primary"
+            aria-label="Enviar mensaje al simulador"
+            isLoading={simSending}
+            onPress={() => void handleSendSimulation()}
+          >
+            <Icon icon="lucide:send" width={15} />
+          </Button>
+        </div>
+      </CardBody>
+    </Card>
+  );
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Cabecera unificada con el resto de módulos */}
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-              Asistente IA
-            </h1>
-            <Chip size="sm" color="primary" variant="flat">
-              Perfil: {config?.profile_stage_name || activeProfileName}
-            </Chip>
+      {/* Cabecera compacta de 1 fila simétrica con Reservas / Equipo / Finanzas */}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight shrink-0">
+            Asistente IA
+          </h1>
+
+          {/* 5 pestañas principales en píldora integrada (single-row scrollable) */}
+          <div
+            role="tablist"
+            aria-label="Secciones del Asistente IA"
+            className="inline-flex items-center gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          >
+            {PRIMARY_TABS.map((tab, idx) => {
+              const isSelected =
+                tab.key === "training"
+                  ? isTrainingGroupActive
+                  : activeTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  ref={(el) => {
+                    tabRefs.current[tab.key] = el;
+                  }}
+                  id={`${baseId}-tab-${tab.key}`}
+                  role="tab"
+                  type="button"
+                  aria-selected={isSelected}
+                  tabIndex={isSelected ? 0 : -1}
+                  onClick={(e) => {
+                    setActiveTab(tab.key);
+                    e.currentTarget.scrollIntoView({
+                      block: "nearest",
+                      inline: "nearest",
+                    });
+                  }}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                    isSelected
+                      ? "bg-primary text-primary-foreground shadow-xs"
+                      : "text-default-600 hover:text-foreground hover:bg-default-100/70"
+                  }`}
+                >
+                  <Icon icon={tab.icon} width={15} aria-hidden="true" />
+                  <span>{tab.label}</span>
+                  {tab.key === "conversations" && conversations.length > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 text-[11px] rounded-full tabular-nums ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-default-200 text-default-700"
+                      }`}
+                    >
+                      {conversations.length}
+                    </span>
+                  )}
+                  {tab.key === "pending" && pendingBadgeCount > 0 && (
+                    <span
+                      className={`px-1.5 py-0.5 text-[11px] rounded-full tabular-nums ${
+                        isSelected
+                          ? "bg-white/20 text-white"
+                          : "bg-warning-100 text-warning-700"
+                      }`}
+                    >
+                      {pendingBadgeCount}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
-          <div className="flex items-center gap-2 rounded-full border border-default-200/80 bg-content1 px-3.5 py-1.5 shadow-xs">
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <AssistantUsageBanner
+            variant="pill"
+            refreshKey={simConversation?.messages?.length ?? 0}
+          />
+          <div
+            title={`Perfil activo: ${currentProfileLabel}`}
+            className="flex items-center gap-2 rounded-full border border-default-200/80 bg-content1 px-3 py-1.5 shadow-xs"
+          >
             <Switch
               isSelected={enabled}
               isDisabled={togglingEnabled}
               onValueChange={(next) => void handleToggleEnabled(next)}
               color="success"
               size="sm"
-              aria-label="Activar asistente para este perfil"
+              aria-label={`Activar asistente para ${currentProfileLabel}`}
             >
-              <span className="text-xs font-semibold">
-                {enabled ? "IA Activa en este perfil" : "IA Pausada"}
+              <span className="text-xs font-bold whitespace-nowrap">
+                {enabled ? "IA Activa" : "IA Pausada"}
               </span>
             </Switch>
           </div>
         </div>
-        <p className="text-xs sm:text-sm text-default-500 max-w-3xl">
-          Responde consultas por WhatsApp, revisa tu calendario en tiempo real,
-          cotiza según integrantes/ubicación y envía el link de contrato
-          pre-llenado en Chivapp.
-        </p>
       </header>
-
-      {/* En «Inicio» el aviso de uso va dentro de la propia pestaña. */}
-      {activeTab !== "home" && (
-        <AssistantUsageBanner
-          refreshKey={simConversation?.messages?.length ?? 0}
-        />
-      )}
-
-      {/* 5 pestañas principales limpias y simétricas */}
-      <div
-        role="tablist"
-        aria-label="Secciones del Asistente IA"
-        className="flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-      >
-        {PRIMARY_TABS.map((tab, idx) => {
-          const isSelected =
-            tab.key === "training"
-              ? isTrainingGroupActive
-              : activeTab === tab.key;
-          return (
-            <button
-              key={tab.key}
-              ref={(el) => {
-                tabRefs.current[tab.key] = el;
-              }}
-              id={`${baseId}-tab-${tab.key}`}
-              role="tab"
-              type="button"
-              aria-selected={isSelected}
-              aria-controls={`${baseId}-panel-${tab.key}`}
-              tabIndex={isSelected ? 0 : -1}
-              onClick={() => setActiveTab(tab.key)}
-              onKeyDown={(e) => handleTabKeyDown(e, idx)}
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
-                isSelected
-                  ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                  : "bg-content1 text-default-700 border-default-200/80 hover:border-default-300"
-              }`}
-            >
-              <Icon icon={tab.icon} width={16} aria-hidden="true" />
-              <span>{tab.label}</span>
-              {tab.key === "conversations" && conversations.length > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 text-[11px] rounded-full tabular-nums ${
-                    isSelected
-                      ? "bg-white/20 text-white"
-                      : "bg-default-200 text-default-700"
-                  }`}
-                >
-                  {conversations.length}
-                </span>
-              )}
-              {tab.key === "pending" && pendingBadgeCount > 0 && (
-                <span
-                  className={`px-1.5 py-0.5 text-[11px] rounded-full tabular-nums ${
-                    isSelected
-                      ? "bg-white/20 text-white"
-                      : "bg-warning-100 text-warning-700"
-                  }`}
-                >
-                  {pendingBadgeCount}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Sub-navegación compacta solo cuando estamos dentro de Entrenamiento */}
-      {isTrainingGroupActive && (
-        <div className="rounded-2xl border border-default-200/80 bg-content1 p-1.5 shadow-xs">
-          <div
-            role="group"
-            aria-label="Subsecciones de Entrenamiento"
-            className="flex flex-wrap items-center gap-1"
-          >
-            {TRAINING_SUB_TABS.map((sub) => {
-              const isSubActive = activeTab === sub.key;
-              return (
-                <button
-                  key={sub.key}
-                  type="button"
-                  aria-pressed={isSubActive}
-                  onClick={() => setActiveTab(sub.key)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-                    isSubActive
-                      ? "bg-primary/15 text-primary-text"
-                      : "text-default-600 hover:text-foreground hover:bg-default-100/70"
-                  }`}
-                >
-                  <Icon icon={sub.icon} width={15} aria-hidden="true" />
-                  <span>{sub.label}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* INICIO: preparación del asistente */}
       <div
@@ -904,691 +1110,524 @@ export default function MusicianAssistantView() {
         )}
       </div>
 
-      {/* CÓMO ATIENDE: recorrido del asistente y cuándo te avisa */}
-      <div
-        id={`${baseId}-panel-flow`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-flow`}
-        hidden={activeTab !== "flow"}
-      >
-        {activeTab === "flow" && (
-          <AssistantFlowTab
-            config={config}
-            profileId={activeProfileId}
-            channel={waChannel}
-            onChannelChange={handleChannelChange}
-            onConfigSaved={setConfig}
-            onGoTo={setActiveTab}
-          />
-        )}
-      </div>
-
-      {/* TAB 1: ENTRENAMIENTO + SIMULADOR EN VIVO */}
+      {/* ENTRENAMIENTO (Maestro-Simulador unificado para las 5 sub-pestañas) */}
       <div
         id={`${baseId}-panel-training`}
         role="tabpanel"
         aria-labelledby={`${baseId}-tab-training`}
-        hidden={activeTab !== "training"}
+        hidden={!isTrainingGroupActive}
       >
-        {activeTab === "training" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Columna izquierda: Reglas de precios y entrenamiento */}
-            <div className="lg:col-span-7 flex flex-col gap-5">
-              {/* Vista previa de cómo cotiza el asistente con las reglas en pantalla */}
-              <QuotePreviewCard
-                payload={formPayload}
-                profileId={activeProfileId}
-              />
-              {formDiffersFromSaved && (
-                <ChangesPreviewCard
-                  payload={formPayload}
+        {isTrainingGroupActive && (
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem] gap-5 items-start">
+            {/* Columna izquierda: sub-pestañas + contenido de entrenamiento */}
+            <div className="flex flex-col gap-4 min-w-0">
+              <div className="flex items-center justify-between gap-2 rounded-2xl border border-default-200/80 bg-content1 p-1.5 shadow-xs">
+                <div
+                  role="group"
+                  aria-label="Subsecciones de Entrenamiento"
+                  className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                >
+                  {TRAINING_SUB_TABS.map((sub) => {
+                    const isSubActive = activeTab === sub.key;
+                    return (
+                      <button
+                        key={sub.key}
+                        type="button"
+                        aria-pressed={isSubActive}
+                        onClick={(e) => {
+                          setActiveTab(sub.key);
+                          e.currentTarget.scrollIntoView({
+                            block: "nearest",
+                            inline: "nearest",
+                          });
+                        }}
+                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                          isSubActive
+                            ? "bg-primary/15 text-primary-text"
+                            : "text-default-600 hover:text-foreground hover:bg-default-100/70"
+                        }`}
+                      >
+                        <Icon icon={sub.icon} width={15} aria-hidden="true" />
+                        <span>{sub.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button
+                  size="sm"
+                  color="success"
+                  variant="flat"
+                  radius="full"
+                  className="lg:hidden font-semibold shrink-0"
+                  startContent={<Icon icon="ic:baseline-whatsapp" width={16} />}
+                  onPress={() => setIsMobileSimOpen(true)}
+                >
+                  Probar
+                </Button>
+              </div>
+
+              {activeTab === "training" && (
+                <div className="flex flex-col gap-5">
+                  {/* Vista previa de cómo cotiza el asistente con las reglas en pantalla */}
+                  <QuotePreviewCard
+                    payload={formPayload}
+                    profileId={activeProfileId}
+                  />
+                  {formDiffersFromSaved && (
+                    <ChangesPreviewCard
+                      payload={formPayload}
+                      profileId={activeProfileId}
+                    />
+                  )}
+
+                  {/* 1. Paquetes por integrantes y duración */}
+                  <Card className="border border-default-200 shadow-xs">
+                    <CardBody className="flex flex-col gap-4 p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                            <Icon
+                              icon="lucide:users"
+                              className="text-primary"
+                              width={18}
+                            />
+                            1. Tarifas por cantidad de integrantes y duración
+                          </h2>
+                          <p className="text-xs text-default-500">
+                            Configura cuánto cobras según el número de músicos y
+                            las horas de show.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          color="primary"
+                          variant="flat"
+                          startContent={<Icon icon="lucide:plus" width={15} />}
+                          onPress={() =>
+                            setPackages((prev) => [
+                              ...prev,
+                              {
+                                id: `pkg-${Date.now()}`,
+                                name: "Nuevo formato",
+                                members_count: 5,
+                                duration_hours: 1,
+                                price: 400,
+                                description: "",
+                              },
+                            ])
+                          }
+                        >
+                          Agregar paquete
+                        </Button>
+                      </div>
+
+                      <div className="flex flex-col gap-3">
+                        {packages.map((pkg, idx) => (
+                          <div
+                            key={pkg.id || idx}
+                            className="rounded-xl border border-default-200 bg-default-50/50 p-3.5 flex flex-col gap-3"
+                          >
+                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                              <div className="sm:col-span-5">
+                                <Input
+                                  label="Nombre del paquete"
+                                  size="sm"
+                                  variant="bordered"
+                                  value={pkg.name}
+                                  onValueChange={(v) =>
+                                    setPackages((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx ? { ...item, name: v } : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className="sm:col-span-2">
+                                <Input
+                                  label="Integrantes"
+                                  type="number"
+                                  min={1}
+                                  max={50}
+                                  size="sm"
+                                  variant="bordered"
+                                  value={String(pkg.members_count)}
+                                  onValueChange={(v) =>
+                                    setPackages((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              members_count: Number(v) || 1,
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className="sm:col-span-2">
+                                <Input
+                                  label="Horas"
+                                  type="number"
+                                  step="0.5"
+                                  min={0.5}
+                                  max={12}
+                                  size="sm"
+                                  variant="bordered"
+                                  value={String(pkg.duration_hours)}
+                                  onValueChange={(v) =>
+                                    setPackages((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? {
+                                              ...item,
+                                              duration_hours: Number(v) || 1,
+                                            }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className="sm:col-span-2">
+                                <Input
+                                  label="Precio (S/)"
+                                  type="number"
+                                  min={10}
+                                  size="sm"
+                                  variant="bordered"
+                                  value={String(pkg.price)}
+                                  onValueChange={(v) =>
+                                    setPackages((prev) =>
+                                      prev.map((item, i) =>
+                                        i === idx
+                                          ? { ...item, price: Number(v) || 0 }
+                                          : item,
+                                      ),
+                                    )
+                                  }
+                                />
+                              </div>
+                              <div className="sm:col-span-1 flex justify-end">
+                                <Button
+                                  isIconOnly
+                                  size="sm"
+                                  color="danger"
+                                  variant="light"
+                                  aria-label="Eliminar paquete"
+                                  isDisabled={packages.length <= 1}
+                                  onPress={() =>
+                                    setPackages((prev) =>
+                                      prev.filter((_, i) => i !== idx),
+                                    )
+                                  }
+                                >
+                                  <Icon icon="lucide:trash-2" width={16} />
+                                </Button>
+                              </div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
+                        <Input
+                          label="Precio hora adicional (S/)"
+                          labelPlacement="outside"
+                          type="number"
+                          min={0}
+                          size="sm"
+                          variant="bordered"
+                          radius="lg"
+                          placeholder="Ej. 250"
+                          value={additionalHourPrice}
+                          onValueChange={setAdditionalHourPrice}
+                        />
+                        <Input
+                          label="Recargo nocturno (S/)"
+                          labelPlacement="outside"
+                          type="number"
+                          min={0}
+                          size="sm"
+                          variant="bordered"
+                          radius="lg"
+                          placeholder="Ej. 50"
+                          value={nightSurchargeAmount}
+                          onValueChange={setNightSurchargeAmount}
+                        />
+                        <Input
+                          label="Hora inicio nocturno (0-23h)"
+                          labelPlacement="outside"
+                          type="number"
+                          min={0}
+                          max={23}
+                          size="sm"
+                          variant="bordered"
+                          radius="lg"
+                          value={nightSurchargeStartHour}
+                          onValueChange={setNightSurchargeStartHour}
+                        />
+                      </div>
+                    </CardBody>
+                  </Card>
+
+                  {/* 2. Movilidad por Zonas / Distritos */}
+                  <Card className="border border-default-200 shadow-xs">
+                    <CardBody className="flex flex-col gap-4 p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                            <Icon
+                              icon="lucide:map-pin"
+                              className="text-primary"
+                              width={18}
+                            />
+                            2. Zonas de cobertura y recargo por movilidad
+                          </h2>
+                          <p className="text-xs text-default-500">
+                            Si un cliente pide un evento fuera de tus zonas, el
+                            asistente guardará los datos y te avisará para que
+                            tú confirmes el traslado.
+                          </p>
+                        </div>
+                        <Button
+                          size="sm"
+                          color="primary"
+                          variant="flat"
+                          startContent={<Icon icon="lucide:plus" width={15} />}
+                          onPress={() =>
+                            setZoneSurcharges((prev) => [
+                              ...prev,
+                              { zone: "", surcharge: 30, distance_km: 5 },
+                            ])
+                          }
+                        >
+                          Agregar zona
+                        </Button>
+                      </div>
+
+                      <div className="flex flex-col gap-2.5">
+                        {zoneSurcharges.map((z, idx) => (
+                          <div
+                            key={idx}
+                            className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
+                          >
+                            <div className="sm:col-span-6">
+                              <Input
+                                label="Distrito / Zona / Ciudad"
+                                placeholder="Ej. Carmen Alto, San Juan Bautista"
+                                size="sm"
+                                variant="bordered"
+                                value={z.zone}
+                                onValueChange={(v) =>
+                                  setZoneSurcharges((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx ? { ...item, zone: v } : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </div>
+                            <div className="sm:col-span-5">
+                              <Input
+                                label="Recargo movilidad (S/)"
+                                type="number"
+                                min={0}
+                                size="sm"
+                                variant="bordered"
+                                value={String(z.surcharge)}
+                                onValueChange={(v) =>
+                                  setZoneSurcharges((prev) =>
+                                    prev.map((item, i) =>
+                                      i === idx
+                                        ? { ...item, surcharge: Number(v) || 0 }
+                                        : item,
+                                    ),
+                                  )
+                                }
+                              />
+                            </div>
+                            <div className="sm:col-span-1 flex justify-end">
+                              <Button
+                                isIconOnly
+                                size="sm"
+                                color="danger"
+                                variant="light"
+                                aria-label="Eliminar zona"
+                                onPress={() =>
+                                  setZoneSurcharges((prev) =>
+                                    prev.filter((_, i) => i !== idx),
+                                  )
+                                }
+                              >
+                                <Icon icon="lucide:trash-2" width={16} />
+                              </Button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </CardBody>
+                  </Card>
+
+                  {/* 3. Negociación, Descuentos e Instrucciones libres */}
+                  <Card className="border border-default-200 shadow-xs">
+                    <CardBody className="flex flex-col gap-4 p-5">
+                      <div>
+                        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                          <Icon
+                            icon="lucide:handshake"
+                            className="text-primary"
+                            width={18}
+                          />
+                          3. Margen de negociación e instrucciones
+                          personalizadas
+                        </h2>
+                        <p className="text-xs text-default-500">
+                          Define cuánto descuento máximo puede ofrecer la IA si
+                          el cliente pide rebaja, y escribe reglas en tus
+                          propias palabras.
+                        </p>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <Input
+                          label="Descuento máx. en soles (S/)"
+                          labelPlacement="outside"
+                          type="number"
+                          min={0}
+                          size="sm"
+                          variant="bordered"
+                          radius="lg"
+                          value={maxDiscountAmount}
+                          onValueChange={setMaxDiscountAmount}
+                        />
+                        <Input
+                          label="Descuento máx. (%)"
+                          labelPlacement="outside"
+                          type="number"
+                          min={0}
+                          max={80}
+                          size="sm"
+                          variant="bordered"
+                          radius="lg"
+                          value={maxDiscountPercent}
+                          onValueChange={setMaxDiscountPercent}
+                        />
+                        <Input
+                          label="Recargo Día de la Madre/Navidad (%)"
+                          labelPlacement="outside"
+                          type="number"
+                          min={0}
+                          max={200}
+                          size="sm"
+                          variant="bordered"
+                          radius="lg"
+                          value={specialDatePercent}
+                          onValueChange={setSpecialDatePercent}
+                        />
+                      </div>
+
+                      <Input
+                        label="Mensaje de saludo inicial"
+                        labelPlacement="outside"
+                        size="sm"
+                        variant="bordered"
+                        radius="lg"
+                        placeholder="Ej. ¡Hola! Soy el asistente de..."
+                        value={greetingMessage}
+                        onValueChange={setGreetingMessage}
+                      />
+
+                      <Textarea
+                        label="Instrucciones libres para tu asistente (en tus propias palabras)"
+                        labelPlacement="outside"
+                        placeholder="Ej: Si piden serenata de lunes a jueves antes de las 9pm puedes ofrecer 1 canción extra de regalo. Menciona siempre que vamos con traje de gala completo y equipo de sonido propio."
+                        minRows={3}
+                        variant="bordered"
+                        radius="lg"
+                        value={customInstructions}
+                        onValueChange={setCustomInstructions}
+                      />
+
+                      <div className="flex justify-end">
+                        <Button
+                          color="primary"
+                          radius="full"
+                          className="font-bold shadow-soft px-5"
+                          isLoading={savingConfig}
+                          onPress={handleSaveConfig}
+                          startContent={
+                            !savingConfig ? (
+                              <Icon icon="lucide:save" width={16} />
+                            ) : undefined
+                          }
+                        >
+                          Guardar entrenamiento del perfil
+                        </Button>
+                      </div>
+                    </CardBody>
+                  </Card>
+                </div>
+              )}
+
+              {activeTab === "knowledge" && (
+                <AssistantKnowledgeTab profileId={activeProfileId} />
+              )}
+
+              {activeTab === "voice" && (
+                <AssistantVoiceTab
+                  config={config}
                   profileId={activeProfileId}
+                  onConfigSaved={setConfig}
+                  onGoTo={setActiveTab}
                 />
               )}
 
-              {/* 1. Paquetes por integrantes y duración */}
-              <Card className="border border-default-200 shadow-xs">
-                <CardBody className="flex flex-col gap-4 p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                        <Icon
-                          icon="lucide:users"
-                          className="text-primary"
-                          width={18}
-                        />
-                        1. Tarifas por cantidad de integrantes y duración
-                      </h2>
-                      <p className="text-xs text-default-500">
-                        Configura cuánto cobras según el número de músicos y las
-                        horas de show.
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      color="primary"
-                      variant="flat"
-                      startContent={<Icon icon="lucide:plus" width={15} />}
-                      onPress={() =>
-                        setPackages((prev) => [
-                          ...prev,
-                          {
-                            id: `pkg-${Date.now()}`,
-                            name: "Nuevo formato",
-                            members_count: 5,
-                            duration_hours: 1,
-                            price: 400,
-                            description: "",
-                          },
-                        ])
-                      }
-                    >
-                      Agregar paquete
-                    </Button>
-                  </div>
+              {activeTab === "flow" && (
+                <AssistantFlowTab
+                  config={config}
+                  profileId={activeProfileId}
+                  channel={waChannel}
+                  onChannelChange={handleChannelChange}
+                  onConfigSaved={setConfig}
+                  onGoTo={setActiveTab}
+                />
+              )}
 
-                  <div className="flex flex-col gap-3">
-                    {packages.map((pkg, idx) => (
-                      <div
-                        key={pkg.id || idx}
-                        className="rounded-xl border border-default-200 bg-default-50/50 p-3.5 flex flex-col gap-3"
-                      >
-                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                          <div className="sm:col-span-5">
-                            <Input
-                              label="Nombre del paquete"
-                              size="sm"
-                              variant="bordered"
-                              value={pkg.name}
-                              onValueChange={(v) =>
-                                setPackages((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx ? { ...item, name: v } : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <Input
-                              label="Integrantes"
-                              type="number"
-                              min={1}
-                              max={50}
-                              size="sm"
-                              variant="bordered"
-                              value={String(pkg.members_count)}
-                              onValueChange={(v) =>
-                                setPackages((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx
-                                      ? {
-                                          ...item,
-                                          members_count: Number(v) || 1,
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <Input
-                              label="Horas"
-                              type="number"
-                              step="0.5"
-                              min={0.5}
-                              max={12}
-                              size="sm"
-                              variant="bordered"
-                              value={String(pkg.duration_hours)}
-                              onValueChange={(v) =>
-                                setPackages((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx
-                                      ? {
-                                          ...item,
-                                          duration_hours: Number(v) || 1,
-                                        }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </div>
-                          <div className="sm:col-span-2">
-                            <Input
-                              label="Precio (S/)"
-                              type="number"
-                              min={10}
-                              size="sm"
-                              variant="bordered"
-                              value={String(pkg.price)}
-                              onValueChange={(v) =>
-                                setPackages((prev) =>
-                                  prev.map((item, i) =>
-                                    i === idx
-                                      ? { ...item, price: Number(v) || 0 }
-                                      : item,
-                                  ),
-                                )
-                              }
-                            />
-                          </div>
-                          <div className="sm:col-span-1 flex justify-end">
-                            <Button
-                              isIconOnly
-                              size="sm"
-                              color="danger"
-                              variant="light"
-                              aria-label="Eliminar paquete"
-                              isDisabled={packages.length <= 1}
-                              onPress={() =>
-                                setPackages((prev) =>
-                                  prev.filter((_, i) => i !== idx),
-                                )
-                              }
-                            >
-                              <Icon icon="lucide:trash-2" width={16} />
-                            </Button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                    <Input
-                      label="Precio hora adicional (S/)"
-                      labelPlacement="outside"
-                      type="number"
-                      min={0}
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      placeholder="Ej. 250"
-                      value={additionalHourPrice}
-                      onValueChange={setAdditionalHourPrice}
-                    />
-                    <Input
-                      label="Recargo nocturno (S/)"
-                      labelPlacement="outside"
-                      type="number"
-                      min={0}
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      placeholder="Ej. 50"
-                      value={nightSurchargeAmount}
-                      onValueChange={setNightSurchargeAmount}
-                    />
-                    <Input
-                      label="Hora inicio nocturno (0-23h)"
-                      labelPlacement="outside"
-                      type="number"
-                      min={0}
-                      max={23}
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      value={nightSurchargeStartHour}
-                      onValueChange={setNightSurchargeStartHour}
-                    />
-                  </div>
-                </CardBody>
-              </Card>
-
-              {/* 2. Movilidad por Zonas / Distritos */}
-              <Card className="border border-default-200 shadow-xs">
-                <CardBody className="flex flex-col gap-4 p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                        <Icon
-                          icon="lucide:map-pin"
-                          className="text-primary"
-                          width={18}
-                        />
-                        2. Zonas de cobertura y recargo por movilidad
-                      </h2>
-                      <p className="text-xs text-default-500">
-                        Si un cliente pide un evento fuera de tus zonas, el
-                        asistente guardará los datos y te avisará para que tú
-                        confirmes el traslado.
-                      </p>
-                    </div>
-                    <Button
-                      size="sm"
-                      color="primary"
-                      variant="flat"
-                      startContent={<Icon icon="lucide:plus" width={15} />}
-                      onPress={() =>
-                        setZoneSurcharges((prev) => [
-                          ...prev,
-                          { zone: "", surcharge: 30, distance_km: 5 },
-                        ])
-                      }
-                    >
-                      Agregar zona
-                    </Button>
-                  </div>
-
-                  <div className="flex flex-col gap-2.5">
-                    {zoneSurcharges.map((z, idx) => (
-                      <div
-                        key={idx}
-                        className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
-                      >
-                        <div className="sm:col-span-6">
-                          <Input
-                            label="Distrito / Zona / Ciudad"
-                            placeholder="Ej. Carmen Alto, San Juan Bautista"
-                            size="sm"
-                            variant="bordered"
-                            value={z.zone}
-                            onValueChange={(v) =>
-                              setZoneSurcharges((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx ? { ...item, zone: v } : item,
-                                ),
-                              )
-                            }
-                          />
-                        </div>
-                        <div className="sm:col-span-5">
-                          <Input
-                            label="Recargo movilidad (S/)"
-                            type="number"
-                            min={0}
-                            size="sm"
-                            variant="bordered"
-                            value={String(z.surcharge)}
-                            onValueChange={(v) =>
-                              setZoneSurcharges((prev) =>
-                                prev.map((item, i) =>
-                                  i === idx
-                                    ? { ...item, surcharge: Number(v) || 0 }
-                                    : item,
-                                ),
-                              )
-                            }
-                          />
-                        </div>
-                        <div className="sm:col-span-1 flex justify-end">
-                          <Button
-                            isIconOnly
-                            size="sm"
-                            color="danger"
-                            variant="light"
-                            aria-label="Eliminar zona"
-                            onPress={() =>
-                              setZoneSurcharges((prev) =>
-                                prev.filter((_, i) => i !== idx),
-                              )
-                            }
-                          >
-                            <Icon icon="lucide:trash-2" width={16} />
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </CardBody>
-              </Card>
-
-              {/* 3. Negociación, Descuentos e Instrucciones libres */}
-              <Card className="border border-default-200 shadow-xs">
-                <CardBody className="flex flex-col gap-4 p-5">
-                  <div>
-                    <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                      <Icon
-                        icon="lucide:handshake"
-                        className="text-primary"
-                        width={18}
-                      />
-                      3. Margen de negociación e instrucciones personalizadas
-                    </h2>
-                    <p className="text-xs text-default-500">
-                      Define cuánto descuento máximo puede ofrecer la IA si el
-                      cliente pide rebaja, y escribe reglas en tus propias
-                      palabras.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                    <Input
-                      label="Descuento máx. en soles (S/)"
-                      labelPlacement="outside"
-                      type="number"
-                      min={0}
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      value={maxDiscountAmount}
-                      onValueChange={setMaxDiscountAmount}
-                    />
-                    <Input
-                      label="Descuento máx. (%)"
-                      labelPlacement="outside"
-                      type="number"
-                      min={0}
-                      max={80}
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      value={maxDiscountPercent}
-                      onValueChange={setMaxDiscountPercent}
-                    />
-                    <Input
-                      label="Recargo Día de la Madre/Navidad (%)"
-                      labelPlacement="outside"
-                      type="number"
-                      min={0}
-                      max={200}
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      value={specialDatePercent}
-                      onValueChange={setSpecialDatePercent}
-                    />
-                  </div>
-
-                  <Input
-                    label="Mensaje de saludo inicial"
-                    labelPlacement="outside"
-                    size="sm"
-                    variant="bordered"
-                    radius="lg"
-                    placeholder="Ej. ¡Hola! Soy el asistente de..."
-                    value={greetingMessage}
-                    onValueChange={setGreetingMessage}
-                  />
-
-                  <Textarea
-                    label="Instrucciones libres para tu asistente (en tus propias palabras)"
-                    labelPlacement="outside"
-                    placeholder="Ej: Si piden serenata de lunes a jueves antes de las 9pm puedes ofrecer 1 canción extra de regalo. Menciona siempre que vamos con traje de gala completo y equipo de sonido propio."
-                    minRows={3}
-                    variant="bordered"
-                    radius="lg"
-                    value={customInstructions}
-                    onValueChange={setCustomInstructions}
-                  />
-
-                  <div className="flex justify-end">
-                    <Button
-                      color="primary"
-                      radius="full"
-                      className="font-bold shadow-soft px-5"
-                      isLoading={savingConfig}
-                      onPress={handleSaveConfig}
-                      startContent={
-                        !savingConfig ? (
-                          <Icon icon="lucide:save" width={16} />
-                        ) : undefined
-                      }
-                    >
-                      Guardar entrenamiento del perfil
-                    </Button>
-                  </div>
-                </CardBody>
-              </Card>
+              {activeTab === "versions" && (
+                <AssistantVersionsTab
+                  profileId={activeProfileId}
+                  onRestored={handleVersionRestored}
+                />
+              )}
             </div>
 
-            {/* Columna derecha: Simulador de WhatsApp en Vivo */}
-            <div className="lg:col-span-5 lg:sticky lg:top-6">
-              <Card className="border border-primary/30 shadow-md overflow-hidden">
-                <div className="bg-emerald-700 text-white px-4 py-3 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <Icon icon="ic:baseline-whatsapp" width={22} />
-                    <div>
-                      <p className="text-sm font-bold leading-tight">
-                        Simulador de Cliente en Vivo
-                      </p>
-                      <p className="text-[11px] text-emerald-100">
-                        Prueba cómo responde y genera el link pre-llenado
-                      </p>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    variant="flat"
-                    className="bg-white/15 text-white text-xs"
-                    onPress={() => void handleSendSimulation("", true)}
-                  >
-                    Reiniciar
-                  </Button>
-                </div>
-
-                <CardBody className="p-0 flex flex-col">
-                  {/* Botones de prueba rápida */}
-                  <div className="px-3 py-2 bg-default-100/80 border-b border-default-200 flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleSendSimulation(
-                          "Hola, cuánto me cuesta una serenata de cumpleaños para este sábado a las 9pm",
-                        )
-                      }
-                      className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer"
-                    >
-                      💬 Cotizar cumpleaños sábado 9pm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleSendSimulation(
-                          "Será en Av. Mariscal Cáceres 820, Huamanga. Soy Carlos Pérez",
-                        )
-                      }
-                      className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer"
-                    >
-                      📍 Dar dirección y generar link
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void handleSendSimulation(
-                          "¿Me puedes hacer un descuentito por favor?",
-                        )
-                      }
-                      className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer"
-                    >
-                      🤝 Probar regateo
-                    </button>
-                  </div>
-
-                  {/* Historial de mensajes */}
-                  <div
-                    ref={chatScrollRef}
-                    className="h-[360px] overflow-y-auto p-4 flex flex-col gap-3 bg-default-50/60"
-                  >
-                    {(!simConversation ||
-                      simConversation.messages.length === 0) && (
-                      <div className="my-auto text-center text-xs text-default-500 px-4">
-                        Escribe o graba un audio como si fueras un cliente
-                        preguntando precio, fecha y lugar para ver cómo tu
-                        asistente calcula la tarifa y crea el contrato en
-                        Chivapp.
-                      </div>
-                    )}
-                    {simConversation?.messages.map((msg, msgIdx, allMsgs) => {
-                      const isClientMsg = msg.sender === "client";
-                      // Mensaje del cliente al que responde este mensaje (para «Enseñarle esta respuesta»).
-                      const previousClientText =
-                        allMsgs
-                          .slice(0, msgIdx)
-                          .reverse()
-                          .find((m) => m.sender === "client")?.text ?? null;
-                      return (
-                        <div
-                          key={msg.id}
-                          className={`flex flex-col max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm whitespace-pre-line ${
-                            isClientMsg
-                              ? "self-end bg-emerald-600 text-white rounded-br-xs"
-                              : "self-start bg-content1 border border-default-200 text-foreground rounded-bl-xs shadow-2xs"
-                          }`}
-                        >
-                          {msg.media_type === "audio" && (
-                            <span className="text-[10px] uppercase tracking-wider opacity-80 mb-0.5 flex items-center gap-1">
-                              <Icon icon="lucide:mic" width={12} /> Nota de voz
-                              transcrita
-                            </span>
-                          )}
-                          <span>{msg.text}</span>
-                          {!isClientMsg && msg.trace && (
-                            <div className="whitespace-normal">
-                              <AssistantMessageTools
-                                message={msg}
-                                previousClientText={previousClientText}
-                                profileId={activeProfileId}
-                              />
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                    {simSending && (
-                      <div className="self-start bg-content1 border border-default-200 rounded-2xl px-3.5 py-2 text-xs text-default-500 flex items-center gap-2">
-                        <Spinner size="sm" /> Revisando agenda y calculando...
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Tarjeta del Link de Contrato generado en vivo */}
-                  {(simQuoteSummary || simBookingUrl) && (
-                    <div className="px-4 py-3 bg-success/10 border-t border-success/30 flex flex-col gap-2">
-                      {simQuoteSummary && (
-                        <p className="text-xs font-semibold text-foreground">
-                          📊 {simQuoteSummary}
-                        </p>
-                      )}
-                      {simBookingUrl && (
-                        <div className="flex items-center justify-between gap-2 bg-content1 rounded-xl p-2.5 border border-success/40">
-                          <div className="min-w-0">
-                            <p className="text-[11px] font-bold text-success">
-                              ¡Enlace de contrato pre-llenado creado!
-                            </p>
-                            <p className="text-xs truncate text-default-600">
-                              {simBookingUrl}
-                            </p>
-                          </div>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <Button
-                              size="sm"
-                              color="success"
-                              variant="flat"
-                              as="a"
-                              href={simBookingUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              Abrir link
-                            </Button>
-                            <Button
-                              isIconOnly
-                              size="sm"
-                              variant="light"
-                              aria-label="Copiar enlace generado"
-                              onPress={() => {
-                                navigator.clipboard.writeText(simBookingUrl);
-                                addToast({
-                                  title: "Enlace copiado",
-                                  color: "success",
-                                });
-                              }}
-                            >
-                              <Icon icon="lucide:copy" width={15} />
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Barra de entrada con soporte IME-safe Enter y micrófono */}
-                  <div className="p-3 bg-content1 border-t border-default-200 flex items-center gap-2">
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      color={isRecordingSim ? "danger" : "default"}
-                      variant={isRecordingSim ? "solid" : "flat"}
-                      aria-label={
-                        isRecordingSim
-                          ? "Detener grabación de voz"
-                          : "Enviar nota de voz al simulador"
-                      }
-                      onPress={handleToggleSimAudio}
-                    >
-                      <Icon
-                        icon={isRecordingSim ? "lucide:square" : "lucide:mic"}
-                        width={16}
-                      />
-                    </Button>
-                    <input
-                      type="text"
-                      aria-label="Mensaje de prueba como cliente"
-                      placeholder="Escribe como un cliente (Enter para enviar)..."
-                      value={simInput}
-                      onChange={(e) => setSimInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (
-                          e.key === "Enter" &&
-                          !e.shiftKey &&
-                          !e.nativeEvent.isComposing
-                        ) {
-                          e.preventDefault();
-                          void handleSendSimulation();
-                        }
-                      }}
-                      className="flex-1 bg-default-100 rounded-xl px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-                    />
-                    <Button
-                      isIconOnly
-                      size="sm"
-                      color="primary"
-                      aria-label="Enviar mensaje al simulador"
-                      isLoading={simSending}
-                      onPress={() => void handleSendSimulation()}
-                    >
-                      <Icon icon="lucide:send" width={16} />
-                    </Button>
-                  </div>
-                </CardBody>
-              </Card>
-            </div>
+            {/* Columna derecha fija en Desktop: Simulador siempre visible */}
+            <aside
+              aria-label="Simulador de cliente en vivo"
+              className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]"
+            >
+              {simulatorCard}
+            </aside>
           </div>
         )}
       </div>
 
-      {/* LO QUE SABE: fuentes, contrata, entrevista y respuestas enseñadas */}
-      <div
-        id={`${baseId}-panel-knowledge`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-knowledge`}
-        hidden={activeTab !== "knowledge"}
+      {/* Bottom Sheet (Mobile) para el Simulador en Vivo */}
+      <Modal
+        closeButton={<ModalCloseButton aria-label="Cerrar simulador" />}
+        isOpen={isMobileSimOpen}
+        onOpenChange={setIsMobileSimOpen}
+        size="xl"
+        scrollBehavior="inside"
+        placement="bottom"
+        backdrop="blur"
       >
-        {activeTab === "knowledge" && (
-          <AssistantKnowledgeTab profileId={activeProfileId} />
-        )}
-      </div>
-
-      {/* CÓMO HABLA: tono y ejemplos de voz */}
-      <div
-        id={`${baseId}-panel-voice`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-voice`}
-        hidden={activeTab !== "voice"}
-      >
-        {activeTab === "voice" && (
-          <AssistantVoiceTab
-            config={config}
-            profileId={activeProfileId}
-            onConfigSaved={setConfig}
-            onGoTo={setActiveTab}
-          />
-        )}
-      </div>
+        <ModalContent>
+          <ModalBody className="p-0">{simulatorCard}</ModalBody>
+        </ModalContent>
+      </Modal>
 
       {/* PENDIENTES: chats que esperan al músico y dudas sin responder */}
       <div
@@ -1610,21 +1649,6 @@ export default function MusicianAssistantView() {
         )}
       </div>
 
-      {/* VERSIONES: copias de la configuración y restaurar */}
-      <div
-        id={`${baseId}-panel-versions`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-versions`}
-        hidden={activeTab !== "versions"}
-      >
-        {activeTab === "versions" && (
-          <AssistantVersionsTab
-            profileId={activeProfileId}
-            onRestored={handleVersionRestored}
-          />
-        )}
-      </div>
-
       {/* TAB 2: CONEXIÓN WHATSAPP OFICIAL (META CLOUD API) */}
       <div
         id={`${baseId}-panel-whatsapp`}
@@ -1633,8 +1657,8 @@ export default function MusicianAssistantView() {
         hidden={activeTab !== "whatsapp"}
       >
         {activeTab === "whatsapp" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <Card className="lg:col-span-7 border border-default-200 shadow-xs">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+            <Card className="lg:col-span-7 border border-default-200/80 shadow-soft rounded-3xl">
               <CardBody className="flex flex-col gap-4 p-5">
                 <div className="flex items-center justify-between gap-2">
                   <div>
@@ -1664,26 +1688,91 @@ export default function MusicianAssistantView() {
                 </div>
 
                 {waChannel?.phone_number_id ? (
-                  <div className="rounded-xl border border-success-200 bg-success-50 p-3.5 flex items-center justify-between gap-3">
-                    <div className="text-sm">
-                      <p className="font-bold text-foreground">
-                        {waChannel.display_phone || "Número conectado"}
-                      </p>
-                      <p className="text-xs text-default-600">
-                        Tu asistente responde cuando un cliente te escribe a
-                        este número. Nunca inicia la conversación.
-                      </p>
+                  <>
+                    <div className="rounded-2xl border border-success-200 bg-success-50 p-3.5 flex items-center justify-between gap-3">
+                      <div className="text-sm">
+                        <p className="font-bold text-foreground">
+                          {waChannel.display_phone || "Número conectado"}
+                        </p>
+                        <p className="text-xs text-default-600">
+                          Tu asistente responde cuando un cliente te escribe a
+                          este número. Nunca inicia la conversación.
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        color="danger"
+                        variant="flat"
+                        radius="full"
+                        isLoading={connectingWa}
+                        onPress={handleDisconnectWhatsApp}
+                      >
+                        Desconectar
+                      </Button>
                     </div>
-                    <Button
-                      size="sm"
-                      color="danger"
-                      variant="flat"
-                      isLoading={connectingWa}
-                      onPress={handleDisconnectWhatsApp}
-                    >
-                      Desconectar
-                    </Button>
-                  </div>
+
+                    <div className="rounded-2xl border border-default-200/80 bg-default-50/60 p-4 flex flex-col gap-2.5">
+                      <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                        <Icon
+                          icon="lucide:sparkles"
+                          className="text-primary"
+                          width={15}
+                          aria-hidden="true"
+                        />
+                        Funciones activas en tu WhatsApp
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-default-600">
+                        <div className="flex items-start gap-2">
+                          <Icon
+                            icon="lucide:check-circle-2"
+                            className="text-success shrink-0 mt-0.5"
+                            width={14}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="text-foreground">Webhook activo:</strong>{" "}
+                            texto, audios, fotos y ubicación
+                          </span>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <Icon
+                            icon="lucide:check-circle-2"
+                            className="text-success shrink-0 mt-0.5"
+                            width={14}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="text-foreground">Agrupación (3.5 s):</strong>{" "}
+                            une ráfagas antes de responder
+                          </span>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <Icon
+                            icon="lucide:check-circle-2"
+                            className="text-success shrink-0 mt-0.5"
+                            width={14}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="text-foreground">Escribiendo… y ✓✓:</strong>{" "}
+                            feedback natural en vivo
+                          </span>
+                        </div>
+                        <div className="flex items-start gap-2">
+                          <Icon
+                            icon="lucide:check-circle-2"
+                            className="text-success shrink-0 mt-0.5"
+                            width={14}
+                            aria-hidden="true"
+                          />
+                          <span>
+                            <strong className="text-foreground">Portafolio y botones:</strong>{" "}
+                            fotos, GPS y enlace de pago
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </>
                 ) : waChannel?.embedded_signup_available ? (
                   <div className="rounded-xl border border-default-200 bg-default-50 p-3.5 flex flex-col gap-2">
                     <p className="text-xs text-default-600">
@@ -1862,20 +1951,28 @@ export default function MusicianAssistantView() {
             </Card>
 
             {/* Reglas de protección de chats personales e integrantes */}
-            <Card className="lg:col-span-5 border border-default-200 shadow-xs">
+            <Card className="lg:col-span-5 border border-default-200/80 shadow-soft rounded-3xl">
               <CardBody className="flex flex-col gap-4 p-5">
-                <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                  <Icon
-                    icon="lucide:shield-check"
-                    className="text-primary"
-                    width={18}
-                  />
-                  Protección de chats personales e integrantes
-                </h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+                    <Icon
+                      icon="lucide:shield-check"
+                      className="text-primary"
+                      width={18}
+                    />
+                    Protección de chats personales e integrantes
+                  </h3>
+                  <span className="text-[11px] font-medium text-default-400 shrink-0">
+                    Guardado automático
+                  </span>
+                </div>
 
                 <Switch
                   isSelected={waIsActive}
-                  onValueChange={setWaIsActive}
+                  onValueChange={(next) => {
+                    setWaIsActive(next);
+                    void handleChannelChange({ is_active: next });
+                  }}
                   size="sm"
                 >
                   <div className="flex flex-col">
@@ -1890,7 +1987,10 @@ export default function MusicianAssistantView() {
 
                 <Switch
                   isSelected={waIgnoreMembers}
-                  onValueChange={setWaIgnoreMembers}
+                  onValueChange={(next) => {
+                    setWaIgnoreMembers(next);
+                    void handleChannelChange({ ignore_ensemble_members: next });
+                  }}
                   size="sm"
                 >
                   <div className="flex flex-col">
@@ -1906,7 +2006,10 @@ export default function MusicianAssistantView() {
 
                 <Switch
                   isSelected={waIgnorePersonal}
-                  onValueChange={setWaIgnorePersonal}
+                  onValueChange={(next) => {
+                    setWaIgnorePersonal(next);
+                    void handleChannelChange({ ignore_personal_chats: next });
+                  }}
                   size="sm"
                 >
                   <div className="flex flex-col">
@@ -1922,7 +2025,12 @@ export default function MusicianAssistantView() {
 
                 <Switch
                   isSelected={waAutoPause}
-                  onValueChange={setWaAutoPause}
+                  onValueChange={(next) => {
+                    setWaAutoPause(next);
+                    void handleChannelChange({
+                      auto_pause_on_human_reply: next,
+                    });
+                  }}
                   size="sm"
                 >
                   <div className="flex flex-col">
@@ -1937,28 +2045,30 @@ export default function MusicianAssistantView() {
                   </div>
                 </Switch>
 
-                <Textarea
-                  label="Números adicionales a excluir (separados por coma)"
-                  labelPlacement="outside"
-                  placeholder="Ej. 999888777, 911222333"
-                  minRows={2}
-                  size="sm"
-                  variant="bordered"
-                  radius="lg"
-                  value={waIgnoredPhonesText}
-                  onValueChange={setWaIgnoredPhonesText}
-                />
+                <div className="flex flex-col gap-2.5 pt-2 border-t border-default-200/70">
+                  <Textarea
+                    label="Números adicionales a excluir (separados por coma)"
+                    labelPlacement="outside"
+                    placeholder="Ej. 999888777, 911222333"
+                    minRows={2}
+                    size="sm"
+                    variant="bordered"
+                    radius="lg"
+                    value={waIgnoredPhonesText}
+                    onValueChange={setWaIgnoredPhonesText}
+                  />
 
-                <Button
-                  color="primary"
-                  variant="flat"
-                  radius="full"
-                  className="font-semibold"
-                  isLoading={savingWa}
-                  onPress={handleSaveWhatsApp}
-                >
-                  Actualizar reglas de privacidad
-                </Button>
+                  <Button
+                    size="sm"
+                    color="primary"
+                    radius="full"
+                    className="self-end font-bold px-5"
+                    isLoading={savingWa}
+                    onPress={handleSaveIgnoredPhones}
+                  >
+                    Guardar exclusiones
+                  </Button>
+                </div>
               </CardBody>
             </Card>
           </div>
