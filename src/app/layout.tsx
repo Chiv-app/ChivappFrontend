@@ -155,12 +155,10 @@ export default function RootLayout({
                         {children}
                     </main>
                 </Providers>
-                {process.env.NEXT_PUBLIC_GA_ID || process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID ? (
-                    <AnalyticsGate
-                        gaId={process.env.NEXT_PUBLIC_GA_ID}
-                        clarityId={process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID}
-                    />
-                ) : null}
+                <AnalyticsGate
+                    gaId={process.env.NEXT_PUBLIC_GA_ID}
+                    clarityId={process.env.NEXT_PUBLIC_CLARITY_PROJECT_ID}
+                />
             </body>
         </html>
     );
