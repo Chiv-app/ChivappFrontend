@@ -10,6 +10,20 @@ export type AssistantEscalationRules = {
   unknown_question_on: boolean;
 };
 
+export type AssistantNegotiationRules = {
+  stepped_discount: boolean;
+  offer_extra_before_discount: boolean;
+  extra_offer_text: string;
+  weekday_only_discount: boolean;
+  require_same_day_booking: boolean;
+};
+
+export type AssistantCoverageRing = {
+  radius_km: number;
+  surcharge: number;
+  label?: string | null;
+};
+
 export type AssistantPackageItem = {
   id: string;
   name: string;
@@ -49,6 +63,10 @@ export type MusicianAssistantConfigOut = {
   voice_examples?: string[];
   /** Cuándo el asistente se detiene y te pasa la conversación. */
   escalation_rules?: AssistantEscalationRules;
+  negotiation_rules?: AssistantNegotiationRules;
+  coverage_center_lat?: number | null;
+  coverage_center_lng?: number | null;
+  coverage_rings?: AssistantCoverageRing[];
   updated_at: string;
 };
 
@@ -69,6 +87,10 @@ export type MusicianAssistantConfigUpdate = {
   tone?: AssistantTone;
   voice_examples?: string[];
   escalation_rules?: AssistantEscalationRules;
+  negotiation_rules?: AssistantNegotiationRules;
+  coverage_center_lat?: number | null;
+  coverage_center_lng?: number | null;
+  coverage_rings?: AssistantCoverageRing[];
 };
 
 export type MusicianWhatsAppChannelOut = {

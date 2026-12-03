@@ -115,6 +115,9 @@ export type MusicianProfilePublicOut = {
     portfolio_description: string | null;
     location_city: string | null;
     location_zone: string | null;
+    coverage_center_lat?: number | null;
+    coverage_center_lng?: number | null;
+    coverage_rings?: Array<{ radius_km: number; surcharge: number; label?: string | null }>;
     availability_type: AvailabilityType | null;
     rating_avg: number | null;
     rating_count: number | null;
@@ -202,6 +205,9 @@ export type MusicianProfileCreate = {
     portfolio_description?: string | null;
     location_city?: string | null;
     location_zone?: string | null;
+    coverage_center_lat?: number | null;
+    coverage_center_lng?: number | null;
+    coverage_rings?: Array<{ radius_km: number; surcharge: number; label?: string | null }>;
     availability_type?: AvailabilityType | null;
     profile_image_url?: string | null;
     gallery_images?: string[];

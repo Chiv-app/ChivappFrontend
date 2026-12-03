@@ -18,6 +18,8 @@ import {
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
+import CoverageRadiusMap from "@/components/ui/coverage-radius-map";
+import BlockedContactsModal from "./assistant/blocked-contacts-modal";
 import {
   PROFILE_VERIFICATION_INVALIDATED_EVENT,
   listMyMusicianProfiles,
@@ -36,6 +38,8 @@ import {
   sendManualAssistantReply,
   blockAssistantContact,
   updateAssistantConversationStatus,
+  type AssistantCoverageRing,
+  type AssistantNegotiationRules,
   type AssistantPackageItem,
   type AssistantPendingQuestion,
   type AssistantZoneSurchargeItem,
@@ -177,6 +181,17 @@ export default function MusicianAssistantView() {
   const [maxDiscountAmount, setMaxDiscountAmount] = useState("0");
   const [maxDiscountPercent, setMaxDiscountPercent] = useState("0");
   const [customInstructions, setCustomInstructions] = useState("");
+  const [coverageCenterLat, setCoverageCenterLat] = useState<number | null>(null);
+  const [coverageCenterLng, setCoverageCenterLng] = useState<number | null>(null);
+  const [coverageRings, setCoverageRings] = useState<AssistantCoverageRing[]>([]);
+  const [negotiationRules, setNegotiationRules] = useState<AssistantNegotiationRules>({
+    stepped_discount: true,
+    offer_extra_before_discount: true,
+    extra_offer_text: "1 canción especial sin costo adicional",
+    weekday_only_discount: false,
+    require_same_day_booking: true,
+  });
+  const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
 
   // --- Estado del Simulador en vivo ---
   const [simConversation, setSimConversation] =
@@ -253,6 +268,20 @@ export default function MusicianAssistantView() {
     setMaxDiscountAmount(String(cfg.max_discount_amount ?? 0));
     setMaxDiscountPercent(String(cfg.max_discount_percent ?? 0));
     setCustomInstructions(cfg.custom_instructions || "");
+    setCoverageCenterLat(cfg.coverage_center_lat ?? null);
+    setCoverageCenterLng(cfg.coverage_center_lng ?? null);
+    setCoverageRings(cfg.coverage_rings || []);
+    setNegotiationRules({
+      stepped_discount: cfg.negotiation_rules?.stepped_discount ?? true,
+      offer_extra_before_discount:
+        cfg.negotiation_rules?.offer_extra_before_discount ?? true,
+      extra_offer_text:
+        cfg.negotiation_rules?.extra_offer_text ||
+        "1 canción especial sin costo adicional",
+      weekday_only_discount: cfg.negotiation_rules?.weekday_only_discount ?? false,
+      require_same_day_booking:
+        cfg.negotiation_rules?.require_same_day_booking ?? true,
+    });
   }, []);
 
   const hydrateWaForm = useCallback((ch: MusicianWhatsAppChannelOut) => {
@@ -385,6 +414,10 @@ export default function MusicianAssistantView() {
         Math.max(0, Number(maxDiscountPercent) || 0),
       ),
       custom_instructions: customInstructions.trim() || null,
+      negotiation_rules: negotiationRules,
+      coverage_center_lat: coverageCenterLat,
+      coverage_center_lng: coverageCenterLng,
+      coverage_rings: coverageRings,
     };
   };
 
@@ -1649,6 +1682,18 @@ export default function MusicianAssistantView() {
                         </Button>
                       </div>
 
+                      <CoverageRadiusMap
+                        centerLat={coverageCenterLat}
+                        centerLng={coverageCenterLng}
+                        rings={coverageRings}
+                        defaultCityQuery={config?.profile_city || ""}
+                        onChange={(next) => {
+                          setCoverageCenterLat(next.centerLat);
+                          setCoverageCenterLng(next.centerLng);
+                          setCoverageRings(next.rings);
+                        }}
+                      />
+
                       <div className="flex flex-col gap-2.5">
                         {zoneSurcharges.map((z, idx) => (
                           <div
@@ -1770,6 +1815,124 @@ export default function MusicianAssistantView() {
                         />
                       </div>
 
+                      {/* Playbook de negociación escalonada */}
+                      <div className="rounded-2xl border border-default-200/80 bg-default-50/60 p-4 flex flex-col gap-3">
+                        <div>
+                          <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
+                            <Icon
+                              icon="lucide:handshake"
+                              width={16}
+                              className="text-primary"
+                            />
+                            Reglas inteligentes de negociación
+                          </p>
+                          <p className="text-[11px] sm:text-xs text-default-500">
+                            Evita que la IA regale tu descuento máximo a la primera.
+                          </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          <Switch
+                            size="sm"
+                            isSelected={negotiationRules.stepped_discount}
+                            onValueChange={(v) =>
+                              setNegotiationRules((r) => ({
+                                ...r,
+                                stepped_discount: v,
+                              }))
+                            }
+                          >
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold">
+                                Negociación escalonada (3 pasos)
+                              </span>
+                              <span className="text-[11px] text-default-500">
+                                1.° defiende precio · 2.° ofrece 50% · 3.° tope máximo.
+                              </span>
+                            </div>
+                          </Switch>
+
+                          <Switch
+                            size="sm"
+                            isSelected={negotiationRules.offer_extra_before_discount}
+                            onValueChange={(v) =>
+                              setNegotiationRules((r) => ({
+                                ...r,
+                                offer_extra_before_discount: v,
+                              }))
+                            }
+                          >
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold">
+                                Ofrecer valor extra antes de bajar precio
+                              </span>
+                              <span className="text-[11px] text-default-500">
+                                Propone un detalle sin costo en vez de descontar.
+                              </span>
+                            </div>
+                          </Switch>
+
+                          <Switch
+                            size="sm"
+                            isSelected={negotiationRules.require_same_day_booking}
+                            onValueChange={(v) =>
+                              setNegotiationRules((r) => ({
+                                ...r,
+                                require_same_day_booking: v,
+                              }))
+                            }
+                          >
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold">
+                                Condicionar descuento a reservar hoy
+                              </span>
+                              <span className="text-[11px] text-default-500">
+                                Crea urgencia real para cerrar el contrato.
+                              </span>
+                            </div>
+                          </Switch>
+
+                          <Switch
+                            size="sm"
+                            isSelected={negotiationRules.weekday_only_discount}
+                            onValueChange={(v) =>
+                              setNegotiationRules((r) => ({
+                                ...r,
+                                weekday_only_discount: v,
+                              }))
+                            }
+                          >
+                            <div className="flex flex-col">
+                              <span className="text-xs font-semibold">
+                                Solo dar descuento de lunes a jueves
+                              </span>
+                              <span className="text-[11px] text-default-500">
+                                Viernes, sábados y domingos mantiene precio lleno.
+                              </span>
+                            </div>
+                          </Switch>
+                        </div>
+
+                        {negotiationRules.offer_extra_before_discount && (
+                          <Input
+                            label="Beneficio extra que ofrece en la 1.ª solicitud de rebaja"
+                            labelPlacement="outside"
+                            size="sm"
+                            variant="bordered"
+                            radius="lg"
+                            maxLength={200}
+                            placeholder="Ej. 1 canción especial sin costo adicional"
+                            value={negotiationRules.extra_offer_text}
+                            onValueChange={(v) =>
+                              setNegotiationRules((r) => ({
+                                ...r,
+                                extra_offer_text: v,
+                              }))
+                            }
+                          />
+                        )}
+                      </div>
+
                       <Input
                         label="Mensaje de saludo inicial"
                         labelPlacement="outside"
@@ -1860,6 +2023,29 @@ export default function MusicianAssistantView() {
           </div>
         )}
       </div>
+
+      {/* Modal de contactos bloqueados y pausados por anti-spam */}
+      <BlockedContactsModal
+        isOpen={isBlockedModalOpen}
+        onOpenChange={setIsBlockedModalOpen}
+        ignoredPhones={waIgnoredPhonesText
+          .split(/[,\n;]+/)
+          .map((s) => s.trim())
+          .filter(Boolean)}
+        conversations={conversations}
+        saving={savingWa}
+        onSaveIgnoredPhones={async (nextPhones) => {
+          setWaIgnoredPhonesText(nextPhones.join(", "));
+          await handleChannelChange({ ignored_phones: nextPhones });
+        }}
+        onUploadFileClick={() => contactFileInputRef.current?.click()}
+        onReactivateConversation={async (conv) => {
+          await handleToggleConvStatus(conv);
+        }}
+        onBlockConversation={async (conv) => {
+          await handleBlockContact(conv);
+        }}
+      />
 
       {/* Bottom Sheet (Mobile) para el Simulador en Vivo */}
       <Modal
@@ -2309,16 +2495,28 @@ export default function MusicianAssistantView() {
                       className="hidden"
                       onChange={(e) => void handleImportContactsFile(e)}
                     />
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      radius="full"
-                      className="text-xs font-semibold"
-                      startContent={<Icon icon="lucide:upload" width={14} />}
-                      onPress={() => contactFileInputRef.current?.click()}
-                    >
-                      Subir contactos (.vcf / .csv)
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="bordered"
+                        radius="full"
+                        className="text-xs font-semibold"
+                        startContent={<Icon icon="lucide:shield-ban" width={14} />}
+                        onPress={() => setIsBlockedModalOpen(true)}
+                      >
+                        Ver bloqueados
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="flat"
+                        radius="full"
+                        className="text-xs font-semibold"
+                        startContent={<Icon icon="lucide:upload" width={14} />}
+                        onPress={() => contactFileInputRef.current?.click()}
+                      >
+                        Subir contactos (.vcf / .csv)
+                      </Button>
+                    </div>
                   </div>
                   <Textarea
                     aria-label="Números adicionales a excluir"
@@ -2359,12 +2557,23 @@ export default function MusicianAssistantView() {
           <div className="grid grid-cols-1 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[27rem_minmax(0,1fr)] gap-4 items-start">
             <Card className="border border-default-200/80 shadow-soft rounded-3xl">
               <CardBody className="p-4 flex flex-col gap-3">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-sm font-bold text-foreground">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="text-sm font-bold text-foreground truncate">
                     Conversaciones recientes ({conversations.length})
                   </h2>
-                  <Button
-                    size="sm"
+                  <div className="flex items-center gap-1 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="flat"
+                      radius="full"
+                      className="text-xs font-semibold"
+                      startContent={<Icon icon="lucide:shield-ban" width={13} />}
+                      onPress={() => setIsBlockedModalOpen(true)}
+                    >
+                      Bloqueados
+                    </Button>
+                    <Button
+                      size="sm"
                     variant="light"
                     radius="full"
                     isLoading={loadingConversations}
@@ -2380,6 +2589,7 @@ export default function MusicianAssistantView() {
                   >
                     Actualizar
                   </Button>
+                  </div>
                 </div>
 
                 {conversations.length === 0 ? (

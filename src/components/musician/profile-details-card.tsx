@@ -5,6 +5,7 @@ import { Button, Card, CardBody, CardHeader, Input, addToast } from "@heroui/rea
 import { Icon } from "@iconify/react";
 import ChoiceChip from "@/components/ui/choice-chip";
 import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
+import CoverageRadiusMap, { type CoverageRing } from "@/components/ui/coverage-radius-map";
 import { ApiError } from "@/lib/api";
 import { getCityIcon } from "@/lib/onboarding-icons";
 import {
@@ -69,6 +70,11 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
     const [otherDuration, setOtherDuration] = useState("");
     const [otherSetup, setOtherSetup] = useState("");
     const [homeCity, setHomeCity] = useState("");
+    const [coverageCenterLat, setCoverageCenterLat] = useState<number | null>(null);
+    const [coverageCenterLng, setCoverageCenterLng] = useState<number | null>(null);
+    const [coverageRings, setCoverageRings] = useState<CoverageRing[]>([]);
+    const [coverageDirty, setCoverageDirty] = useState(false);
+    const [showCoverageMap, setShowCoverageMap] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -84,6 +90,11 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
                 setForm(state);
                 setInitial(JSON.stringify(state));
                 setHomeCity(profile.location_city ?? "");
+                setCoverageCenterLat(profile.coverage_center_lat ?? null);
+                setCoverageCenterLng(profile.coverage_center_lng ?? null);
+                const rings = Array.isArray(profile.coverage_rings) ? profile.coverage_rings : [];
+                setCoverageRings(rings);
+                if (rings.length > 0) setShowCoverageMap(true);
             } catch {
                 if (!cancelled) setLoadFailed(true);
             }
@@ -93,7 +104,10 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
         };
     }, []);
 
-    const dirty = useMemo(() => form !== null && JSON.stringify(form) !== initial, [form, initial]);
+    const dirty = useMemo(
+        () => (form !== null && JSON.stringify(form) !== initial) || coverageDirty,
+        [form, initial, coverageDirty],
+    );
 
     if (loadFailed) return null;
     if (!form) return <div className="h-40 w-full animate-pulse rounded-2xl bg-default-100" />;
@@ -180,8 +194,16 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
                 profile_type: form.kind,
                 group_size: form.kind === "group" ? form.size : null,
                 details: form.details,
+                ...(coverageDirty
+                    ? {
+                          coverage_center_lat: coverageCenterLat,
+                          coverage_center_lng: coverageCenterLng,
+                          coverage_rings: coverageRings,
+                      }
+                    : {}),
             });
             setInitial(JSON.stringify(form));
+            setCoverageDirty(false);
             onSaved?.();
             addToast({ title: "Detalles guardados", description: "Tu perfil se actualiza sin pasar por revisión.", color: "success" });
         } catch (error) {
@@ -411,6 +433,36 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
                         <Button type="button" variant="bordered" radius="lg" className="h-12 shrink-0" isDisabled={otherCity.trim().length < 2 || citiesFull} onPress={() => addOtherCity()}>
                             Agregar
                         </Button>
+                    </div>
+                    <div className="pt-1">
+                        {!showCoverageMap ? (
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="flat"
+                                color="primary"
+                                radius="full"
+                                className="font-semibold"
+                                startContent={<Icon icon="lucide:radar" width={15} />}
+                                onPress={() => setShowCoverageMap(true)}
+                            >
+                                Definir radios de cobertura y recargos en el mapa
+                            </Button>
+                        ) : (
+                            <CoverageRadiusMap
+                                compact
+                                centerLat={coverageCenterLat}
+                                centerLng={coverageCenterLng}
+                                rings={coverageRings}
+                                defaultCityQuery={homeCity}
+                                onChange={(next) => {
+                                    setCoverageCenterLat(next.centerLat);
+                                    setCoverageCenterLng(next.centerLng);
+                                    setCoverageRings(next.rings);
+                                    setCoverageDirty(true);
+                                }}
+                            />
+                        )}
                     </div>
                 </fieldset>
                 <Group label="¿Cobras viáticos fuera de tu ciudad?">{single("travel_fee", TRAVEL_FEE_OPTIONS)}</Group>

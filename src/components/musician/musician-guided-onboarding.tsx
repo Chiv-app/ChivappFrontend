@@ -12,6 +12,7 @@ import { isSafePhotoSrc, type PreviewDraft, type PreviewFocus } from "@/componen
 import ChoiceChip from "@/components/ui/choice-chip";
 import { CameraCaptureModal } from "@/components/ui/camera-capture-modal";
 import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
+import CoverageRadiusMap, { type CoverageRing } from "@/components/ui/coverage-radius-map";
 import SignaturePad from "@/components/ui/signature-pad";
 import { useAuth } from "@/contexts/auth-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -218,6 +219,11 @@ export default function MusicianGuidedOnboarding() {
     const [otherGenre, setOtherGenre] = useState("");
     const [otherInstrument, setOtherInstrument] = useState("");
     const [otherCity, setOtherCity] = useState("");
+    const [coverageCenterLat, setCoverageCenterLat] = useState<number | null>(null);
+    const [coverageCenterLng, setCoverageCenterLng] = useState<number | null>(null);
+    const [coverageRings, setCoverageRings] = useState<CoverageRing[]>([]);
+    const [coverageDirty, setCoverageDirty] = useState(false);
+    const [showCoverageMap, setShowCoverageMap] = useState(false);
     const [otherEventType, setOtherEventType] = useState("");
     const [otherInclude, setOtherInclude] = useState("");
     const [otherDuration, setOtherDuration] = useState("");
@@ -417,8 +423,19 @@ export default function MusicianGuidedOnboarding() {
                 break;
             case "eventos":
             case "show":
-            case "reservas":
                 await updateMusicianProfile({ details: data.details });
+                break;
+            case "reservas":
+                await updateMusicianProfile({
+                    details: data.details,
+                    ...(coverageDirty
+                        ? {
+                              coverage_center_lat: coverageCenterLat,
+                              coverage_center_lng: coverageCenterLng,
+                              coverage_rings: coverageRings,
+                          }
+                        : {}),
+                });
                 break;
             case "donde":
                 await updateMusicianProfile({
@@ -1320,6 +1337,36 @@ export default function MusicianGuidedOnboarding() {
                                 >
                                     Agregar
                                 </Button>
+                            </div>
+                            <div className="pt-1">
+                                {!showCoverageMap ? (
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="flat"
+                                        color="primary"
+                                        radius="full"
+                                        className="font-semibold"
+                                        startContent={<Icon icon="lucide:radar" width={15} />}
+                                        onPress={() => setShowCoverageMap(true)}
+                                    >
+                                        Opcional: definir radios de cobertura en el mapa
+                                    </Button>
+                                ) : (
+                                    <CoverageRadiusMap
+                                        compact
+                                        centerLat={coverageCenterLat}
+                                        centerLng={coverageCenterLng}
+                                        rings={coverageRings}
+                                        defaultCityQuery={data.city}
+                                        onChange={(next) => {
+                                            setCoverageCenterLat(next.centerLat);
+                                            setCoverageCenterLng(next.centerLng);
+                                            setCoverageRings(next.rings);
+                                            setCoverageDirty(true);
+                                        }}
+                                    />
+                                )}
                             </div>
                         </fieldset>
                         <fieldset className="grid gap-3">
