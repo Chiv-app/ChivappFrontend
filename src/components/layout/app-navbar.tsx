@@ -405,7 +405,14 @@ export default function AppNavbar() {
                                     <NotificationsDropdown role={user.role} />
                                 )}
 
-                                <Dropdown placement="bottom-end" offset={8}>
+                                <Dropdown
+                                    placement="bottom-end"
+                                    offset={8}
+                                    classNames={{
+                                        content:
+                                            "max-h-[calc(100dvh-5.5rem)] overflow-y-auto overscroll-contain p-1.5",
+                                    }}
+                                >
                                     <DropdownTrigger>
                                         <Button
                                             variant="flat"
@@ -445,7 +452,7 @@ export default function AppNavbar() {
                                     </DropdownTrigger>
                                     <DropdownMenu
                                         aria-label="Menú de usuario"
-                                        className="w-[min(20rem,calc(100vw-1.5rem))]"
+                                        className="w-[min(20rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-6rem)] overflow-y-auto overscroll-contain"
                                         itemClasses={{
                                             base: "rounded-xl gap-3 data-[hover=true]:bg-default-100",
                                             title: "text-sm font-medium",

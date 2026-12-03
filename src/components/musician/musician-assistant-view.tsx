@@ -196,6 +196,7 @@ export default function MusicianAssistantView() {
   const [isRecordingSim, setIsRecordingSim] = useState(false);
   const dictationSessionRef = useRef<VoiceDictationSession | null>(null);
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const simSectionRef = useRef<HTMLElement | null>(null);
   const [togglingEnabled, setTogglingEnabled] = useState(false);
 
   // --- Estado del Canal WhatsApp (Meta Cloud API) ---
@@ -1058,7 +1059,7 @@ export default function MusicianAssistantView() {
         {/* Historial de mensajes */}
         <div
           ref={chatScrollRef}
-          className="h-[360px] overflow-y-auto p-3.5 flex flex-col gap-3 bg-default-50/60"
+          className="h-[440px] sm:h-[520px] overflow-y-auto p-4 flex flex-col gap-3 bg-default-50/60"
         >
           {(!simConversation || simConversation.messages.length === 0) && (
             <div className="my-auto text-center text-xs text-default-500 px-3">
@@ -1343,8 +1344,8 @@ export default function MusicianAssistantView() {
         hidden={!isTrainingGroupActive}
       >
         {isTrainingGroupActive && (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_25rem] gap-5 items-start">
-            {/* Columna izquierda: sub-pestañas + contenido de entrenamiento */}
+          <div className="flex flex-col gap-6 min-w-0">
+            {/* Sub-pestañas + contenido de entrenamiento a ancho completo */}
             <div className="flex flex-col gap-4 min-w-0">
               <div className="flex items-center justify-between gap-2 rounded-2xl border border-default-200/80 bg-content1 p-1.5 shadow-xs">
                 <div
@@ -1388,6 +1389,22 @@ export default function MusicianAssistantView() {
                   onPress={() => setIsMobileSimOpen(true)}
                 >
                   Probar
+                </Button>
+                <Button
+                  size="sm"
+                  color="success"
+                  variant="flat"
+                  radius="full"
+                  className="hidden lg:inline-flex font-semibold shrink-0"
+                  startContent={<Icon icon="ic:baseline-whatsapp" width={16} />}
+                  onPress={() =>
+                    simSectionRef.current?.scrollIntoView({
+                      behavior: "smooth",
+                      block: "center",
+                    })
+                  }
+                >
+                  Ir al Simulador
                 </Button>
               </div>
 
@@ -1832,13 +1849,14 @@ export default function MusicianAssistantView() {
               )}
             </div>
 
-            {/* Columna derecha fija en Desktop: Simulador siempre visible */}
-            <aside
+            {/* Simulador centrado y más largo en Desktop */}
+            <section
+              ref={simSectionRef}
               aria-label="Simulador de cliente en vivo"
-              className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]"
+              className="hidden lg:block w-full max-w-3xl mx-auto"
             >
               {simulatorCard}
-            </aside>
+            </section>
           </div>
         )}
       </div>
