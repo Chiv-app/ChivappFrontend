@@ -14,6 +14,7 @@ const { pushMock, replaceMock, refreshMock } = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
     useRouter: () => ({ push: pushMock, replace: replaceMock, refresh: refreshMock }),
     usePathname: () => "/",
+    useSearchParams: () => new URLSearchParams(),
 }));
 
 vi.mock("@/lib/auth", () => ({

@@ -21,11 +21,11 @@ describe("parsePreviewDraft", () => {
             ...valid,
             profileType: "group",
             groupSize: "4-5",
-            details: { event_types: ["bodas", "fiesta-secreta"], duration: "10h", format: "mixed", otra: "x" },
+            details: { event_types: ["bodas", "Graduaciones", "x"], duration: "90 min", audience: "9999", format: "mixed", otra: "x" },
         });
         expect(parsed?.profileType).toBe("group");
         expect(parsed?.groupSize).toBe("4-5");
-        expect(parsed?.details).toEqual({ event_types: ["bodas"], format: "mixed" });
+        expect(parsed?.details).toEqual({ event_types: ["bodas", "Graduaciones"], duration: "90 min", format: "mixed" });
         expect(parsePreviewDraft({ ...valid, profileType: "banda" })?.profileType).toBe("solo");
         expect(parsePreviewDraft({ ...valid, groupSize: "x".repeat(9) })).toBeNull();
     });

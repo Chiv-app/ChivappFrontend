@@ -13,18 +13,20 @@ describe("parseDetails", () => {
     it("deja pasar solo lo que el backend acepta", () => {
         expect(
             parseDetails({
-                event_types: ["bodas", "fiesta-secreta", "bodas"],
+                event_types: ["bodas", "Graduaciones", "x", "bodas"],
                 audience: "150",
-                duration: "10h",
-                includes: ["sound"],
+                duration: "90 min",
+                includes: ["sound", "Saxofonista extra"],
                 other_cities: ["  Arequipa ", "x", "Arequipa"],
                 travel_fee: "maybe",
+                notice: "invalido",
                 clave_vieja: "x",
             }),
         ).toEqual({
-            event_types: ["bodas"],
+            event_types: ["bodas", "Graduaciones"],
             audience: "150",
-            includes: ["sound"],
+            duration: "90 min",
+            includes: ["sound", "Saxofonista extra"],
             other_cities: ["Arequipa"],
             travel_fee: "maybe",
         });

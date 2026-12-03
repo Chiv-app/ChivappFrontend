@@ -110,9 +110,12 @@ describe("ProfileDetailsCard", () => {
 
     it("no ofrece la ciudad propia como ciudad adicional", async () => {
         getProfile.mockResolvedValue(profile({ location_city: "Lima" }));
+        const user = userEvent.setup();
         render(<ProfileDetailsCard />);
 
-        await screen.findByRole("button", { name: "Arequipa" });
-        expect(screen.queryByRole("button", { name: "Lima" })).toBeNull();
+        const input = await screen.findByRole("combobox", { name: "Agregar otra ciudad" });
+        await user.click(input);
+        expect(await screen.findByRole("option", { name: /Arequipa/ })).toBeTruthy();
+        expect(screen.queryByRole("option", { name: /^Lima/ })).toBeNull();
     });
 });
