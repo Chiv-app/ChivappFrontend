@@ -74,6 +74,12 @@ export default function AdminMusiciansPage() {
         name: string;
         type: "approve" | "unpublish";
     } | null>(null);
+    const [moderateTarget, setModerateTarget] = useState<{
+        id: string;
+        name: string;
+        action: "unpublish" | "request_resubmit";
+    } | null>(null);
+    const [moderateReason, setModerateReason] = useState("");
     const [confirmBusy, setConfirmBusy] = useState(false);
     const rejectModal = useDisclosure();
 
@@ -170,18 +176,21 @@ export default function AdminMusiciansPage() {
     async function handleModerate(
         id: string,
         action: "unpublish" | "request_resubmit",
+        reasonText: string,
     ) {
         try {
             await moderateMusicianProfile(id, {
                 action,
-                reason: rejectionReason || null,
+                reason: reasonText.trim(),
             });
             addToast({
                 title: action === "unpublish" ? "Perfil despublicado" : "Reenvío solicitado",
+                description: "Se notificó al músico por correo y en la app.",
                 color: "warning",
             });
             setSelected(null);
-            setRejectionReason("");
+            setModerateTarget(null);
+            setModerateReason("");
             await load();
         } catch (err: unknown) {
             addToast({
@@ -349,13 +358,14 @@ export default function AdminMusiciansPage() {
                                             size="sm"
                                             color="warning"
                                             variant="flat"
-                                            onPress={() =>
-                                                setConfirmAction({
+                                            onPress={() => {
+                                                setModerateReason("");
+                                                setModerateTarget({
                                                     id: profile.id,
                                                     name: profile.stage_name || profile.user_fullname || "este perfil",
-                                                    type: "unpublish",
-                                                })
-                                            }
+                                                    action: "unpublish",
+                                                });
+                                            }}
                                         >
                                             Despublicar
                                         </Button>
@@ -487,7 +497,14 @@ export default function AdminMusiciansPage() {
                                                 size="sm"
                                                 color="warning"
                                                 variant="flat"
-                                                onPress={() => handleModerate(selected.id, "unpublish")}
+                                                onPress={() => {
+                                                    setModerateReason("");
+                                                    setModerateTarget({
+                                                        id: selected.id,
+                                                        name: selected.stage_name || selected.fullname || "este músico",
+                                                        action: "unpublish",
+                                                    });
+                                                }}
                                             >
                                                 Despublicar
                                             </Button>
@@ -495,7 +512,14 @@ export default function AdminMusiciansPage() {
                                                 size="sm"
                                                 color="secondary"
                                                 variant="flat"
-                                                onPress={() => handleModerate(selected.id, "request_resubmit")}
+                                                onPress={() => {
+                                                    setModerateReason("");
+                                                    setModerateTarget({
+                                                        id: selected.id,
+                                                        name: selected.stage_name || selected.fullname || "este músico",
+                                                        action: "request_resubmit",
+                                                    });
+                                                }}
                                             >
                                                 Pedir reenvío
                                             </Button>
@@ -516,53 +540,106 @@ export default function AdminMusiciansPage() {
                     <ModalHeader>Rechazar perfil</ModalHeader>
                     <ModalBody>
                         <Textarea
-                            label="Motivo del rechazo"
+                            label="Motivo del rechazo (obligatorio)"
+                            placeholder="Explica claramente qué debe corregir el músico..."
                             value={rejectionReason}
                             onValueChange={setRejectionReason}
                             variant="bordered"
+                            description="Mínimo 5 caracteres. El músico verá este motivo en su panel y correo."
                         />
                     </ModalBody>
                     <ModalFooter>
                         <Button variant="light" onPress={rejectModal.onClose}>
                             Cancelar
                         </Button>
-                        <Button color="danger" onPress={handleReject}>
+                        <Button color="danger" isDisabled={rejectionReason.trim().length < 5} onPress={handleReject}>
                             Rechazar perfil
                         </Button>
                     </ModalFooter>
                 </ModalContent>
             </Modal>
 
+            <Modal
+                closeButton={<ModalCloseButton aria-label="Cerrar" />}
+                isOpen={moderateTarget != null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setModerateTarget(null);
+                        setModerateReason("");
+                    }
+                }}
+            >
+                <ModalContent>
+                    <ModalHeader>
+                        {moderateTarget?.action === "unpublish"
+                            ? "Despublicar perfil de músico"
+                            : "Solicitar correcciones y reenvío"}
+                    </ModalHeader>
+                    <ModalBody className="gap-3">
+                        <p className="text-sm text-default-600">
+                            Se notificará por correo y en la app a{" "}
+                            <strong>{moderateTarget?.name}</strong> con el motivo indicado.
+                        </p>
+                        <Textarea
+                            label="Motivo (obligatorio)"
+                            placeholder="Ej. Foto de documento borrosa o información incompleta..."
+                            value={moderateReason}
+                            onValueChange={setModerateReason}
+                            variant="bordered"
+                            minRows={3}
+                            description="Mínimo 5 caracteres."
+                        />
+                    </ModalBody>
+                    <ModalFooter>
+                        <Button
+                            variant="light"
+                            onPress={() => {
+                                setModerateTarget(null);
+                                setModerateReason("");
+                            }}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            color={moderateTarget?.action === "unpublish" ? "warning" : "secondary"}
+                            isDisabled={moderateReason.trim().length < 5}
+                            isLoading={confirmBusy}
+                            onPress={async () => {
+                                if (!moderateTarget) return;
+                                setConfirmBusy(true);
+                                try {
+                                    await handleModerate(moderateTarget.id, moderateTarget.action, moderateReason);
+                                } catch {
+                                    // toast ya mostrado
+                                } finally {
+                                    setConfirmBusy(false);
+                                }
+                            }}
+                        >
+                            {moderateTarget?.action === "unpublish" ? "Despublicar" : "Solicitar reenvío"}
+                        </Button>
+                    </ModalFooter>
+                </ModalContent>
+            </Modal>
+
             <ConfirmDialog
-                isOpen={confirmAction != null}
+                isOpen={confirmAction != null && confirmAction.type === "approve"}
                 onOpenChange={(open) => {
                     if (!open) setConfirmAction(null);
                 }}
-                title={
-                    confirmAction?.type === "approve"
-                        ? "¿Aprobar perfil de músico?"
-                        : "¿Despublicar perfil de músico?"
-                }
-                description={
-                    confirmAction?.type === "approve"
-                        ? `El perfil de ${confirmAction.name} quedará publicado y visible en el directorio público.`
-                        : `El perfil de ${confirmAction?.name ?? "este músico"} dejará de aparecer en el directorio público.`
-                }
-                confirmLabel={confirmAction?.type === "approve" ? "Aprobar perfil" : "Despublicar"}
-                color={confirmAction?.type === "approve" ? "success" : "warning"}
+                title="¿Aprobar perfil de músico?"
+                description={`El perfil de ${confirmAction?.name ?? "este músico"} quedará publicado y visible en el directorio público.`}
+                confirmLabel="Aprobar perfil"
+                color="success"
                 isLoading={confirmBusy}
                 onConfirm={async () => {
                     if (!confirmAction) return;
                     setConfirmBusy(true);
                     try {
-                        if (confirmAction.type === "approve") {
-                            await handleApprove(confirmAction.id);
-                        } else {
-                            await handleModerate(confirmAction.id, "unpublish");
-                        }
+                        await handleApprove(confirmAction.id);
                         setConfirmAction(null);
                     } catch {
-                        // El toast ya fue emitido por handleApprove / handleModerate; mantener el diálogo o estado coherente
+                        // El toast ya fue emitido por handleApprove
                     } finally {
                         setConfirmBusy(false);
                     }

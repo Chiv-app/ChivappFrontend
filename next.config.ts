@@ -52,6 +52,12 @@ const googleAnalyticsSources = [
   "https://*.google-analytics.com",
   "https://*.analytics.google.com",
 ];
+// Microsoft Clarity (mapas de calor y sesiones anónimas, solo tras consentimiento de cookies).
+const claritySources = [
+  "https://www.clarity.ms",
+  "https://*.clarity.ms",
+  "https://c.bing.com",
+];
 // SDK de Facebook para "Conectar WhatsApp" (Embedded Signup): el flujo de Meta corre en una ventana de facebook.com.
 const facebookSources = ["https://connect.facebook.net", "https://www.facebook.com", "https://web.facebook.com"];
 const recaptchaSources = ["https://www.google.com/recaptcha/", "https://www.gstatic.com/recaptcha/"];
@@ -65,6 +71,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     ...(isProduction ? [] : ["'unsafe-eval'"]),
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...claritySources,
     ...recaptchaSources,
     ...facebookSources,
   ],
@@ -83,6 +90,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     ...uploadSources,
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...claritySources,
   ],
   "font-src": ["'self'", "data:", "https://*.mlstatic.com"],
   "connect-src": [
@@ -93,6 +101,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     "https://api.mercadolibre.com",
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...claritySources,
     ...facebookSources,
     ...(isProduction ? [] : ["ws:", "wss:", "http://localhost:*", "http://127.0.0.1:*"]),
   ],

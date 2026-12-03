@@ -1,8 +1,9 @@
 "use client";
 
 import RoleDashboardShell from "@/components/dashboard/role-dashboard-shell";
+import MusicianOnboardingOverlay from "@/components/layout/musician-onboarding-overlay";
+import MusicianProfileStatusBanner from "@/components/musician/musician-profile-status-banner";
 import { MUSICIAN_NAV } from "@/lib/dashboard-nav";
-import MusicianOnboardingOverlay from '@/components/layout/musician-onboarding-overlay';
 
 export default function MusicianLayoutClient({
     children,
@@ -15,6 +16,7 @@ export default function MusicianLayoutClient({
             profilePath="/musician/profile"
             navItems={MUSICIAN_NAV}
         >
+            <MusicianProfileStatusBanner />
             {children}
             <MusicianOnboardingOverlay />
         </RoleDashboardShell>

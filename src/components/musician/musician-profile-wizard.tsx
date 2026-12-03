@@ -666,8 +666,9 @@ export default function MusicianProfileWizard() {
             await refresh();
             await refreshValidation();
             addToast({
-                title: "¡Perfil verificado y publicado!",
-                description: "Tu perfil quedó verificado y publicado automáticamente.",
+                title: "Perfil enviado a revisión",
+                description:
+                    "Nuestro equipo validará tus datos y te notificará por correo y en la app apenas quede publicado.",
                 color: "success",
             });
         } catch (error) {
@@ -1615,11 +1616,51 @@ export default function MusicianProfileWizard() {
     const statusBadge: ProfileStatusPill =
         profile?.status === "published" && displayValidation.is_public
             ? { label: "Verificado · Público", color: "success" }
-            : profile?.status === "pending_review"
-              ? { label: "En revisión", color: "warning" }
-              : profile?.status === "rejected"
-                ? { label: "Requiere correcciones", color: "danger" }
-                : { label: "Borrador · Pendiente", color: "warning" };
+            : profile?.status === "published" && !displayValidation.is_public
+              ? { label: "Cuenta no verificada", color: "danger" }
+              : profile?.status === "pending_review"
+                ? { label: "En revisión", color: "warning" }
+                : profile?.status === "rejected"
+                  ? { label: "Requiere correcciones", color: "danger" }
+                  : profile?.status === "draft" && profile.rejection_reason
+                    ? { label: "Despublicado", color: "danger" }
+                    : { label: "Borrador · Pendiente", color: "warning" };
+
+    // Medidor de calidad del perfil (secciones opcionales de alto impacto para convertir más contrataciones)
+    const qualityItems: { key: string; label: string; done: boolean }[] = [
+        {
+            key: "repertoire",
+            label: "Repertorio",
+            done: Boolean(displayValidation.steps.find((s) => s.key === "repertoire")?.completed),
+        },
+        {
+            key: "media",
+            label: "Fotos y videos",
+            done: Boolean(displayValidation.steps.find((s) => s.key === "media")?.completed),
+        },
+        {
+            key: "social",
+            label: "Redes sociales",
+            done: Boolean(displayValidation.steps.find((s) => s.key === "social")?.completed),
+        },
+        {
+            key: "availability",
+            label: "Disponibilidad",
+            done: availability.length > 0,
+        },
+        {
+            key: "show",
+            label: "Detalles de tu show",
+            done: Boolean(
+                profile?.details &&
+                    Object.keys(profile.details as Record<string, unknown>).length > 0,
+            ),
+        },
+    ];
+    const qualityDoneCount = qualityItems.filter((item) => item.done).length;
+    const qualityPercent = Math.round(
+        ((displayValidation.can_submit ? 50 : 25) + (qualityDoneCount / qualityItems.length) * 50),
+    );
 
     const sectionTitle =
         activeSectionId === "show"
@@ -1803,22 +1844,68 @@ export default function MusicianProfileWizard() {
                     ) : undefined
                 }
                 sectionHeaderExtra={
-                    profile?.status === "rejected" && profile.rejection_reason ? (
-                        <div className="mt-3 rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
-                            <strong>Motivo de observación:</strong> {profile.rejection_reason}
-                        </div>
-                    ) : isWizardSection && isCurrentStepRequired && currentValidationStep && !currentValidationStep.completed && currentValidationStep.missing.length > 0 ? (
-                        <div className="mt-3 rounded-2xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 flex flex-wrap items-center gap-2">
-                            <span className="text-xs font-semibold text-warning-text">
-                                Pendiente en esta sección:
-                            </span>
-                            {currentValidationStep.missing.map((field) => (
-                                <Chip key={field} size="sm" color="warning" variant="flat">
-                                    {labelProfileField(field)}
-                                </Chip>
-                            ))}
-                        </div>
-                    ) : null
+                    <div className="mt-3 space-y-2.5">
+                        {profile?.status === "rejected" && profile.rejection_reason ? (
+                            <div className="rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
+                                <strong>Motivo de observación:</strong> {profile.rejection_reason}
+                            </div>
+                        ) : profile?.status === "draft" && profile.rejection_reason ? (
+                            <div className="rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
+                                <strong>Perfil despublicado:</strong> {profile.rejection_reason}
+                            </div>
+                        ) : profile?.status === "published" && !displayValidation.is_public ? (
+                            <div className="rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
+                                <strong>Cuenta no verificada:</strong> tu perfil no aparece en el directorio mientras la verificación de tu cuenta esté removida.
+                            </div>
+                        ) : null}
+
+                        {isWizardSection && isCurrentStepRequired && currentValidationStep && !currentValidationStep.completed && currentValidationStep.missing.length > 0 ? (
+                            <div className="rounded-2xl border border-warning/35 bg-warning/10 px-3.5 py-2.5 flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-semibold text-warning-text">
+                                    Pendiente en esta sección:
+                                </span>
+                                {currentValidationStep.missing.map((field) => (
+                                    <Chip key={field} size="sm" color="warning" variant="flat">
+                                        {labelProfileField(field)}
+                                    </Chip>
+                                ))}
+                            </div>
+                        ) : null}
+
+                        {qualityPercent < 100 ? (
+                            <div className="rounded-2xl border border-default-200/80 bg-default-50/70 px-3.5 py-2.5">
+                                <div className="flex items-center justify-between gap-2 text-xs">
+                                    <span className="font-semibold text-foreground">
+                                        Calidad del perfil · {qualityPercent}%
+                                    </span>
+                                    <span className="text-default-500">
+                                        Completa los opcionales para recibir más cotizaciones
+                                    </span>
+                                </div>
+                                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-default-200">
+                                    <div
+                                        className="h-full rounded-full bg-primary transition-[width] duration-300"
+                                        style={{ width: `${qualityPercent}%` }}
+                                    />
+                                </div>
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                    {qualityItems
+                                        .filter((item) => !item.done)
+                                        .map((item) => (
+                                            <button
+                                                key={item.key}
+                                                type="button"
+                                                onClick={() => handleSelectSection(item.key)}
+                                                className="inline-flex items-center gap-1 rounded-full border border-default-200 bg-background px-2.5 py-1 text-[11px] font-medium text-default-600 transition-colors hover:border-primary hover:text-primary"
+                                            >
+                                                <Icon icon="material-symbols:add" width={13} aria-hidden="true" />
+                                                {item.label}
+                                            </button>
+                                        ))}
+                                </div>
+                            </div>
+                        ) : null}
+                    </div>
                 }
                 footer={
                     isWizardSection ? (

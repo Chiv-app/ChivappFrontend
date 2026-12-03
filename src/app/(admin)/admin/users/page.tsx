@@ -5,6 +5,11 @@ import {
     Button,
     Chip,
     Input,
+    Modal,
+    ModalBody,
+    ModalContent,
+    ModalFooter,
+    ModalHeader,
     Select,
     SelectItem,
     Switch,
@@ -14,10 +19,12 @@ import {
     TableColumn,
     TableHeader,
     TableRow,
+    Textarea,
     addToast,
 } from "@heroui/react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { formatDateTime } from "@/lib/date-utils";
 import { getAdminUsers, updateAdminUser } from "@/lib/admin";
 import { UI } from "@/lib/ui-classes";
@@ -41,6 +48,8 @@ export default function AdminUsersPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [busyId, setBusyId] = useState<string | null>(null);
     const [suspendTarget, setSuspendTarget] = useState<AdminUserOut | null>(null);
+    const [unverifyTarget, setUnverifyTarget] = useState<AdminUserOut | null>(null);
+    const [unverifyReason, setUnverifyReason] = useState("");
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -98,7 +107,7 @@ export default function AdminUsersPage() {
 
     async function patchUser(
         userId: string,
-        payload: { is_verified?: boolean; is_active?: boolean },
+        payload: { is_verified?: boolean; is_active?: boolean; reason?: string | null },
     ) {
         setBusyId(userId);
         try {
@@ -233,9 +242,14 @@ export default function AdminUsersPage() {
                                             aria-label={`Verificar a ${user.fullname || user.email}`}
                                             isSelected={Boolean(user.is_verified)}
                                             isDisabled={busyId === user.id || user.role === "admin"}
-                                            onValueChange={(value) =>
-                                                patchUser(user.id, { is_verified: value })
-                                            }
+                                            onValueChange={(value) => {
+                                                if (!value) {
+                                                    setUnverifyReason("");
+                                                    setUnverifyTarget(user);
+                                                } else {
+                                                    void patchUser(user.id, { is_verified: true });
+                                                }
+                                            }}
                                         />
                                     </TableCell>
                                     <TableCell>
@@ -314,6 +328,64 @@ export default function AdminUsersPage() {
                     setSuspendTarget(null);
                 }}
             />
+
+            <Modal
+                closeButton={<ModalCloseButton aria-label="Cerrar" />}
+                isOpen={unverifyTarget != null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setUnverifyTarget(null);
+                        setUnverifyReason("");
+                    }
+                }}
+            >
+                <ModalContent>
+                    <ModalHeader>Retirar verificación de cuenta</ModalHeader>
+                    <ModalBody className="gap-3">
+                        <p className="text-sm text-default-600">
+                            Se notificará por correo y en la app a{" "}
+                            <strong>{unverifyTarget?.fullname || unverifyTarget?.email}</strong> que
+                            su verificación fue removida y su perfil dejará de ser visible.
+                        </p>
+                        <Textarea
+                            label="Motivo (obligatorio)"
+                            placeholder="Ej. El documento de identidad no coincide o está ilegible..."
+                            value={unverifyReason}
+                            onValueChange={setUnverifyReason}
+                            variant="bordered"
+                            minRows={3}
+                            description="Mínimo 5 caracteres. El usuario verá este motivo."
+                        />
+                    </ModalBody>
+                    <ModalFooter>
+                        <Button
+                            variant="light"
+                            onPress={() => {
+                                setUnverifyTarget(null);
+                                setUnverifyReason("");
+                            }}
+                        >
+                            Cancelar
+                        </Button>
+                        <Button
+                            color="danger"
+                            isDisabled={unverifyReason.trim().length < 5}
+                            isLoading={busyId != null && busyId === unverifyTarget?.id}
+                            onPress={async () => {
+                                if (!unverifyTarget) return;
+                                await patchUser(unverifyTarget.id, {
+                                    is_verified: false,
+                                    reason: unverifyReason.trim(),
+                                });
+                                setUnverifyTarget(null);
+                                setUnverifyReason("");
+                            }}
+                        >
+                            Retirar verificación
+                        </Button>
+                    </ModalFooter>
+                </ModalContent>
+            </Modal>
         </div>
     );
 }

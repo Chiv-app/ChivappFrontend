@@ -39,6 +39,7 @@ export type AdminUserOut = Omit<
 export type AdminUserUpdate = {
     is_verified?: boolean | null;
     is_active?: boolean | null;
+    reason?: string | null;
 };
 
 export type AdminActivityItem = {

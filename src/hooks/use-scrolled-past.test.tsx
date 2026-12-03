@@ -38,6 +38,7 @@ describe("isScrollRevealRoute", () => {
     it("aplica al perfil público y a la vista previa de la guía", () => {
         expect(isScrollRevealRoute("/musicians/grupo-aurora")).toBe(true);
         expect(isScrollRevealRoute("/musicians/grupo-aurora/")).toBe(true);
+        expect(isScrollRevealRoute("/mariachi-america-ayacucho")).toBe(true);
         expect(isScrollRevealRoute("/musician/onboarding/preview")).toBe(true);
     });
 

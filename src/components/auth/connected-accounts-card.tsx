@@ -21,6 +21,8 @@ type SocialProvider = keyof typeof PROVIDER_META;
 const OAUTH_LINK_ERROR_MESSAGES: Record<string, string> = {
     account_already_linked:
         "Esta cuenta social ya está vinculada a otro usuario.",
+    other_provider_already_linked:
+        "Tu cuenta ya tiene otro proveedor social vinculado. Solo puedes mantener uno activo a la vez.",
     session_required:
         "Tu sesión expiró antes de completar la vinculación. Inicia sesión e inténtalo de nuevo.",
     access_denied: "Cancelaste la vinculación con tu cuenta social.",
@@ -125,19 +127,29 @@ export default function ConnectedAccountsCard() {
         }
     }
 
+    const linkedProviders: SocialProvider[] = data
+        ? (["google", "facebook"] as const).filter((provider) =>
+              Boolean(data.accounts.find((item) => item.provider === provider)?.linked),
+          )
+        : [];
+    const visibleProviders: readonly SocialProvider[] =
+        linkedProviders.length > 0 ? linkedProviders : (["google", "facebook"] as const);
+
     return (
         <Card className="border border-default-200/70 shadow-soft">
             <CardHeader className="flex flex-col items-start gap-1 px-6 pt-6">
                 <h2 className="text-lg font-bold text-foreground">Cuentas conectadas</h2>
                 <p className="text-sm text-default-500">
-                    Vincula Google o Facebook para iniciar sesión más rápido.
+                    {linkedProviders.length > 0
+                        ? "Tu cuenta ya tiene acceso rápido configurado."
+                        : "Vincula Google o Facebook para iniciar sesión más rápido."}
                 </p>
             </CardHeader>
             <CardBody className="gap-3 px-6 pb-6">
                 {loading || !data ? (
                     <div className="h-20 rounded-2xl bg-default-100 animate-pulse" />
                 ) : (
-                    (["google", "facebook"] as const).map((provider) => {
+                    visibleProviders.map((provider) => {
                         const meta = PROVIDER_META[provider];
                         const account = data.accounts.find((item) => item.provider === provider);
                         const linked = Boolean(account?.linked);

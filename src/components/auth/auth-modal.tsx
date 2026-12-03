@@ -32,23 +32,23 @@ const AUTH_HEADLINES: Array<{
     tail: string;
 }> = [
     {
-        lines: ["Encuentra la", "música"],
+        lines: ["Encuentra la música"],
         highlight: "perfecta",
         tail: "para tu evento",
     },
     {
-        lines: ["Contrata músicos", "y agrupaciones"],
-        highlight: "verificadas",
+        lines: ["Contrata músicos"],
+        highlight: "verificados",
         tail: "en todo el Perú",
     },
     {
-        lines: ["Mariachis, bandas", "y DJs"],
-        highlight: "en vivo",
+        lines: ["Bandas, mariachis"],
+        highlight: "y DJs en vivo",
         tail: "con pago protegido",
     },
     {
-        lines: ["Cotiza en minutos", "y asegura tu"],
-        highlight: "presentación",
+        lines: ["Cotiza en minutos"],
+        highlight: "y asegura tu show",
         tail: "con contrato digital",
     },
 ];
@@ -68,15 +68,15 @@ function RotatingAuthHeadline() {
     const current = AUTH_HEADLINES[index];
 
     return (
-        <div className="min-h-[196px] flex items-center mb-5">
+        <div className="h-[144px] flex items-center mb-4 overflow-hidden">
             <AnimatePresence mode="wait" initial={false}>
                 <motion.h2
                     key={index}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
-                    transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-[2.45rem] font-extrabold leading-[1.12] text-white tracking-tight flex flex-col gap-1"
+                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
+                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
+                    className="text-[1.95rem] lg:text-[2.15rem] font-extrabold leading-[1.14] text-white tracking-tight flex flex-col gap-0.5"
                 >
                     {current.lines.map((line) => (
                         <span key={line}>{line}</span>
@@ -137,35 +137,25 @@ export default function AuthModal({
                                     </p>
                                 </div>
 
-                                <div className="relative z-10 mt-10 bg-[#131F33]/90 border border-white/10 rounded-2xl p-4 backdrop-blur-md">
-                                    <div className="flex items-center justify-between gap-2 mb-3">
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-white/85">
-                                            <Icon icon="lucide:shield-check" className="text-cyan-400 text-base shrink-0" />
-                                            Integraciones oficiales
-                                        </span>
-                                        <span className="text-[11px] font-bold text-cyan-400 bg-cyan-400/10 border border-cyan-400/20 px-2 py-0.5 rounded-full">
-                                            100% seguro
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-4 pt-0.5">
-                                        <Icon
-                                            icon="thesvg-color:mercado-pago"
-                                            height={22}
-                                            role="img"
-                                            aria-label="Mercado Pago"
-                                        />
-                                        <Icon
-                                            icon="logos:google-calendar"
-                                            height={20}
-                                            role="img"
-                                            aria-label="Google Calendar"
-                                        />
-                                        <Icon
-                                            icon="logos:whatsapp-icon"
-                                            height={22}
-                                            role="img"
-                                            aria-label="WhatsApp"
-                                        />
+                                <div className="relative z-10 mt-8 border-t border-white/10 pt-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5">
+                                        {[
+                                            { icon: "thesvg-color:mercado-pago", label: "Mercado Pago", height: 18 },
+                                            { icon: "logos:google-calendar", label: "Calendar", height: 17 },
+                                            { icon: "logos:whatsapp-icon", label: "WhatsApp", height: 18 },
+                                        ].map((item) => (
+                                            <div key={item.label} className="inline-flex items-center gap-2 text-white/75">
+                                                <Icon
+                                                    icon={item.icon}
+                                                    height={item.height}
+                                                    role="img"
+                                                    aria-hidden="true"
+                                                />
+                                                <span className="text-[11px] font-medium tracking-tight text-white/75">
+                                                    {item.label}
+                                                </span>
+                                            </div>
+                                        ))}
                                     </div>
                                 </div>
                             </div>

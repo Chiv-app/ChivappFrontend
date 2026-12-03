@@ -1,5 +1,6 @@
 /** Human-readable labels for profile validation missing-field keys. */
 export const PROFILE_FIELD_LABELS: Record<string, string> = {
+    email_verified: "Verificación de correo electrónico",
     username: "Nombre de usuario",
     fullname: "Nombre completo",
     stage_name: "Nombre artístico",

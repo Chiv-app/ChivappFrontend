@@ -33,6 +33,9 @@ vi.mock("@/lib/profiles", () => ({
 }));
 
 vi.mock("@/lib/uploads", () => ({ uploadFile: upload }));
+vi.mock("@/components/auth/connected-accounts-card", () => ({
+    default: () => <div data-testid="connected-accounts-card">Cuentas conectadas</div>,
+}));
 
 vi.mock("@heroui/react", async (importOriginal) => {
     const actual = await importOriginal<typeof import("@heroui/react")>();

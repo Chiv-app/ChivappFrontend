@@ -1769,7 +1769,7 @@ export default function MusicianGuidedOnboarding() {
                             isMember ? "Revisa y finaliza" : "Revisa y envía",
                             isMember
                                 ? "Tu perfil de integrante queda activo al instante, sin esperar revisión."
-                                : "Confirma tus datos para verificar y publicar tu perfil automáticamente.",
+                                : "Confirma tus datos para enviar tu perfil a revisión. Te avisaremos apenas quede publicado.",
                         )}
                         {skipped > 0 ? (
                             <p className="flex items-start gap-2 rounded-xl bg-primary/10 p-3 text-sm text-primary-text">
@@ -1849,12 +1849,12 @@ export default function MusicianGuidedOnboarding() {
                         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-success/15 text-success-text">
                             <Icon icon="material-symbols:check" width={40} aria-hidden="true" />
                         </span>
-                        {title("Perfil enviado", "Tu perfil ya quedó verificado y publicado automáticamente en el directorio.")}
+                        {title("Perfil enviado a revisión", "Nuestro equipo revisará tu documento y datos. Te avisaremos por correo y en la app apenas quede publicado.")}
                         <ol className="grid w-full max-w-sm gap-3 text-left text-sm">
                             {[
-                                ["mdi:account-check-outline", "Perfil verificado", "Tus datos obligatorios están completos y tu cuenta ya está activa."],
-                                ["mdi:bell-outline", "Visible en el directorio", "Los contratistas ya pueden encontrar tu perfil y enviarte solicitudes."],
-                                ["mdi:inbox-arrow-down-outline", "Recibes solicitudes", "Gestiona contratas, links de pago y agenda desde tu panel."],
+                                ["mdi:shield-search", "Revisión de identidad", "Validamos tu documento y datos principales para proteger a músicos y contratistas."],
+                                ["mdi:bell-outline", "Te avisamos al aprobarlo", "Recibirás una notificación en la app y por correo apenas tu perfil quede público."],
+                                ["mdi:inbox-arrow-down-outline", "Recibes solicitudes", "Una vez aprobado, aparecerás en el directorio y podrás gestionar contratas y pagos."],
                             ].map(([icon, heading, text]) => (
                                 <li key={heading} className="flex items-start gap-3">
                                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-text">
@@ -1867,6 +1867,20 @@ export default function MusicianGuidedOnboarding() {
                                 </li>
                             ))}
                         </ol>
+                        <div className="w-full text-left flex flex-col gap-4 pt-2">
+                            <div className="space-y-1">
+                                <h2 className="text-base font-bold text-foreground">
+                                    Activa tus integraciones (opcional)
+                                </h2>
+                                <p className="text-sm text-default-500">
+                                    Conecta Google Calendar para sincronizar tus eventos y vincula tu cuenta para entrar más rápido.
+                                </p>
+                            </div>
+                            <CalendarConnectionCard />
+                            <Suspense fallback={null}>
+                                <ConnectedAccountsCard />
+                            </Suspense>
+                        </div>
                     </div>
                 );
             default:

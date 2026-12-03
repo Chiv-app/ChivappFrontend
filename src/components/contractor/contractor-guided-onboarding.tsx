@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button, Input, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
 import AppLogo from "@/components/layout/app-logo";
 import { CameraCaptureModal } from "@/components/ui/camera-capture-modal";
 import ChoiceChip from "@/components/ui/choice-chip";
@@ -558,7 +559,7 @@ export default function ContractorGuidedOnboarding() {
             }
             case "enviado":
                 return (
-                    <div className="grid justify-items-center gap-5 text-center">
+                    <div className="grid justify-items-center gap-6 text-center">
                         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-success/15 text-success-text motion-safe:animate-appearance-in">
                             <Icon icon="material-symbols:check" width={40} aria-hidden="true" />
                         </span>
@@ -567,6 +568,19 @@ export default function ContractorGuidedOnboarding() {
                                 Perfil enviado
                             </h1>
                             <p className="mx-auto mt-2.5 max-w-[42ch] text-default-500">Tu perfil de contratista ya quedó verificado y activo automáticamente.</p>
+                        </div>
+                        <div className="w-full text-left flex flex-col gap-3 pt-1">
+                            <div className="space-y-1">
+                                <h2 className="text-base font-bold text-foreground">
+                                    Acceso rápido (opcional)
+                                </h2>
+                                <p className="text-sm text-default-500">
+                                    Vincula tu cuenta social para iniciar sesión más rápido en tus próximas reservas.
+                                </p>
+                            </div>
+                            <Suspense fallback={null}>
+                                <ConnectedAccountsCard />
+                            </Suspense>
                         </div>
                     </div>
                 );

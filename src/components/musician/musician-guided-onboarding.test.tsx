@@ -232,7 +232,7 @@ describe("MusicianGuidedOnboarding", () => {
         await user.click(screen.getByRole("button", { name: "Enviar a revisión" }));
 
         await waitFor(() => expect(submitProfile).toHaveBeenCalledTimes(1));
-        expect(await screen.findByRole("heading", { name: "Perfil enviado" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Perfil enviado a revisión" })).toBeTruthy();
         expect(refreshMock).toHaveBeenCalled();
     });
 
@@ -299,7 +299,7 @@ describe("MusicianGuidedOnboarding", () => {
         expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: /documento|firma/i })).toBeNull();
         await user.click(screen.getByRole("button", { name: "Enviar a revisión" }));
-        expect(await screen.findByRole("heading", { name: "Perfil enviado" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Perfil enviado a revisión" })).toBeTruthy();
 
         await user.click(screen.getByRole("button", { name: "Ir a mi panel" }));
         expect(window.localStorage.getItem("chivapp:active-musician-profile")).toBeNull();

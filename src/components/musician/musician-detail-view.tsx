@@ -26,7 +26,6 @@ import { useVideoPlayback } from "@/hooks/use-video-playback";
 import { useCancellationPolicy } from "@/hooks/use-cancellation-policy";
 import { formatCancellationSummaryShort } from "@/lib/cancellation-policy";
 import { getVisibleMusicianPrices } from "@/lib/musician-pricing";
-import { profileBadge } from "@/lib/profile-details";
 import {
     getVideoEmbedUrl,
     getYoutubeThumbnailUrl,
@@ -337,12 +336,12 @@ export default function MusicianDetailView({
                                 ? showreelUrl
                                     ? "grid-cols-1 lg:grid-cols-2 min-h-[60vh] lg:min-h-[75vh]"
                                     : "grid-cols-1 min-h-[50vh] lg:min-h-[65vh]"
-                                : `min-h-[64dvh] lg:min-h-[82dvh] ${
-                                      showreelUrl ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"
-                                  }`
+                                : showreelUrl
+                                  ? "h-[100dvh] grid-cols-1 grid-rows-[58fr_42fr] lg:grid-cols-2 lg:grid-rows-1"
+                                  : "min-h-[100dvh] grid-cols-1"
                         }`}
                     >
-                        <div className="relative min-h-[46vh] lg:min-h-full overflow-hidden group bg-default-900">
+                        <div className="relative min-h-0 h-full overflow-hidden group bg-default-900">
                             {musician.image ? (
                                 <Image
                                     src={musician.image}
@@ -359,8 +358,14 @@ export default function MusicianDetailView({
                             )}
                             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/20" />
 
-                            {/* Fijo, apilado justo encima del botón de ayuda (que está a 6/7/10 rem del borde). */}
-                            <div className="fixed right-4 sm:right-6 z-40 bottom-[calc(var(--cookie-h,0px)+13.75rem)] sm:bottom-[calc(var(--cookie-h,0px)+10.75rem)] lg:bottom-[calc(var(--cookie-h,0px)+9.75rem)]">
+                            {/* Fijo, apilado justo encima del botón de ayuda; en vista pública aparece solo al hacer scroll. */}
+                            <div
+                                className={`fixed right-4 sm:right-6 z-40 bottom-[calc(var(--cookie-h,0px)+13.75rem)] sm:bottom-[calc(var(--cookie-h,0px)+10.75rem)] lg:bottom-[calc(var(--cookie-h,0px)+9.75rem)] transition-[opacity,transform,visibility] duration-300 motion-reduce:transition-none ${
+                                    !isOwner && !isCtaRevealed
+                                        ? "pointer-events-none invisible translate-y-4 opacity-0"
+                                        : ""
+                                }`}
+                            >
                                 <ShareProfileButton
                                     musicianId={musician.id}
                                     slug={musician.slug}
@@ -370,26 +375,11 @@ export default function MusicianDetailView({
                             </div>
 
                             <div className="absolute bottom-0 left-0 p-6 sm:p-10 lg:p-14 w-full">
-                                <div className="flex flex-wrap items-center gap-3 mb-4">
-                                    {musician.verified ? (
+                                {musician.verified ? (
+                                    <div className="flex flex-wrap items-center gap-3 mb-4">
                                         <VerifiedBadge size="md" variant="overlay" />
-                                    ) : null}
-                                    {musician.genre ? (
-                                        <span className="inline-flex items-center rounded-full border border-white/35 bg-black/55 px-3 py-1 text-xs font-bold uppercase tracking-widest text-white shadow-sm backdrop-blur-md">
-                                            {musician.genre}
-                                        </span>
-                                    ) : null}
-                                    {musician.profileType ? (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/35 bg-black/55 px-3 py-1 text-xs font-bold text-white shadow-sm backdrop-blur-md">
-                                            <Icon
-                                                icon={musician.profileType === "group" ? "mdi:account-group-outline" : "mdi:account-music-outline"}
-                                                width={14}
-                                                aria-hidden="true"
-                                            />
-                                            {profileBadge(musician.profileType, musician.groupSize)}
-                                        </span>
-                                    ) : null}
-                                </div>
+                                    </div>
+                                ) : null}
                                 <h1 data-preview="name" className="text-4xl sm:text-5xl lg:text-7xl font-bold text-white leading-[0.95] tracking-tight mb-4 max-w-3xl text-balance drop-shadow-[0_2px_24px_rgba(0,0,0,0.85)]">
                                     {musician.name}
                                 </h1>
@@ -402,7 +392,7 @@ export default function MusicianDetailView({
                         </div>
 
                         {showreelUrl ? (
-                            <div className="relative min-h-[34vh] lg:min-h-full overflow-hidden flex flex-col justify-center items-center border-t lg:border-t-0 lg:border-l border-default-200/70 bg-default-900">
+                            <div className="relative min-h-0 h-full overflow-hidden flex flex-col justify-center items-center border-t lg:border-t-0 lg:border-l border-default-200/70 bg-default-900">
                                 {showreelThumb ? (
                                     <Image
                                         src={showreelThumb}
