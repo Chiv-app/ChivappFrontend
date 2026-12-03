@@ -289,8 +289,37 @@ export function updateAdminPaymentInstructions(payload: {
 export type AdminAssistantLimits = {
     monthly_ai_calls_per_musician: number;
     monthly_audio_per_musician: number;
+    monthly_sim_calls_per_musician: number;
+    max_messages_per_contact_per_hour: number;
     daily_ai_calls_global: number;
     global_calls_today: number;
+};
+
+export type AdminMusicianAssistantRow = {
+    user_id: string;
+    fullname: string;
+    email: string;
+    stage_name: string | null;
+    whatsapp_connected: boolean;
+    ai_calls_used: number;
+    ai_calls_limit: number;
+    audio_used: number;
+    audio_limit: number;
+    sim_calls_used: number;
+    sim_calls_limit: number;
+    ai_calls_limit_override: number | null;
+    audio_limit_override: number | null;
+    sim_calls_limit_override: number | null;
+    admin_paused: boolean;
+    admin_pause_reason: string | null;
+};
+
+export type AdminMusicianAssistantOverridePayload = {
+    ai_calls_limit_override?: number | null;
+    audio_limit_override?: number | null;
+    sim_calls_limit_override?: number | null;
+    admin_paused?: boolean;
+    admin_pause_reason?: string | null;
 };
 
 export function getAdminAssistantLimits() {
@@ -301,6 +330,22 @@ export function updateAdminAssistantLimits(
     payload: Omit<AdminAssistantLimits, "global_calls_today">,
 ) {
     return apiFetch<AdminAssistantLimits>("/admin/assistant-limits", {
+        method: "PUT",
+        body: JSON.stringify(payload),
+    });
+}
+
+export function listAdminAssistantMusicians(q?: string) {
+    return apiFetch<AdminMusicianAssistantRow[]>(
+        `/admin/assistant-musicians${toQuery({ q: q?.trim() || undefined, limit: 100 })}`,
+    );
+}
+
+export function updateAdminAssistantMusician(
+    userId: string,
+    payload: AdminMusicianAssistantOverridePayload,
+) {
+    return apiFetch<AdminMusicianAssistantRow>(`/admin/assistant-musicians/${userId}`, {
         method: "PUT",
         body: JSON.stringify(payload),
     });

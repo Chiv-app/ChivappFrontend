@@ -90,11 +90,13 @@ function TeachEditor({
   initialAnswer,
   profileId,
   onClose,
+  onLearned,
 }: {
   initialQuestion: string;
   initialAnswer: string;
   profileId: string | null;
   onClose: () => void;
+  onLearned?: (question: string) => void;
 }) {
   const [question, setQuestion] = useState(
     initialQuestion.slice(0, MAX_QUESTION),
@@ -106,14 +108,15 @@ function TeachEditor({
   const valid =
     question.trim().length >= MIN_TEXT && answer.trim().length >= MIN_TEXT;
 
-  const save = async () => {
+  const save = async (retest: boolean) => {
     if (!valid) return;
     setSaving(true);
     setError(null);
+    const trimmedQuestion = question.trim();
     try {
       await createAssistantKnowledge(
         {
-          question: question.trim(),
+          question: trimmedQuestion,
           answer: answer.trim(),
           source: "conversacion",
         },
@@ -121,10 +124,15 @@ function TeachEditor({
       );
       addToast({
         title: "Listo, tu asistente aprendió esta respuesta",
-        description: "La verás en «Lo que sabe».",
+        description: retest
+          ? "Probando nuevamente con el simulador..."
+          : "La verás en «Lo que sabe».",
         color: "success",
       });
       onClose();
+      if (retest && onLearned) {
+        onLearned(trimmedQuestion);
+      }
     } catch (err: unknown) {
       // El motivo del 422 viene en español: se muestra tal cual.
       setError(errorText(err, "No se pudo guardar la respuesta."));
@@ -154,15 +162,37 @@ function TeachEditor({
       />
       {error && <InlineNotice>{error}</InlineNotice>}
       <div className="flex flex-wrap gap-2">
-        <Button
-          size="sm"
-          color="primary"
-          isLoading={saving}
-          isDisabled={!valid}
-          onPress={() => void save()}
-        >
-          Guardar respuesta
-        </Button>
+        {onLearned ? (
+          <>
+            <Button
+              size="sm"
+              color="primary"
+              isLoading={saving}
+              isDisabled={!valid}
+              onPress={() => void save(true)}
+            >
+              Guardar y volver a probar
+            </Button>
+            <Button
+              size="sm"
+              variant="flat"
+              isDisabled={saving || !valid}
+              onPress={() => void save(false)}
+            >
+              Solo guardar
+            </Button>
+          </>
+        ) : (
+          <Button
+            size="sm"
+            color="primary"
+            isLoading={saving}
+            isDisabled={!valid}
+            onPress={() => void save(false)}
+          >
+            Guardar respuesta
+          </Button>
+        )}
         <Button size="sm" variant="light" isDisabled={saving} onPress={onClose}>
           Cancelar
         </Button>
@@ -172,36 +202,46 @@ function TeachEditor({
 }
 
 /**
- * Botones bajo un mensaje del asistente que trae `trace`: explicar de dónde salió la respuesta y enseñarla.
- * No muestra nada si el mensaje no es del asistente o respondió el motor por reglas (sin `trace`).
+ * Botones bajo un mensaje del asistente: explicar de dónde salió la respuesta (`trace`) y enseñarla o corregirla.
+ * Por defecto no muestra nada si el mensaje no trae `trace`, salvo que `allowCorrectWithoutTrace` esté activo (Simulador).
  */
 export default function AssistantMessageTools({
   message,
   previousClientText,
   profileId,
+  allowCorrectWithoutTrace = false,
+  onLearned,
 }: {
   message: AssistantMessageItem;
   /** Último mensaje del cliente antes de esta respuesta. */
   previousClientText: string | null;
   profileId: string | null;
+  /** Permite mostrar «Corregir respuesta» incluso cuando respondió el motor por reglas (sin `trace`). */
+  allowCorrectWithoutTrace?: boolean;
+  /** Si se provee, permite guardar la corrección y reenviar la pregunta al simulador al instante. */
+  onLearned?: (question: string) => void;
 }) {
   const [showWhy, setShowWhy] = useState(false);
   const [teaching, setTeaching] = useState(false);
 
-  if (message.sender !== "assistant" || !message.trace) return null;
+  if (message.sender !== "assistant") return null;
+  if (!message.trace && !allowCorrectWithoutTrace) return null;
+  if (!message.trace && !previousClientText) return null;
 
   return (
     <div className="mt-2 flex flex-col gap-2 text-foreground">
       <div className="flex flex-wrap gap-1.5">
-        <Button
-          size="sm"
-          variant="flat"
-          className="h-7 min-w-0 px-2.5 text-[11px]"
-          aria-expanded={showWhy}
-          onPress={() => setShowWhy((v) => !v)}
-        >
-          ¿Por qué respondió esto?
-        </Button>
+        {message.trace && (
+          <Button
+            size="sm"
+            variant="flat"
+            className="h-7 min-w-0 px-2.5 text-[11px]"
+            aria-expanded={showWhy}
+            onPress={() => setShowWhy((v) => !v)}
+          >
+            ¿Por qué respondió esto?
+          </Button>
+        )}
         <Button
           size="sm"
           variant="flat"
@@ -210,16 +250,19 @@ export default function AssistantMessageTools({
           isDisabled={!previousClientText}
           onPress={() => setTeaching((v) => !v)}
         >
-          Enseñarle esta respuesta
+          {allowCorrectWithoutTrace
+            ? "Corregir respuesta"
+            : "Enseñarle esta respuesta"}
         </Button>
       </div>
-      {showWhy && <TraceDetails trace={message.trace} />}
+      {showWhy && message.trace && <TraceDetails trace={message.trace} />}
       {teaching && previousClientText && (
         <TeachEditor
           initialQuestion={previousClientText}
           initialAnswer={message.text}
           profileId={profileId}
           onClose={() => setTeaching(false)}
+          onLearned={onLearned}
         />
       )}
     </div>

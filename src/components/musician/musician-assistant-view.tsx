@@ -34,6 +34,7 @@ import {
   listAssistantConversations,
   listAssistantPending,
   sendManualAssistantReply,
+  blockAssistantContact,
   updateAssistantConversationStatus,
   type AssistantPackageItem,
   type AssistantPendingQuestion,
@@ -183,6 +184,13 @@ export default function MusicianAssistantView() {
   const [simInput, setSimInput] = useState("");
   const [simSending, setSimSending] = useState(false);
   const simSendingRef = useRef(false);
+  const [runningBatch, setRunningBatch] = useState(false);
+  const [batchProgress, setBatchProgress] = useState(0);
+  const [batchSummary, setBatchSummary] = useState<{
+    total: number;
+    handled: number;
+    escalated: number;
+  } | null>(null);
   const [simQuoteSummary, setSimQuoteSummary] = useState<string | null>(null);
   const [simBookingUrl, setSimBookingUrl] = useState<string | null>(null);
   const [isRecordingSim, setIsRecordingSim] = useState(false);
@@ -205,6 +213,8 @@ export default function MusicianAssistantView() {
   const [waIgnoreMembers, setWaIgnoreMembers] = useState(false);
   const [waIgnorePersonal, setWaIgnorePersonal] = useState(true);
   const [waIgnoredPhonesText, setWaIgnoredPhonesText] = useState("");
+  const contactFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [blockingContactId, setBlockingContactId] = useState<string | null>(null);
 
   // --- Estado de Conversaciones ---
   const [conversations, setConversations] = useState<
@@ -475,6 +485,99 @@ export default function MusicianAssistantView() {
     }
   };
 
+  const TOUGH_CLIENT_SCENARIOS = [
+    {
+      id: "birthday",
+      label: "💬 Cumpleaños sáb 9pm",
+      prompt:
+        "Hola, cuánto me cuesta una serenata de cumpleaños para este sábado a las 9pm",
+    },
+    {
+      id: "haggle",
+      label: "🤝 Regateo",
+      prompt: "¿Me puedes hacer un descuentito por favor?",
+    },
+    {
+      id: "availability",
+      label: "📅 Fecha ocupada",
+      prompt: "¿Están libres mañana a las 8pm para una sorpresa rápida?",
+    },
+    {
+      id: "special_song",
+      label: "🎵 Canción especial",
+      prompt:
+        "¿Pueden tocar una canción especial que le gusta a mi mamá aunque no esté en su repertorio?",
+    },
+    {
+      id: "address_link",
+      label: "📍 Dirección y link",
+      prompt: "Será en Av. Mariscal Cáceres 820, Huamanga. Soy Carlos Pérez",
+    },
+  ] as const;
+
+  const handleRunToughClients = async () => {
+    if (simSendingRef.current || runningBatch) return;
+    simSendingRef.current = true;
+    setSimSending(true);
+    setRunningBatch(true);
+    setBatchProgress(0);
+    setBatchSummary(null);
+
+    let convId: string | null = null;
+    let handled = 0;
+    let escalated = 0;
+
+    try {
+      for (let i = 0; i < TOUGH_CLIENT_SCENARIOS.length; i += 1) {
+        const scenario = TOUGH_CLIENT_SCENARIOS[i];
+        setBatchProgress(i + 1);
+        const res = await simulateAssistantChat({
+          profile_id: activeProfileId,
+          conversation_id: i === 0 ? null : convId,
+          message: scenario.prompt,
+          reset: i === 0,
+        });
+        convId = res.conversation.id;
+        setSimConversation(res.conversation);
+        setSimQuoteSummary(res.quote_summary || null);
+        setSimBookingUrl(res.booking_link_url || null);
+
+        const lastAssistant = [...res.conversation.messages]
+          .reverse()
+          .find((m) => m.sender === "assistant");
+        const tools = lastAssistant?.trace?.tools ?? [];
+        const wasEscalated =
+          res.conversation.status === "needs_musician" ||
+          tools.includes("ask_musician") ||
+          tools.includes("handoff_to_musician");
+        if (wasEscalated) {
+          escalated += 1;
+        } else {
+          handled += 1;
+        }
+      }
+
+      setBatchSummary({
+        total: TOUGH_CLIENT_SCENARIOS.length,
+        handled,
+        escalated,
+      });
+      const convs = await listAssistantConversations();
+      setConversations(convs);
+    } catch (err: unknown) {
+      addToast({
+        title: "No se completó la prueba de los 5 clientes",
+        description: (err as Error).message || "Intenta nuevamente.",
+        color: "danger",
+      });
+    } finally {
+      simSendingRef.current = false;
+      setSimSending(false);
+      setRunningBatch(false);
+      setBatchProgress(0);
+    }
+  };
+
   const handleToggleSimAudio = async () => {
     if (isRecordingSim) {
       dictationSessionRef.current?.stop();
@@ -635,6 +738,100 @@ export default function MusicianAssistantView() {
     }
   };
 
+  const handleBlockContact = async (conv: AssistantConversationOut) => {
+    setBlockingContactId(conv.id);
+    try {
+      const updated = await blockAssistantContact(conv.id);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === updated.id ? updated : c)),
+      );
+      if (conv.client_phone) {
+        const clean = conv.client_phone.replace(/\D/g, "");
+        if (clean) {
+          setWaIgnoredPhonesText((prev) => {
+            const list = prev
+              .split(/[,\n;]+/)
+              .map((s) => s.trim())
+              .filter(Boolean);
+            if (!list.includes(clean)) list.push(clean);
+            return list.join(", ");
+          });
+        }
+      }
+      addToast({
+        title: "Contacto excluido",
+        description:
+          "El asistente no volverá a responder a este número en WhatsApp.",
+        color: "success",
+      });
+    } catch (err: unknown) {
+      addToast({
+        title: "No se pudo excluir el contacto",
+        description: (err as Error).message || "Intenta nuevamente.",
+        color: "danger",
+      });
+    } finally {
+      setBlockingContactId(null);
+    }
+  };
+
+  const handleImportContactsFile = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const extracted = new Set<string>();
+      const vcfMatches = text.match(/TEL[^:\r\n]*:([^\r\n]+)/gi) || [];
+      for (const line of vcfMatches) {
+        const raw = line.split(":").slice(1).join(":");
+        const digits = raw.replace(/\D/g, "");
+        if (digits.length >= 7 && digits.length <= 15) extracted.add(digits);
+      }
+      if (extracted.size === 0) {
+        const genericMatches = text.match(/\+?\d[\d\s().-]{6,18}\d/g) || [];
+        for (const raw of genericMatches) {
+          const digits = raw.replace(/\D/g, "");
+          if (digits.length >= 7 && digits.length <= 15) extracted.add(digits);
+        }
+      }
+      if (extracted.size === 0) {
+        addToast({
+          title: "No encontramos números válidos",
+          description: "Sube un archivo .vcf (contactos) o .csv con teléfonos.",
+          color: "warning",
+        });
+        return;
+      }
+      const existing = waIgnoredPhonesText
+        .split(/[,\n;]+/)
+        .map((s) => s.replace(/\D/g, "").trim())
+        .filter(Boolean);
+      const merged = Array.from(new Set([...existing, ...extracted])).slice(
+        0,
+        1000,
+      );
+      const addedCount = merged.length - existing.length;
+      setWaIgnoredPhonesText(merged.join(", "));
+      addToast({
+        title:
+          addedCount > 0
+            ? `Se cargaron ${addedCount} números nuevos`
+            : "Todos esos números ya estaban en tu lista",
+        description: "Pulsa «Guardar exclusiones» para aplicar los cambios.",
+        color: "success",
+      });
+    } catch {
+      addToast({
+        title: "No se pudo leer el archivo",
+        description: "Verifica que sea un archivo .vcf, .csv o .txt válido.",
+        color: "danger",
+      });
+    }
+  };
+
   // Un ajuste de protección de WhatsApp hecho desde «Cómo atiende» o «WhatsApp»: mismo dato y mismo endpoint.
   const handleChannelChange = async (patch: MusicianWhatsAppChannelUpdate) => {
     try {
@@ -771,6 +968,10 @@ export default function MusicianAssistantView() {
   const formPayload = buildConfigPayload();
   const formDiffersFromSaved = pricingDiffersFromSaved(formPayload, config);
   const currentProfileLabel = config?.profile_stage_name || activeProfileName;
+  const lastSimTrace =
+    [...(simConversation?.messages ?? [])]
+      .reverse()
+      .find((m) => m.sender === "assistant" && m.trace)?.trace ?? null;
 
   const simulatorCard = (
     <Card className="border border-primary/30 shadow-soft rounded-3xl overflow-hidden">
@@ -798,41 +999,60 @@ export default function MusicianAssistantView() {
       </div>
 
       <CardBody className="p-0 flex flex-col">
-        {/* Botones de prueba rápida */}
-        <div className="px-3 py-2 bg-default-100/80 border-b border-default-200 flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() =>
-              void handleSendSimulation(
-                "Hola, cuánto me cuesta una serenata de cumpleaños para este sábado a las 9pm",
-              )
-            }
-            className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
-          >
-            💬 Cumpleaños sáb 9pm
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              void handleSendSimulation(
-                "Será en Av. Mariscal Cáceres 820, Huamanga. Soy Carlos Pérez",
-              )
-            }
-            className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
-          >
-            📍 Dirección y link
-          </button>
-          <button
-            type="button"
-            onClick={() =>
-              void handleSendSimulation(
-                "¿Me puedes hacer un descuentito por favor?",
-              )
-            }
-            className="text-[11px] bg-content1 hover:bg-primary/10 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
-          >
-            🤝 Regateo
-          </button>
+        {/* 5 clientes difíciles + botón «Probar los 5» */}
+        <div className="px-3 py-2 bg-default-100/80 border-b border-default-200 flex flex-col gap-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold text-default-600">
+              Clientes difíciles
+            </span>
+            <Button
+              size="sm"
+              color="primary"
+              variant="flat"
+              radius="full"
+              className="h-6 min-w-0 px-2.5 text-[11px] font-semibold"
+              isLoading={runningBatch}
+              isDisabled={simSending && !runningBatch}
+              onPress={() => void handleRunToughClients()}
+            >
+              {runningBatch
+                ? `Probando ${batchProgress}/${TOUGH_CLIENT_SCENARIOS.length}...`
+                : "Probar los 5"}
+            </Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {TOUGH_CLIENT_SCENARIOS.map((scenario) => (
+              <button
+                key={scenario.id}
+                type="button"
+                disabled={simSending || runningBatch}
+                onClick={() => void handleSendSimulation(scenario.prompt)}
+                className="text-[11px] bg-content1 hover:bg-primary/10 disabled:opacity-50 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
+              >
+                {scenario.label}
+              </button>
+            ))}
+          </div>
+          {batchSummary && (
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-content1 border border-default-200 px-2.5 py-1.5 text-[11px]">
+              <span className="text-default-700">
+                <strong className="text-success">{batchSummary.handled}</strong>{" "}
+                resueltas por tu IA ·{" "}
+                <strong className="text-warning-600">
+                  {batchSummary.escalated}
+                </strong>{" "}
+                derivadas a ti
+              </span>
+              <button
+                type="button"
+                aria-label="Cerrar resumen de prueba"
+                onClick={() => setBatchSummary(null)}
+                className="text-default-400 hover:text-foreground cursor-pointer"
+              >
+                <Icon icon="lucide:x" width={13} />
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Historial de mensajes */}
@@ -868,12 +1088,16 @@ export default function MusicianAssistantView() {
                   </span>
                 )}
                 <span>{msg.text}</span>
-                {!isClientMsg && msg.trace && (
+                {!isClientMsg && (
                   <div className="whitespace-normal">
                     <AssistantMessageTools
                       message={msg}
                       previousClientText={previousClientText}
                       profileId={activeProfileId}
+                      allowCorrectWithoutTrace
+                      onLearned={(question) =>
+                        void handleSendSimulation(question)
+                      }
                     />
                   </div>
                 )}
@@ -1105,6 +1329,7 @@ export default function MusicianAssistantView() {
           <AssistantHomeTab
             profileId={activeProfileId}
             usageRefreshKey={simConversation?.messages?.length ?? 0}
+            lastTrace={lastSimTrace}
             onGoTo={setActiveTab}
           />
         )}
@@ -1572,7 +1797,11 @@ export default function MusicianAssistantView() {
               )}
 
               {activeTab === "knowledge" && (
-                <AssistantKnowledgeTab profileId={activeProfileId} />
+                <AssistantKnowledgeTab
+                  profileId={activeProfileId}
+                  config={config}
+                  onConfigSaved={setConfig}
+                />
               )}
 
               {activeTab === "voice" && (
@@ -2046,10 +2275,36 @@ export default function MusicianAssistantView() {
                 </Switch>
 
                 <div className="flex flex-col gap-2.5 pt-2 border-t border-default-200/70">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-foreground">
+                      Números excluidos ({
+                        waIgnoredPhonesText
+                          .split(/[,\n;]+/)
+                          .map((s) => s.trim())
+                          .filter(Boolean).length
+                      }/1000)
+                    </span>
+                    <input
+                      ref={contactFileInputRef}
+                      type="file"
+                      accept=".vcf,.csv,.txt,text/vcard,text/csv,text/plain"
+                      className="hidden"
+                      onChange={(e) => void handleImportContactsFile(e)}
+                    />
+                    <Button
+                      size="sm"
+                      variant="flat"
+                      radius="full"
+                      className="text-xs font-semibold"
+                      startContent={<Icon icon="lucide:upload" width={14} />}
+                      onPress={() => contactFileInputRef.current?.click()}
+                    >
+                      Subir contactos (.vcf / .csv)
+                    </Button>
+                  </div>
                   <Textarea
-                    label="Números adicionales a excluir (separados por coma)"
-                    labelPlacement="outside"
-                    placeholder="Ej. 999888777, 911222333"
+                    aria-label="Números adicionales a excluir"
+                    placeholder="Pega números separados por coma o salto de línea (ej. 999888777, 911222333) o sube tus contactos exportados."
                     minRows={2}
                     size="sm"
                     variant="bordered"
@@ -2258,6 +2513,29 @@ export default function MusicianAssistantView() {
                             WhatsApp
                           </Button>
                         )}
+                        {selectedConversation.channel === "whatsapp" &&
+                          selectedConversation.client_phone && (
+                            <Button
+                              size="sm"
+                              color="danger"
+                              variant="flat"
+                              radius="full"
+                              className="font-semibold"
+                              isLoading={
+                                blockingContactId === selectedConversation.id
+                              }
+                              startContent={
+                                blockingContactId !== selectedConversation.id ? (
+                                  <Icon icon="lucide:user-x" width={14} />
+                                ) : undefined
+                              }
+                              onPress={() =>
+                                void handleBlockContact(selectedConversation)
+                              }
+                            >
+                              No responder a este número
+                            </Button>
+                          )}
                         <Button
                           size="sm"
                           color={
@@ -2480,6 +2758,30 @@ export default function MusicianAssistantView() {
                               WhatsApp
                             </Button>
                           )}
+                          {selectedConversation.channel === "whatsapp" &&
+                            selectedConversation.client_phone && (
+                              <Button
+                                size="sm"
+                                color="danger"
+                                variant="flat"
+                                radius="full"
+                                className="font-semibold"
+                                isLoading={
+                                  blockingContactId === selectedConversation.id
+                                }
+                                startContent={
+                                  blockingContactId !==
+                                  selectedConversation.id ? (
+                                    <Icon icon="lucide:user-x" width={14} />
+                                  ) : undefined
+                                }
+                                onPress={() =>
+                                  void handleBlockContact(selectedConversation)
+                                }
+                              >
+                                Excluir
+                              </Button>
+                            )}
                           <Button
                             size="sm"
                             color={

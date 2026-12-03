@@ -10,7 +10,9 @@ import {
   listAssistantKnowledge,
   updateAssistantKnowledge,
   type AssistantKnowledgeEntry,
+  type MusicianAssistantConfigOut,
 } from "@/lib/assistant";
+import SmartImportCard from "./smart-import-card";
 import {
   DEFAULT_CANCELLATION_POLICY,
   fetchCancellationPolicy,
@@ -507,8 +509,12 @@ function AddEntryForm({
 
 export default function AssistantKnowledgeTab({
   profileId,
+  config,
+  onConfigSaved,
 }: {
   profileId: string | null;
+  config?: MusicianAssistantConfigOut | null;
+  onConfigSaved?: (config: MusicianAssistantConfigOut) => void;
 }) {
   const [entries, setEntries] = useState<AssistantKnowledgeEntry[] | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -546,6 +552,19 @@ export default function AssistantKnowledgeTab({
 
   return (
     <div className="flex flex-col gap-5">
+      <SmartImportCard
+        profileId={profileId}
+        config={config}
+        disabled={count >= MAX_ENTRIES}
+        onConfigSaved={onConfigSaved}
+        onEntriesAdded={(added) => {
+          setEntries((prev) => {
+            const list = prev ?? [];
+            const ids = new Set(added.map((e) => e.id));
+            return [...added, ...list.filter((e) => !ids.has(e.id))];
+          });
+        }}
+      />
       <SourcesCard />
       <ContractCard />
       <InterviewCard

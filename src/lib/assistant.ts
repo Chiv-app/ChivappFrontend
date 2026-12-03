@@ -163,6 +163,10 @@ export type AssistantUsage = {
   ai_calls_limit: number;
   audio_used: number;
   audio_limit: number;
+  sim_calls_used?: number;
+  sim_calls_limit?: number;
+  admin_paused?: boolean;
+  admin_pause_reason?: string | null;
 };
 
 // --- Contrato real del backend (app/schemas/assistant.py) ---
@@ -428,6 +432,16 @@ export async function sendManualAssistantReply(
   return toConversation(row);
 }
 
+export async function blockAssistantContact(
+  conversationId: string
+): Promise<AssistantConversationOut> {
+  const row = await apiFetch<ServerConversation>(
+    `/assistant/conversations/${conversationId}/block-contact`,
+    { method: "POST" },
+  );
+  return toConversation(row);
+}
+
 // --- Entrenamiento del asistente: conocimiento, dudas, versiones, preparación y vistas previas ---
 
 /** Arma `?profile_id=...` (y otros parámetros) para las rutas que aceptan perfil opcional. */
@@ -640,5 +654,22 @@ export async function previewAssistantCompare(
   return apiFetch<AssistantComparePreview[]>(`/assistant/preview/compare${profileQuery(profileId)}`, {
     method: "POST",
     body: JSON.stringify({ config }),
+  });
+}
+
+export type AssistantTrainingExtractOut = {
+  knowledge_items: { question: string; answer: string }[];
+  voice_examples: string[];
+  used_ai: boolean;
+};
+
+/** Extrae preguntas frecuentes y ejemplos de voz a partir de texto libre o dictado. */
+export async function extractAssistantTraining(
+  rawText: string,
+  profileId?: string | null
+): Promise<AssistantTrainingExtractOut> {
+  return apiFetch<AssistantTrainingExtractOut>(`/assistant/knowledge/extract${profileQuery(profileId)}`, {
+    method: "POST",
+    body: JSON.stringify({ raw_text: rawText }),
   });
 }
