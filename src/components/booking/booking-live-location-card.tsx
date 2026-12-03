@@ -69,6 +69,11 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
     const [session, setSession] = useState<LiveLocationSessionOut | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [isBusy, setIsBusy] = useState(false);
+    const [liveEta, setLiveEta] = useState<{
+        distanceKm: number;
+        durationMinutes: number;
+    } | null>(null);
+    const lastEtaKeyRef = useRef<string | null>(null);
     const sharingRef = useRef(false);
 
     const loadSession = useCallback(async () => {
@@ -349,6 +354,68 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
         session?.participants.filter((p) => !p.is_me && !p.sharing) ?? [];
     const anyRequestedByMe = othersNotSharing.some((p) => p.requested_by_me);
 
+    const activeMusician = session?.participants.find(
+        (p) =>
+            (p.role === "leader" || p.role === "member") &&
+            p.sharing &&
+            typeof p.lat === "number" &&
+            typeof p.lng === "number",
+    );
+    const etaOriginLat = activeMusician?.lat ?? null;
+    const etaOriginLng = activeMusician?.lng ?? null;
+    const etaDestLat = session?.event.lat ?? null;
+    const etaDestLng = session?.event.lng ?? null;
+    // Redondeo a 3 decimales (~110m) para no llamar a Routes API en cada poll de 8s.
+    const etaKey =
+        etaOriginLat !== null &&
+        etaOriginLng !== null &&
+        etaDestLat !== null &&
+        etaDestLng !== null
+            ? `${etaOriginLat.toFixed(3)},${etaOriginLng.toFixed(3)}->${etaDestLat.toFixed(3)},${etaDestLng.toFixed(3)}`
+            : null;
+
+    useEffect(() => {
+        if (!etaKey || etaKey === lastEtaKeyRef.current) return;
+        lastEtaKeyRef.current = etaKey;
+        let cancelled = false;
+        void fetch("/api/maps/route", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                originLat: etaOriginLat,
+                originLng: etaOriginLng,
+                destLat: etaDestLat,
+                destLng: etaDestLng,
+            }),
+        })
+            .then((res) => (res.ok ? res.json() : null))
+            .then(
+                (
+                    data: {
+                        available?: boolean;
+                        distanceKm?: number;
+                        durationMinutes?: number;
+                    } | null,
+                ) => {
+                    if (cancelled) return;
+                    if (
+                        data?.available &&
+                        typeof data.distanceKm === "number" &&
+                        typeof data.durationMinutes === "number"
+                    ) {
+                        setLiveEta({
+                            distanceKm: data.distanceKm,
+                            durationMinutes: data.durationMinutes,
+                        });
+                    }
+                },
+            )
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, [etaKey, etaOriginLat, etaOriginLng, etaDestLat, etaDestLng]);
+
     return (
         <div className="rounded-3xl border border-default-200/70 bg-content1 p-5 sm:p-6 shadow-soft flex flex-col gap-5">
                 {isLoading || !session ? (
@@ -392,6 +459,16 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
                             >
                                 {session.sharing_count} en el mapa
                             </Chip>
+                            {liveEta && activeMusician && (
+                                <Chip
+                                    size="sm"
+                                    variant="flat"
+                                    color="secondary"
+                                    startContent={<Icon icon="lucide:car" width={14} className="ml-1" />}
+                                >
+                                    Llegada aprox.: ~{liveEta.durationMinutes} min ({liveEta.distanceKm} km)
+                                </Chip>
+                            )}
                         </div>
 
                         {session.me.pending_request ? (

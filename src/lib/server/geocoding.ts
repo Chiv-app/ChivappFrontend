@@ -1,6 +1,7 @@
 import type { MapLocation } from "@/lib/geocoding";
 
 const GOOGLE_GEOCODE_BASE = "https://maps.googleapis.com/maps/api/geocode/json";
+const GOOGLE_PLACES_TEXT_SEARCH = "https://places.googleapis.com/v1/places:searchText";
 const FETCH_TIMEOUT_MS = 5500;
 
 function readGoogleMapsServerKey(): string {
@@ -135,6 +136,82 @@ export function buildPeruvianSearchQueries(rawQuery: string): string[] {
         }
     }
     return unique;
+}
+
+type GooglePlaceItem = {
+    displayName?: { text?: string };
+    formattedAddress?: string;
+    location?: { latitude?: number; longitude?: number };
+    addressComponents?: Array<{
+        longText?: string;
+        shortText?: string;
+        types?: string[];
+    }>;
+};
+
+type GooglePlacesTextResponse = {
+    places?: GooglePlaceItem[];
+};
+
+function toMapLocationFromPlace(place: GooglePlaceItem): MapLocation | null {
+    const lat = place.location?.latitude;
+    const lng = place.location?.longitude;
+    if (typeof lat !== "number" || typeof lng !== "number") return null;
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+    const comps = place.addressComponents ?? [];
+    const byType = (t: string) =>
+        comps.find((c) => (c.types ?? []).includes(t))?.longText?.trim() || null;
+    const city =
+        byType("locality") ??
+        byType("administrative_area_level_3") ??
+        byType("administrative_area_level_2") ??
+        byType("sublocality_level_1") ??
+        byType("administrative_area_level_1") ??
+        null;
+
+    const name = (place.displayName?.text || "").trim();
+    const formatted = (place.formattedAddress || "")
+        .replace(/,\s*Per[uú]$/i, "")
+        .trim();
+    const address =
+        name && formatted && !formatted.toLowerCase().startsWith(name.toLowerCase())
+            ? `${name}, ${formatted}`
+            : formatted || name || `Ubicación marcada (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+
+    return {
+        address,
+        city,
+        lat: Number(lat.toFixed(6)),
+        lng: Number(lng.toFixed(6)),
+    };
+}
+
+async function fetchGooglePlacesTextSearch(q: string): Promise<MapLocation[]> {
+    const apiKey = readGoogleMapsServerKey();
+    if (!apiKey) return [];
+    const response = await fetch(GOOGLE_PLACES_TEXT_SEARCH, {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-Goog-Api-Key": apiKey,
+            "X-Goog-FieldMask":
+                "places.displayName,places.formattedAddress,places.location,places.addressComponents",
+        },
+        body: JSON.stringify({
+            textQuery: q,
+            regionCode: "PE",
+            languageCode: "es",
+            pageSize: 6,
+        }),
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    });
+    if (!response.ok) return [];
+    const data = (await response.json()) as GooglePlacesTextResponse;
+    if (!Array.isArray(data.places)) return [];
+    return data.places
+        .map(toMapLocationFromPlace)
+        .filter((x): x is MapLocation => x !== null);
 }
 
 async function fetchGoogleGeocodeSearch(q: string): Promise<MapLocation[]> {
@@ -464,6 +541,16 @@ export async function searchPlaces(query: string): Promise<MapLocation[]> {
         if (resolved) {
             return [resolved];
         }
+    }
+
+    // 1. Places API (New) Text Search: encuentra locales, salones, hoteles, quintas y direcciones exactas en Perú.
+    try {
+        const placeMatches = await fetchGooglePlacesTextSearch(trimmed);
+        if (placeMatches.length > 0) {
+            return placeMatches;
+        }
+    } catch {
+        // Fallback a Geocoding API abajo
     }
 
     const candidates = buildPeruvianSearchQueries(trimmed);
