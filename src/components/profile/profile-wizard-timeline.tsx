@@ -317,7 +317,7 @@ function ExpandedTimelineCard({
 
                 {current ? (
                     <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 rounded-2xl border border-primary/25 bg-primary/5 px-3.5 py-3">
-                        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                        <div className="flex items-center gap-2 max-w-full min-w-0 flex-wrap">
                             <PhaseMarker step={current} size="sm" />
                             <Chip size="sm" color="primary" variant="solid">
                                 Ahora · {current.title}

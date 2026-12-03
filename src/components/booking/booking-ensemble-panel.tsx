@@ -340,7 +340,7 @@ export default function BookingEnsemblePanel({ booking }: Props) {
                     </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
                     {canInvite ? (
                         <Button
                             size="sm"
@@ -479,7 +479,7 @@ export default function BookingEnsemblePanel({ booking }: Props) {
                                                 </div>
                                             </div>
 
-                                            <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                            <div className="flex flex-wrap items-center gap-1.5 max-w-full min-w-0">
                                                 {invite.status === "accepted" && fullMember?.phone ? (
                                                     <Button
                                                         as="a"

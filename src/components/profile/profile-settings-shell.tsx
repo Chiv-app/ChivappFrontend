@@ -100,9 +100,9 @@ export default function ProfileSettingsShell({
     };
 
     return (
-        <div className="w-full flex flex-col gap-6 pb-10">
+        <div className="w-full min-w-0 max-w-full flex flex-col gap-5 sm:gap-6 pb-10">
             {/* Cabecera compacta unificada */}
-            <header className="flex flex-wrap items-start justify-between gap-4">
+            <header className="flex flex-col sm:flex-row sm:flex-wrap sm:items-start sm:justify-between gap-3 sm:gap-4 min-w-0">
                 <div className="min-w-0 space-y-1">
                     <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                         {title}
@@ -113,10 +113,10 @@ export default function ProfileSettingsShell({
                 </div>
 
                 {(statusBadge || headerAction) ? (
-                    <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
                         {statusBadge ? (
                             <span
-                                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${STATUS_STYLES[statusBadge.color].pill}`}
+                                className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap ${STATUS_STYLES[statusBadge.color].pill}`}
                             >
                                 <span
                                     className={`size-2 rounded-full ${STATUS_STYLES[statusBadge.color].dot}`}

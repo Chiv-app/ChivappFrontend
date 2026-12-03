@@ -867,25 +867,15 @@ export default function MusicianProfileWizard() {
                                 isRequired
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <Input
-                                label="Nombre artístico"
-                                placeholder="Ej. Grupo Musical Aurora"
-                                description="Es el nombre que verán los contratistas en tu perfil público."
-                                value={stageName}
-                                onValueChange={setStageName}
-                                variant="bordered"
-                                isRequired
-                            />
-                            <Input
-                                label="Correo electrónico"
-                                value={email || user?.email || ""}
-                                description="Correo asociado a tu cuenta (no modificable)."
-                                variant="bordered"
-                                isReadOnly
-                                isDisabled
-                            />
-                        </div>
+                        <Input
+                            label="Nombre artístico"
+                            placeholder="Ej. Grupo Musical Aurora"
+                            description="Es el nombre que verán los contratistas en tu perfil público."
+                            value={stageName}
+                            onValueChange={setStageName}
+                            variant="bordered"
+                            isRequired
+                        />
                         <Textarea
                             label="Biografía"
                             placeholder="Cuéntanos tu experiencia, estilo y qué te hace único..."
@@ -1738,7 +1728,7 @@ export default function MusicianProfileWizard() {
                 subtitle="Edita lo que ven los contratistas. Los cambios se publican al guardar."
                 statusBadge={statusBadge}
                 headerAction={
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
                         {showPhonePreview ? (
                             <Button
                                 size="sm"
@@ -1791,7 +1781,8 @@ export default function MusicianProfileWizard() {
                                         <Icon icon="material-symbols:visibility-outline" width={16} />
                                     }
                                 >
-                                    Ver perfil público
+                                    <span className="sm:hidden">Ver público</span>
+                                    <span className="hidden sm:inline">Ver perfil público</span>
                                 </Button>
                             </>
                         ) : null}

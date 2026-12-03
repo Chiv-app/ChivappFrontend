@@ -877,7 +877,7 @@ export default function MusicianDetailView({
                         </div>
 
                         {isOwner ? (
-                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0 ml-auto">
+                            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 max-w-full min-w-0 ml-auto">
                                 <Button
                                     as={Link}
                                     href={`/musicians/${musician.slug || musician.id}`}

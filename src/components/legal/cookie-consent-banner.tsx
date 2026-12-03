@@ -102,7 +102,7 @@ export default function CookieConsentBanner() {
                         </Link>
                     </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
                     <Button
                         size="md"
                         variant="bordered"

@@ -337,11 +337,11 @@ export default function RoleDashboardShell({
                     </div>
                 ) : null}
 
-                <main className="w-full px-3 sm:px-6 py-4 lg:py-6">
+                <main className="w-full min-w-0 overflow-x-clip px-3 sm:px-6 py-4 lg:py-6">
                     {activeHub && activeHubSubItems.length > 1 ? (
                         <nav
                             aria-label={activeHub.label}
-                            className="mb-4 inline-flex flex-wrap items-center gap-1 rounded-2xl border border-default-200/80 bg-content1/90 backdrop-blur-md p-1 shadow-soft"
+                            className="mb-4 inline-flex max-w-full overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden items-center gap-1 rounded-2xl border border-default-200/80 bg-content1/90 backdrop-blur-md p-1 shadow-soft"
                         >
                             {activeHubSubItems.map((sub) => {
                                 const isSubActive =
