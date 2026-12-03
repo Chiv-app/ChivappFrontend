@@ -130,12 +130,22 @@ const MULTI_LISTS = {
 
 export const MAX_OTHER_CITIES = 10;
 const MAX_CITY_LENGTH = 60;
+export const MAX_CUSTOM_TAG_LENGTH = 40;
+export const MAX_EVENT_TYPES = 15;
+export const MAX_INCLUDES = 12;
 
 type SingleKey = keyof typeof SINGLE_LISTS;
 type MultiKey = keyof typeof MULTI_LISTS;
 
+const CUSTOM_SINGLE_KEYS = new Set<SingleKey>(["duration", "setup"]);
+const CUSTOM_MULTI_KEYS: Record<MultiKey, number> = {
+    event_types: MAX_EVENT_TYPES,
+    includes: MAX_INCLUDES,
+};
+
 export function optionLabel(list: readonly Option[], value: string | undefined): string {
-    return list.find((o) => o.value === value)?.label ?? "";
+    if (!value) return "";
+    return list.find((o) => o.value === value)?.label ?? value;
 }
 
 export function groupSizeLabel(size: string | null | undefined): string {
@@ -161,13 +171,23 @@ export function parseDetails(raw: unknown): ProfileDetails {
     const out: ProfileDetails = {};
     for (const key of Object.keys(SINGLE_LISTS) as SingleKey[]) {
         const value = source[key];
-        if (typeof value === "string" && SINGLE_LISTS[key].some((o) => o.value === value)) out[key] = value;
+        if (typeof value !== "string") continue;
+        const trimmed = value.trim();
+        if (SINGLE_LISTS[key].some((o) => o.value === trimmed)) {
+            out[key] = trimmed;
+        } else if (CUSTOM_SINGLE_KEYS.has(key) && trimmed.length >= 2 && trimmed.length <= MAX_CUSTOM_TAG_LENGTH) {
+            out[key] = trimmed;
+        }
     }
     for (const key of Object.keys(MULTI_LISTS) as MultiKey[]) {
         const value = source[key];
         if (!Array.isArray(value)) continue;
-        const allowed = value.filter((v): v is string => typeof v === "string" && MULTI_LISTS[key].some((o) => o.value === v));
-        const unique = [...new Set(allowed)];
+        const maxLen = CUSTOM_MULTI_KEYS[key];
+        const allowed = value
+            .filter((v): v is string => typeof v === "string")
+            .map((v) => v.trim())
+            .filter((v) => MULTI_LISTS[key].some((o) => o.value === v) || (v.length >= 2 && v.length <= MAX_CUSTOM_TAG_LENGTH));
+        const unique = [...new Set(allowed)].slice(0, maxLen);
         if (unique.length) out[key] = unique;
     }
     const cities = source.other_cities;

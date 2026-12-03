@@ -5,7 +5,9 @@ import { useRouter } from "next/navigation";
 import { Button, Input, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import AppLogo from "@/components/layout/app-logo";
+import { CameraCaptureModal } from "@/components/ui/camera-capture-modal";
 import ChoiceChip from "@/components/ui/choice-chip";
+import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api";
 import {
@@ -23,8 +25,6 @@ import {
     resumeContractorStep,
     validateContractorStep,
 } from "@/lib/contractor-onboarding";
-import { CITY_OPTIONS } from "@/lib/onboarding-guide";
-import { getCityIcon } from "@/lib/onboarding-icons";
 import { getContractorProfile, submitContractorProfile, updateContractorProfile } from "@/lib/profiles";
 import { uploadFile } from "@/lib/uploads";
 
@@ -54,7 +54,7 @@ const STEP_COPY: Record<Exclude<ContractorStepId, "enviado">, { title: string; l
 
 const FOCUS_SELECTORS: Record<ContractorGuideField, string> = {
     fullname: "#contractor-fullname",
-    city: "#contractor-city button",
+    city: "#contractor-city",
     address: "#contractor-address",
     documentNumber: "#contractor-document-number",
     document: "#contractor-document-pick",
@@ -125,6 +125,7 @@ export default function ContractorGuidedOnboarding() {
     const [busy, setBusy] = useState(false);
     const [uploading, setUploading] = useState(false);
     const [documentPreview, setDocumentPreview] = useState<string | null>(null);
+    const [cameraOpen, setCameraOpen] = useState(false);
     const [showSaved, setShowSaved] = useState(false);
     const [chapterNote, setChapterNote] = useState<string | null>(null);
 
@@ -390,28 +391,23 @@ export default function ContractorGuidedOnboarding() {
             case "donde":
                 return (
                     <>
-                        <div className="grid gap-3" role="group" aria-labelledby="lbl-contractor-city">
-                            <span id="lbl-contractor-city" className="text-[15px] font-semibold">
+                        <div className="grid gap-2.5" role="group" aria-labelledby="lbl-contractor-city">
+                            <label htmlFor="contractor-city" id="lbl-contractor-city" className="text-[15px] font-semibold">
                                 Ciudad
-                            </span>
-                            <div id="contractor-city" className="flex flex-wrap gap-2.5">
-                                {CITY_OPTIONS.map((city) => (
-                                    <ChoiceChip key={city} label={city} icon={getCityIcon(city)} selected={data.city === city} onToggle={() => patch({ city }, "city")} />
-                                ))}
-                            </div>
-                            <Input
-                                aria-label="Otra ciudad"
-                                placeholder="Otra ciudad"
-                                variant="bordered"
-                                radius="lg"
-                                size="lg"
-                                classNames={inputClasses}
-                                startContent={<Icon icon="material-symbols:location-on-outline" width={22} className="text-default-500" aria-hidden="true" />}
-                                value={CITY_OPTIONS.includes(data.city) ? "" : data.city}
-                                onValueChange={(v) => patch({ city: v }, "city")}
-                                autoComplete="address-level2"
+                            </label>
+                            <CityAutocompleteInput
+                                id="contractor-city"
+                                ariaLabel="Ciudad"
+                                value={data.city}
+                                onChange={(v) => patch({ city: v }, "city")}
+                                onSelect={(city) => patch({ city }, "city")}
+                                placeholder="Busca o escribe tu ciudad (ej. Lima, Cusco, Bogotá, Madrid...)"
                                 maxLength={120}
+                                inputClassName="min-h-14 text-[17px]"
                             />
+                            <p className="text-xs text-default-500">
+                                Puedes elegir una ciudad sugerida o escribir cualquier ciudad del mundo.
+                            </p>
                             <FieldError error={error} field="city" />
                         </div>
                         <div className="grid gap-2">
@@ -477,7 +473,19 @@ export default function ContractorGuidedOnboarding() {
                                     <span>Coloca el documento dentro del cuadro, sin reflejos</span>
                                 )}
                             </div>
-                            <div>
+                            <div className="flex flex-wrap gap-2.5">
+                                <Button
+                                    type="button"
+                                    color="primary"
+                                    variant="flat"
+                                    radius="lg"
+                                    size="lg"
+                                    isDisabled={uploading}
+                                    startContent={<Icon icon="material-symbols:camera-outline" width={20} aria-hidden="true" />}
+                                    onPress={() => setCameraOpen(true)}
+                                >
+                                    Tomar foto
+                                </Button>
                                 <Button
                                     id="contractor-document-pick"
                                     type="button"
@@ -485,10 +493,10 @@ export default function ContractorGuidedOnboarding() {
                                     radius="lg"
                                     size="lg"
                                     isLoading={uploading}
-                                    startContent={<Icon icon="material-symbols:camera-outline" width={20} aria-hidden="true" />}
+                                    startContent={<Icon icon="material-symbols:upload-file-outline" width={20} aria-hidden="true" />}
                                     onPress={() => documentInput.current?.click()}
                                 >
-                                    {data.documentUrl ? "Cambiar foto del documento" : "Tomar o elegir foto"}
+                                    {data.documentUrl ? "Cambiar foto del documento" : "Subir foto"}
                                 </Button>
                             </div>
                             <input
@@ -643,6 +651,16 @@ export default function ContractorGuidedOnboarding() {
                     </div>
                 </form>
             </div>
+
+            <CameraCaptureModal
+                open={cameraOpen}
+                onClose={() => setCameraOpen(false)}
+                defaultFacingMode="environment"
+                title="Foto de tu documento"
+                subtitle="Coloca tu documento dentro del cuadro, con buena luz y sin reflejos."
+                fileNamePrefix="documento-contratante-chivapp"
+                onCapture={(file) => void handleDocument(file)}
+            />
         </div>
     );
 }

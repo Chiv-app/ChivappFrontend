@@ -10,6 +10,8 @@ import CalendarConnectionCard from "@/components/musician/calendar-connection-ca
 import ProfilePreview from "@/components/musician/onboarding-preview/profile-preview";
 import { isSafePhotoSrc, type PreviewDraft, type PreviewFocus } from "@/components/musician/onboarding-preview/types";
 import ChoiceChip from "@/components/ui/choice-chip";
+import { CameraCaptureModal } from "@/components/ui/camera-capture-modal";
+import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
 import SignaturePad from "@/components/ui/signature-pad";
 import { useAuth } from "@/contexts/auth-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -17,7 +19,6 @@ import { ApiError } from "@/lib/api";
 import {
     BIO_MIN_LENGTH,
     CHAPTERS,
-    CITY_OPTIONS,
     GENRE_OPTIONS,
     INSTRUMENT_OPTIONS,
     MAX_GENRES,
@@ -52,6 +53,9 @@ import {
     FORMAT_OPTIONS,
     GROUP_SIZE_OPTIONS,
     INCLUDE_OPTIONS,
+    MAX_CUSTOM_TAG_LENGTH,
+    MAX_EVENT_TYPES,
+    MAX_INCLUDES,
     MAX_OTHER_CITIES,
     NOTICE_OPTIONS,
     PROFILE_KIND_OPTIONS,
@@ -85,7 +89,7 @@ const FOCUS_SELECTORS: Record<GuideField, string> = {
     name: "#guide-name",
     genres: "#guide-genres button:not([disabled])",
     instruments: "#guide-instruments button",
-    city: "#guide-city button",
+    city: "#guide-city",
     price: "#guide-price",
     photo: "#guide-photo-pick",
     bio: "#guide-bio",
@@ -214,6 +218,11 @@ export default function MusicianGuidedOnboarding() {
     const [otherGenre, setOtherGenre] = useState("");
     const [otherInstrument, setOtherInstrument] = useState("");
     const [otherCity, setOtherCity] = useState("");
+    const [otherEventType, setOtherEventType] = useState("");
+    const [otherInclude, setOtherInclude] = useState("");
+    const [otherDuration, setOtherDuration] = useState("");
+    const [otherSetup, setOtherSetup] = useState("");
+    const [cameraTarget, setCameraTarget] = useState<"photo" | "dni" | null>(null);
     const [chapterNote, setChapterNote] = useState<string | null>(null);
     const [showHour, setShowHour] = useState(false);
     const [isAdditional, setIsAdditional] = useState(false);
@@ -624,16 +633,40 @@ export default function MusicianGuidedOnboarding() {
         });
     }
 
-    function addOtherCity() {
-        const raw = otherCity.trim();
+    function addOtherCity(cityOverride?: string) {
+        const raw = (cityOverride ?? otherCity).trim();
         if (raw.length < 2) return;
         const value = raw.charAt(0).toUpperCase() + raw.slice(1);
         setDetails((current) => {
             const list = current.other_cities ?? [];
-            if (list.includes(value) || list.length >= MAX_OTHER_CITIES) return current;
+            if (list.includes(value) || value === data.city.trim() || list.length >= MAX_OTHER_CITIES) return current;
             return { ...current, other_cities: [...list, value] };
         });
         setOtherCity("");
+        setAnnounce(`${value} agregada`);
+    }
+
+    function addCustomMulti(key: "event_types" | "includes", rawInput: string, maxLen: number, clear: () => void) {
+        const raw = rawInput.trim();
+        if (raw.length < 2) return;
+        const value = raw.slice(0, MAX_CUSTOM_TAG_LENGTH);
+        const formatted = value.charAt(0).toUpperCase() + value.slice(1);
+        setDetails((current) => {
+            const list = current[key] ?? [];
+            if (list.includes(formatted) || list.length >= maxLen) return current;
+            return { ...current, [key]: [...list, formatted] };
+        });
+        clear();
+        setAnnounce(`${formatted} agregado`);
+    }
+
+    function applyCustomSingle(key: "duration" | "setup", rawInput: string, clear: () => void) {
+        const raw = rawInput.trim();
+        if (raw.length < 2) return;
+        const value = raw.slice(0, MAX_CUSTOM_TAG_LENGTH);
+        setDetails((current) => ({ ...current, [key]: value }));
+        clear();
+        setAnnounce(`${value} seleccionado`);
     }
 
     function addOther(list: "genres" | "instruments") {
@@ -905,20 +938,38 @@ export default function MusicianGuidedOnboarding() {
                                         type="file"
                                         accept="image/jpeg,image/png,image/webp"
                                         className="hidden"
-                                        onChange={(e) => void handleFile("photo", e.target.files?.[0])}
+                                        onChange={(e) => {
+                                            void handleFile("photo", e.target.files?.[0]);
+                                            e.target.value = "";
+                                        }}
                                     />
-                                    <Button
-                                        id="guide-photo-pick"
-                                        type="button"
-                                        size="sm"
-                                        variant="bordered"
-                                        radius="full"
-                                        className="shrink-0 font-semibold"
-                                        isLoading={uploading === "photo"}
-                                        onPress={() => photoInput.current?.click()}
-                                    >
-                                        {photoSrc ? "Cambiar" : "Subir foto"}
-                                    </Button>
+                                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="flat"
+                                            color="primary"
+                                            radius="full"
+                                            className="font-semibold"
+                                            isDisabled={uploading === "photo"}
+                                            startContent={<Icon icon="material-symbols:camera-outline" width={16} aria-hidden="true" />}
+                                            onPress={() => setCameraTarget("photo")}
+                                        >
+                                            Tomar foto
+                                        </Button>
+                                        <Button
+                                            id="guide-photo-pick"
+                                            type="button"
+                                            size="sm"
+                                            variant="bordered"
+                                            radius="full"
+                                            className="font-semibold"
+                                            isLoading={uploading === "photo"}
+                                            onPress={() => photoInput.current?.click()}
+                                        >
+                                            {photoSrc ? "Cambiar" : "Subir foto"}
+                                        </Button>
+                                    </div>
                                 </div>
                                 <FieldError id="err-photo" error={error} field="photo" />
                             </div>
@@ -1046,7 +1097,11 @@ export default function MusicianGuidedOnboarding() {
                         ) : null}
                     </>
                 );
-            case "eventos":
+            case "eventos": {
+                const customEventOptions: Option[] = (data.details.event_types ?? [])
+                    .filter((v) => !EVENT_TYPE_OPTIONS.some((o) => o.value === v))
+                    .map((v) => ({ value: v, label: v, icon: "mdi:star-outline" }));
+                const eventsFull = (data.details.event_types?.length ?? 0) >= MAX_EVENT_TYPES;
                 return (
                     <>
                         {title("¿Qué eventos animas?", "Elige los que más haces. Un cliente que busca una boda te encuentra más rápido.")}
@@ -1054,7 +1109,38 @@ export default function MusicianGuidedOnboarding() {
                             <legend className="text-[15px] font-semibold">
                                 Tipos de evento <span className="font-normal text-default-500">(puedes elegir varios)</span>
                             </legend>
-                            <div className="flex flex-wrap gap-2.5">{multiChips("event_types", EVENT_TYPE_OPTIONS)}</div>
+                            <div className="flex flex-wrap gap-2.5">{multiChips("event_types", [...EVENT_TYPE_OPTIONS, ...customEventOptions])}</div>
+                            <div className="flex gap-2">
+                                <Input
+                                    aria-label="Agregar otro tipo de evento"
+                                    placeholder="Otro tipo de evento (ej. Graduaciones, Serenatas)"
+                                    variant="bordered"
+                                    radius="lg"
+                                    startContent={<Icon icon="mdi:plus-circle-outline" width={20} className="text-default-500" aria-hidden="true" />}
+                                    value={otherEventType}
+                                    onValueChange={setOtherEventType}
+                                    isDisabled={eventsFull}
+                                    maxLength={MAX_CUSTOM_TAG_LENGTH}
+                                    enterKeyHint="done"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addCustomMulti("event_types", otherEventType, MAX_EVENT_TYPES, () => setOtherEventType(""));
+                                        }
+                                    }}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="bordered"
+                                    radius="lg"
+                                    className="h-12 shrink-0"
+                                    isDisabled={otherEventType.trim().length < 2 || eventsFull}
+                                    startContent={<Icon icon="material-symbols:add" width={20} aria-hidden="true" />}
+                                    onPress={() => addCustomMulti("event_types", otherEventType, MAX_EVENT_TYPES, () => setOtherEventType(""))}
+                                >
+                                    Agregar
+                                </Button>
+                            </div>
                         </fieldset>
                         <fieldset className="grid gap-3">
                             <legend className="text-[15px] font-semibold">¿Con cuántos invitados sueles trabajar?</legend>
@@ -1062,24 +1148,128 @@ export default function MusicianGuidedOnboarding() {
                         </fieldset>
                     </>
                 );
-            case "show":
+            }
+            case "show": {
+                const customDurationOption: Option[] =
+                    data.details.duration && !DURATION_OPTIONS.some((o) => o.value === data.details.duration)
+                        ? [{ value: data.details.duration, label: data.details.duration, icon: "mdi:clock-outline" }]
+                        : [];
+                const customIncludeOptions: Option[] = (data.details.includes ?? [])
+                    .filter((v) => !INCLUDE_OPTIONS.some((o) => o.value === v))
+                    .map((v) => ({ value: v, label: v, icon: "mdi:check-circle-outline" }));
+                const customSetupOption: Option[] =
+                    data.details.setup && !SETUP_OPTIONS.some((o) => o.value === data.details.setup)
+                        ? [{ value: data.details.setup, label: data.details.setup, icon: "mdi:timer-outline" }]
+                        : [];
+                const includesFull = (data.details.includes?.length ?? 0) >= MAX_INCLUDES;
                 return (
                     <>
                         {title("Cuéntanos de tu show", "Lo que dejes claro aquí es lo que el cliente ya no te tendrá que preguntar.")}
                         <fieldset className="grid gap-3">
                             <legend className="text-[15px] font-semibold">Duración habitual de tu show</legend>
-                            <div className="flex flex-wrap gap-2.5">{singleChips("duration", DURATION_OPTIONS)}</div>
+                            <div className="flex flex-wrap gap-2.5">{singleChips("duration", [...DURATION_OPTIONS, ...customDurationOption])}</div>
+                            <div className="flex gap-2">
+                                <Input
+                                    aria-label="Otra duración del show"
+                                    placeholder="Otra duración (ej. 90 minutos, 2 sets de 45 min)"
+                                    variant="bordered"
+                                    radius="lg"
+                                    startContent={<Icon icon="mdi:clock-edit-outline" width={20} className="text-default-500" aria-hidden="true" />}
+                                    value={otherDuration}
+                                    onValueChange={setOtherDuration}
+                                    maxLength={MAX_CUSTOM_TAG_LENGTH}
+                                    enterKeyHint="done"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            applyCustomSingle("duration", otherDuration, () => setOtherDuration(""));
+                                        }
+                                    }}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="bordered"
+                                    radius="lg"
+                                    className="h-12 shrink-0"
+                                    isDisabled={otherDuration.trim().length < 2}
+                                    startContent={<Icon icon="material-symbols:check" width={20} aria-hidden="true" />}
+                                    onPress={() => applyCustomSingle("duration", otherDuration, () => setOtherDuration(""))}
+                                >
+                                    Usar
+                                </Button>
+                            </div>
                         </fieldset>
                         <fieldset className="grid gap-3">
                             <legend className="text-[15px] font-semibold">
                                 ¿Qué incluye tu tarifa? <span className="font-normal text-default-500">(puedes elegir varios)</span>
                             </legend>
                             <p className="-mt-1 text-sm text-default-500">El cliente lo ve antes de contratar y te hace menos preguntas.</p>
-                            <div className="flex flex-wrap gap-2.5">{multiChips("includes", INCLUDE_OPTIONS)}</div>
+                            <div className="flex flex-wrap gap-2.5">{multiChips("includes", [...INCLUDE_OPTIONS, ...customIncludeOptions])}</div>
+                            <div className="flex gap-2">
+                                <Input
+                                    aria-label="Agregar otro elemento que incluye tu tarifa"
+                                    placeholder="Otro (ej. Saxofonista extra, Micrófono inalámbrico)"
+                                    variant="bordered"
+                                    radius="lg"
+                                    startContent={<Icon icon="mdi:plus-circle-outline" width={20} className="text-default-500" aria-hidden="true" />}
+                                    value={otherInclude}
+                                    onValueChange={setOtherInclude}
+                                    isDisabled={includesFull}
+                                    maxLength={MAX_CUSTOM_TAG_LENGTH}
+                                    enterKeyHint="done"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addCustomMulti("includes", otherInclude, MAX_INCLUDES, () => setOtherInclude(""));
+                                        }
+                                    }}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="bordered"
+                                    radius="lg"
+                                    className="h-12 shrink-0"
+                                    isDisabled={otherInclude.trim().length < 2 || includesFull}
+                                    startContent={<Icon icon="material-symbols:add" width={20} aria-hidden="true" />}
+                                    onPress={() => addCustomMulti("includes", otherInclude, MAX_INCLUDES, () => setOtherInclude(""))}
+                                >
+                                    Agregar
+                                </Button>
+                            </div>
                         </fieldset>
                         <fieldset className="grid gap-3">
                             <legend className="text-[15px] font-semibold">Tiempo que necesitas para montar</legend>
-                            <div className="flex flex-wrap gap-2.5">{singleChips("setup", SETUP_OPTIONS)}</div>
+                            <div className="flex flex-wrap gap-2.5">{singleChips("setup", [...SETUP_OPTIONS, ...customSetupOption])}</div>
+                            <div className="flex gap-2">
+                                <Input
+                                    aria-label="Otro tiempo de montaje"
+                                    placeholder="Otro tiempo (ej. 15 minutos, 45 minutos)"
+                                    variant="bordered"
+                                    radius="lg"
+                                    startContent={<Icon icon="mdi:timer-edit-outline" width={20} className="text-default-500" aria-hidden="true" />}
+                                    value={otherSetup}
+                                    onValueChange={setOtherSetup}
+                                    maxLength={MAX_CUSTOM_TAG_LENGTH}
+                                    enterKeyHint="done"
+                                    onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            applyCustomSingle("setup", otherSetup, () => setOtherSetup(""));
+                                        }
+                                    }}
+                                />
+                                <Button
+                                    type="button"
+                                    variant="bordered"
+                                    radius="lg"
+                                    className="h-12 shrink-0"
+                                    isDisabled={otherSetup.trim().length < 2}
+                                    startContent={<Icon icon="material-symbols:check" width={20} aria-hidden="true" />}
+                                    onPress={() => applyCustomSingle("setup", otherSetup, () => setOtherSetup(""))}
+                                >
+                                    Usar
+                                </Button>
+                            </div>
                         </fieldset>
                         {data.profileType === "group" ? (
                             <fieldset className="grid gap-3">
@@ -1089,13 +1279,13 @@ export default function MusicianGuidedOnboarding() {
                         ) : null}
                     </>
                 );
+            }
             case "reservas": {
-                const cityChips: Option[] = [
-                    ...CITY_OPTIONS.filter((city) => city !== data.city).map((city) => ({ value: city, label: city, icon: getCityIcon(city) })),
-                    ...(data.details.other_cities ?? [])
-                        .filter((city) => !CITY_OPTIONS.includes(city))
-                        .map((city) => ({ value: city, label: city, icon: getCityIcon(city) })),
-                ];
+                const selectedCities: Option[] = (data.details.other_cities ?? []).map((city) => ({
+                    value: city,
+                    label: city,
+                    icon: getCityIcon(city),
+                }));
                 const citiesFull = (data.details.other_cities?.length ?? 0) >= MAX_OTHER_CITIES;
                 return (
                     <>
@@ -1104,25 +1294,20 @@ export default function MusicianGuidedOnboarding() {
                             <legend className="text-[15px] font-semibold">
                                 Otras ciudades donde te presentas <span className="font-normal text-default-500">(puedes elegir varias)</span>
                             </legend>
-                            <div className="flex flex-wrap gap-2.5">{multiChips("other_cities", cityChips)}</div>
+                            {selectedCities.length > 0 ? (
+                                <div className="flex flex-wrap gap-2.5">{multiChips("other_cities", selectedCities)}</div>
+                            ) : null}
                             <div className="flex gap-2">
-                                <Input
-                                    aria-label="Agregar otra ciudad"
-                                    placeholder="Otra ciudad"
-                                    variant="bordered"
-                                    radius="lg"
-                                    startContent={<Icon icon="material-symbols:location-on-outline" width={20} className="text-default-500" aria-hidden="true" />}
+                                <CityAutocompleteInput
                                     value={otherCity}
-                                    onValueChange={setOtherCity}
-                                    isDisabled={citiesFull}
-                                    maxLength={60}
-                                    enterKeyHint="done"
-                                    onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            addOtherCity();
-                                        }
-                                    }}
+                                    onChange={setOtherCity}
+                                    onSelect={(city) => addOtherCity(city)}
+                                    exclude={[data.city, ...(data.details.other_cities ?? [])].filter(Boolean)}
+                                    ariaLabel="Agregar otra ciudad"
+                                    placeholder="Busca o escribe una ciudad (ej. Arequipa, Bogotá, Madrid...)"
+                                    disabled={citiesFull}
+                                    className="flex-1"
+                                    inputClassName="h-12 text-sm"
                                 />
                                 <Button
                                     type="button"
@@ -1131,7 +1316,7 @@ export default function MusicianGuidedOnboarding() {
                                     className="h-12 shrink-0"
                                     isDisabled={otherCity.trim().length < 2 || citiesFull}
                                     startContent={<Icon icon="material-symbols:add" width={20} aria-hidden="true" />}
-                                    onPress={addOtherCity}
+                                    onPress={() => addOtherCity()}
                                 >
                                     Agregar
                                 </Button>
@@ -1152,37 +1337,28 @@ export default function MusicianGuidedOnboarding() {
                 return (
                     <>
                         {title("¿Dónde trabajas y cuánto cobras?", "Con tu ciudad y tu tarifa apareces en las búsquedas.")}
-                        <div className="grid gap-3" role="group" aria-labelledby="lbl-city">
-                            <span id="lbl-city" className="text-[15px] font-semibold">
+                        <div className="grid gap-2.5" role="group" aria-labelledby="lbl-city">
+                            <label htmlFor="guide-city" id="lbl-city" className="text-[15px] font-semibold">
                                 Ciudad
-                            </span>
-                            <div id="guide-city" className="flex flex-wrap gap-2.5">
-                                {CITY_OPTIONS.map((city) => (
-                                    <ChoiceChip
-                                        key={city}
-                                        label={city}
-                                        icon={getCityIcon(city)}
-                                        selected={data.city === city}
-                                        onToggle={() => {
-                                            setFieldFocus("location");
-                                            patch({ city }, "city");
-                                        }}
-                                    />
-                                ))}
-                            </div>
-                            <Input
-                                aria-label="Otra ciudad"
-                                placeholder="Otra ciudad"
-                                variant="bordered"
-                                radius="lg"
-                                size="lg"
-                                classNames={inputClasses}
-                                startContent={<Icon icon="material-symbols:location-on-outline" width={22} className="text-default-500" aria-hidden="true" />}
-                                value={CITY_OPTIONS.includes(data.city) ? "" : data.city}
-                                onValueChange={(value) => patch({ city: value }, "city")}
-                                onFocus={() => setFieldFocus("location")}
-                                autoComplete="address-level2"
+                            </label>
+                            <CityAutocompleteInput
+                                id="guide-city"
+                                ariaLabel="Ciudad"
+                                value={data.city}
+                                onChange={(value) => {
+                                    setFieldFocus("location");
+                                    patch({ city: value }, "city");
+                                }}
+                                onSelect={(city) => {
+                                    setFieldFocus("location");
+                                    patch({ city }, "city");
+                                }}
+                                placeholder="Busca o escribe tu ciudad (ej. Lima, Cusco, Bogotá, Madrid...)"
+                                inputClassName="min-h-14 text-[17px]"
                             />
+                            <p className="text-xs text-default-500">
+                                Puedes elegir una ciudad sugerida o escribir cualquier ciudad del mundo.
+                            </p>
                             <FieldError id="err-city" error={error} field="city" />
                         </div>
                         <div className="grid gap-2">
@@ -1255,8 +1431,29 @@ export default function MusicianGuidedOnboarding() {
                                 )}
                             </div>
                             <div className="flex flex-wrap justify-center gap-2.5">
-                                <Button id="guide-photo-pick" type="button" variant="bordered" radius="lg" size="lg" isLoading={uploading === "photo"} startContent={<Icon icon="material-symbols:camera-outline" width={20} aria-hidden="true" />} onPress={() => photoInput.current?.click()}>
-                                    {photoSrc ? "Cambiar foto" : "Tomar o elegir foto"}
+                                <Button
+                                    type="button"
+                                    color="primary"
+                                    variant="flat"
+                                    radius="lg"
+                                    size="lg"
+                                    isDisabled={uploading === "photo"}
+                                    startContent={<Icon icon="material-symbols:camera-outline" width={20} aria-hidden="true" />}
+                                    onPress={() => setCameraTarget("photo")}
+                                >
+                                    Tomar foto
+                                </Button>
+                                <Button
+                                    id="guide-photo-pick"
+                                    type="button"
+                                    variant="bordered"
+                                    radius="lg"
+                                    size="lg"
+                                    isLoading={uploading === "photo"}
+                                    startContent={<Icon icon="material-symbols:upload-file-outline" width={20} aria-hidden="true" />}
+                                    onPress={() => photoInput.current?.click()}
+                                >
+                                    {photoSrc ? "Cambiar foto" : "Subir foto"}
                                 </Button>
                             </div>
                             <input
@@ -1358,9 +1555,30 @@ export default function MusicianGuidedOnboarding() {
                                     <span>Coloca el documento dentro del cuadro, sin reflejos</span>
                                 )}
                             </div>
-                            <div>
-                                <Button id="guide-dni-pick" type="button" variant="bordered" radius="lg" size="lg" isLoading={uploading === "dni"} startContent={<Icon icon="material-symbols:camera-outline" width={20} aria-hidden="true" />} onPress={() => dniInput.current?.click()}>
-                                    {data.dniUrl ? "Cambiar foto del documento" : "Tomar o elegir foto"}
+                            <div className="flex flex-wrap gap-2.5">
+                                <Button
+                                    type="button"
+                                    color="primary"
+                                    variant="flat"
+                                    radius="lg"
+                                    size="lg"
+                                    isDisabled={uploading === "dni"}
+                                    startContent={<Icon icon="material-symbols:camera-outline" width={20} aria-hidden="true" />}
+                                    onPress={() => setCameraTarget("dni")}
+                                >
+                                    Tomar foto
+                                </Button>
+                                <Button
+                                    id="guide-dni-pick"
+                                    type="button"
+                                    variant="bordered"
+                                    radius="lg"
+                                    size="lg"
+                                    isLoading={uploading === "dni"}
+                                    startContent={<Icon icon="material-symbols:upload-file-outline" width={20} aria-hidden="true" />}
+                                    onPress={() => dniInput.current?.click()}
+                                >
+                                    {data.dniUrl ? "Cambiar foto del documento" : "Subir foto"}
                                 </Button>
                             </div>
                             <input
@@ -1467,6 +1685,84 @@ export default function MusicianGuidedOnboarding() {
                 // En un perfil adicional el documento y la firma ya están dados: no hay nada que cambiar aquí.
                 const rows = isAdditional ? allRows.filter((row) => row.go !== "dni" && row.go !== "firma") : allRows;
                 const skipped = rows.filter((row) => row.optional && row.value === SIN_COMPLETAR).length;
+                const renderRow = (row: (typeof rows)[number]) => {
+                    const empty = row.value === SIN_COMPLETAR;
+                    return (
+                        <div key={row.label} className="flex min-w-0 items-start justify-between gap-2.5 py-2.5 first:pt-0 last:pb-0">
+                            <div className="min-w-0 flex-1">
+                                <span className="block text-[11px] font-medium uppercase tracking-wide text-default-500">
+                                    {row.label}
+                                </span>
+                                <div className={`mt-0.5 line-clamp-2 text-sm font-medium ${empty ? "text-default-400 font-normal" : "text-foreground"}`}>
+                                    {row.value}
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                data-guide-change
+                                aria-label={`${empty ? "Completar" : "Cambiar"} ${row.label.toLowerCase()}`}
+                                className={`${FOCUS_RING} inline-flex min-h-9 shrink-0 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-primary-text transition-colors hover:bg-primary/10`}
+                                onClick={() => {
+                                    setReturnTo("revision");
+                                    goTo(row.go);
+                                }}
+                            >
+                                <Icon icon={empty ? "material-symbols:add" : "material-symbols:edit-outline"} width={15} aria-hidden="true" />
+                                {empty ? "Completar" : "Cambiar"}
+                            </button>
+                        </div>
+                    );
+                };
+
+                const rowByGo = (go: GuideStepId) => rows.find((r) => r.go === go);
+                const reviewSections = isMember
+                    ? [
+                          {
+                              id: "member",
+                              title: "Tu perfil de integrante",
+                              icon: "mdi:account-check-outline",
+                              items: rows,
+                          },
+                      ]
+                    : [
+                          {
+                              id: "identidad",
+                              title: "Identidad y foto",
+                              icon: "mdi:account-circle-outline",
+                              items: (["tipo", "nombre", "foto", "bio"] as GuideStepId[])
+                                  .map(rowByGo)
+                                  .filter((r): r is (typeof rows)[number] => Boolean(r)),
+                          },
+                          {
+                              id: "musica",
+                              title: "Tu música y eventos",
+                              icon: "mdi:music-note-outline",
+                              items: (["toca", "eventos"] as GuideStepId[])
+                                  .map(rowByGo)
+                                  .filter((r): r is (typeof rows)[number] => Boolean(r)),
+                          },
+                          {
+                              id: "show",
+                              title: "Ubicación, tarifa y show",
+                              icon: "mdi:map-marker-radius-outline",
+                              items: (["donde", "show", "reservas"] as GuideStepId[])
+                                  .map(rowByGo)
+                                  .filter((r): r is (typeof rows)[number] => Boolean(r)),
+                          },
+                          ...(!isAdditional
+                              ? [
+                                    {
+                                        id: "verificacion",
+                                        title: "Verificación y firma",
+                                        icon: "mdi:shield-check-outline",
+                                        items: (["dni", "firma"] as GuideStepId[])
+                                            .map(rowByGo)
+                                            .filter((r): r is (typeof rows)[number] => Boolean(r)),
+                                    },
+                                ]
+                              : []),
+                      ];
+
                 return (
                     <>
                         {title(
@@ -1483,27 +1779,36 @@ export default function MusicianGuidedOnboarding() {
                                 </span>
                             </p>
                         ) : null}
-                        <div className="border-t border-default-200">
-                            {rows.map((row) => {
-                                const empty = row.value === SIN_COMPLETAR;
+                        <div className={isMember ? "grid gap-4" : "grid grid-cols-1 gap-4 md:grid-cols-2"}>
+                            {reviewSections.map((section) => {
+                                const missingOptional = section.items.filter((r) => r.optional && r.value === SIN_COMPLETAR).length;
                                 return (
-                                    <div key={row.label} className="flex min-w-0 items-center justify-between gap-3 border-b border-default-200 py-4">
-                                        <span className="w-24 shrink-0 text-[13px] text-default-500">{row.label}</span>
-                                        <span className={`line-clamp-2 min-w-0 flex-1 text-[15px] ${empty ? "text-default-400" : ""}`}>{row.value}</span>
-                                        <button
-                                            type="button"
-                                            data-guide-change
-                                            aria-label={`${empty ? "Completar" : "Cambiar"} ${row.label.toLowerCase()}`}
-                                            className={`${FOCUS_RING} inline-flex min-h-11 items-center gap-1 rounded-lg px-2 text-sm text-primary-text hover:underline`}
-                                            onClick={() => {
-                                                setReturnTo("revision");
-                                                goTo(row.go);
-                                            }}
-                                        >
-                                            <Icon icon={empty ? "material-symbols:add" : "material-symbols:edit-outline"} width={16} aria-hidden="true" />
-                                            {empty ? "Completar" : "Cambiar"}
-                                        </button>
-                                    </div>
+                                    <section
+                                        key={section.id}
+                                        className="flex flex-col rounded-2xl border border-default-200 bg-content1 p-4"
+                                    >
+                                        <div className="mb-3 flex items-center justify-between gap-2 border-b border-default-200/80 pb-2.5">
+                                            <div className="flex min-w-0 items-center gap-2">
+                                                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+                                                    <Icon icon={section.icon} width={16} aria-hidden="true" />
+                                                </span>
+                                                <h2 className="truncate text-sm font-semibold text-foreground">{section.title}</h2>
+                                            </div>
+                                            {missingOptional > 0 ? (
+                                                <span className="shrink-0 rounded-full bg-default-100 px-2 py-0.5 text-[11px] font-medium text-default-600">
+                                                    {missingOptional} {missingOptional === 1 ? "opcional" : "opcionales"}
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-success-text">
+                                                    <Icon icon="material-symbols:check" width={13} aria-hidden="true" />
+                                                    Completo
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="divide-y divide-default-200/60">
+                                            {section.items.map(renderRow)}
+                                        </div>
+                                    </section>
                                 );
                             })}
                         </div>
@@ -1737,6 +2042,22 @@ export default function MusicianGuidedOnboarding() {
                     </ModalContent>
                 </Modal>
             ) : null}
+
+            <CameraCaptureModal
+                open={cameraTarget !== null}
+                onClose={() => setCameraTarget(null)}
+                defaultFacingMode={cameraTarget === "dni" ? "environment" : "user"}
+                title={cameraTarget === "dni" ? "Foto de tu documento" : "Foto de perfil"}
+                subtitle={
+                    cameraTarget === "dni"
+                        ? "Coloca tu documento dentro del cuadro, con buena luz y sin reflejos."
+                        : "Una foto clara genera confianza desde el primer vistazo."
+                }
+                fileNamePrefix={cameraTarget === "dni" ? "documento-chivapp" : "perfil-chivapp"}
+                onCapture={(file) => {
+                    if (cameraTarget) void handleFile(cameraTarget, file);
+                }}
+            />
         </div>
     );
 }

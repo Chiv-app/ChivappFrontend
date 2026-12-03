@@ -4,8 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Button, Card, CardBody, CardHeader, Input, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import ChoiceChip from "@/components/ui/choice-chip";
+import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
 import { ApiError } from "@/lib/api";
-import { CITY_OPTIONS } from "@/lib/onboarding-guide";
 import { getCityIcon } from "@/lib/onboarding-icons";
 import {
     AUDIENCE_OPTIONS,
@@ -15,6 +15,9 @@ import {
     FORMAT_OPTIONS,
     GROUP_SIZE_OPTIONS,
     INCLUDE_OPTIONS,
+    MAX_CUSTOM_TAG_LENGTH,
+    MAX_EVENT_TYPES,
+    MAX_INCLUDES,
     MAX_OTHER_CITIES,
     NOTICE_OPTIONS,
     PROFILE_KIND_OPTIONS,
@@ -61,6 +64,10 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const [otherCity, setOtherCity] = useState("");
+    const [otherEventType, setOtherEventType] = useState("");
+    const [otherInclude, setOtherInclude] = useState("");
+    const [otherDuration, setOtherDuration] = useState("");
+    const [otherSetup, setOtherSetup] = useState("");
     const [homeCity, setHomeCity] = useState("");
 
     useEffect(() => {
@@ -128,16 +135,36 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
         setMessage(null);
     }
 
-    function addOtherCity() {
-        const raw = otherCity.trim();
+    function addOtherCity(cityOverride?: string) {
+        const raw = (cityOverride ?? otherCity).trim();
         if (raw.length < 2) return;
         const value = raw.charAt(0).toUpperCase() + raw.slice(1);
         setDetails((current) => {
             const list = current.other_cities ?? [];
-            if (list.includes(value) || list.length >= MAX_OTHER_CITIES) return current;
+            if (list.includes(value) || value === homeCity.trim() || list.length >= MAX_OTHER_CITIES) return current;
             return { ...current, other_cities: [...list, value] };
         });
         setOtherCity("");
+    }
+
+    function addCustomMulti(key: "event_types" | "includes", rawInput: string, maxLen: number, clear: () => void) {
+        const raw = rawInput.trim();
+        if (raw.length < 2) return;
+        const value = raw.slice(0, MAX_CUSTOM_TAG_LENGTH);
+        const formatted = value.charAt(0).toUpperCase() + value.slice(1);
+        setDetails((current) => {
+            const list = current[key] ?? [];
+            if (list.includes(formatted) || list.length >= maxLen) return current;
+            return { ...current, [key]: [...list, formatted] };
+        });
+        clear();
+    }
+
+    function applyCustomSingle(key: "duration" | "setup", rawInput: string, clear: () => void) {
+        const raw = rawInput.trim();
+        if (raw.length < 2) return;
+        setDetails((current) => ({ ...current, [key]: raw.slice(0, MAX_CUSTOM_TAG_LENGTH) }));
+        clear();
     }
 
     async function save() {
@@ -166,13 +193,28 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
         }
     }
 
-    const cityChips: Option[] = [
-        ...CITY_OPTIONS.filter((city) => city !== homeCity).map((city) => ({ value: city, label: city, icon: getCityIcon(city) })),
-        ...(form.details.other_cities ?? [])
-            .filter((city) => !CITY_OPTIONS.includes(city))
-            .map((city) => ({ value: city, label: city, icon: getCityIcon(city) })),
-    ];
+    const selectedCities: Option[] = (form.details.other_cities ?? []).map((city) => ({
+        value: city,
+        label: city,
+        icon: getCityIcon(city),
+    }));
     const citiesFull = (form.details.other_cities?.length ?? 0) >= MAX_OTHER_CITIES;
+    const customEventOptions: Option[] = (form.details.event_types ?? [])
+        .filter((v) => !EVENT_TYPE_OPTIONS.some((o) => o.value === v))
+        .map((v) => ({ value: v, label: v, icon: "mdi:star-outline" }));
+    const customDurationOption: Option[] =
+        form.details.duration && !DURATION_OPTIONS.some((o) => o.value === form.details.duration)
+            ? [{ value: form.details.duration, label: form.details.duration, icon: "mdi:clock-outline" }]
+            : [];
+    const customIncludeOptions: Option[] = (form.details.includes ?? [])
+        .filter((v) => !INCLUDE_OPTIONS.some((o) => o.value === v))
+        .map((v) => ({ value: v, label: v, icon: "mdi:check-circle-outline" }));
+    const customSetupOption: Option[] =
+        form.details.setup && !SETUP_OPTIONS.some((o) => o.value === form.details.setup)
+            ? [{ value: form.details.setup, label: form.details.setup, icon: "mdi:timer-outline" }]
+            : [];
+    const eventsFull = (form.details.event_types?.length ?? 0) >= MAX_EVENT_TYPES;
+    const includesFull = (form.details.includes?.length ?? 0) >= MAX_INCLUDES;
 
     return (
         <Card className="w-full" shadow="sm">
@@ -219,36 +261,154 @@ export default function ProfileDetailsCard({ onSaved }: Props = {}) {
                     </>
                 ) : null}
 
-                <Group label="Eventos que animas (puedes elegir varios)">{multi("event_types", EVENT_TYPE_OPTIONS)}</Group>
+                <fieldset className="grid gap-3">
+                    <legend className="text-[15px] font-semibold">Eventos que animas (puedes elegir varios)</legend>
+                    <div className="flex flex-wrap gap-2.5">{multi("event_types", [...EVENT_TYPE_OPTIONS, ...customEventOptions])}</div>
+                    <div className="flex gap-2">
+                        <Input
+                            aria-label="Agregar otro tipo de evento"
+                            placeholder="Otro tipo de evento (ej. Graduaciones)"
+                            variant="bordered"
+                            radius="lg"
+                            value={otherEventType}
+                            onValueChange={setOtherEventType}
+                            isDisabled={eventsFull}
+                            maxLength={MAX_CUSTOM_TAG_LENGTH}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    addCustomMulti("event_types", otherEventType, MAX_EVENT_TYPES, () => setOtherEventType(""));
+                                }
+                            }}
+                        />
+                        <Button
+                            type="button"
+                            variant="bordered"
+                            radius="lg"
+                            className="h-12 shrink-0"
+                            isDisabled={otherEventType.trim().length < 2 || eventsFull}
+                            onPress={() => addCustomMulti("event_types", otherEventType, MAX_EVENT_TYPES, () => setOtherEventType(""))}
+                        >
+                            Agregar
+                        </Button>
+                    </div>
+                </fieldset>
                 <Group label="¿Con cuántos invitados sueles trabajar?">{single("audience", AUDIENCE_OPTIONS)}</Group>
-                <Group label="Duración habitual de tu show">{single("duration", DURATION_OPTIONS)}</Group>
-                <Group label="¿Qué incluye tu tarifa? (puedes elegir varios)" hint="El cliente lo ve antes de contratar y te hace menos preguntas.">
-                    {multi("includes", INCLUDE_OPTIONS)}
-                </Group>
-                <Group label="Tiempo que necesitas para montar">{single("setup", SETUP_OPTIONS)}</Group>
+                <fieldset className="grid gap-3">
+                    <legend className="text-[15px] font-semibold">Duración habitual de tu show</legend>
+                    <div className="flex flex-wrap gap-2.5">{single("duration", [...DURATION_OPTIONS, ...customDurationOption])}</div>
+                    <div className="flex gap-2">
+                        <Input
+                            aria-label="Otra duración del show"
+                            placeholder="Otra duración (ej. 90 minutos)"
+                            variant="bordered"
+                            radius="lg"
+                            value={otherDuration}
+                            onValueChange={setOtherDuration}
+                            maxLength={MAX_CUSTOM_TAG_LENGTH}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    applyCustomSingle("duration", otherDuration, () => setOtherDuration(""));
+                                }
+                            }}
+                        />
+                        <Button
+                            type="button"
+                            variant="bordered"
+                            radius="lg"
+                            className="h-12 shrink-0"
+                            isDisabled={otherDuration.trim().length < 2}
+                            onPress={() => applyCustomSingle("duration", otherDuration, () => setOtherDuration(""))}
+                        >
+                            Usar
+                        </Button>
+                    </div>
+                </fieldset>
+                <fieldset className="grid gap-3">
+                    <legend className="text-[15px] font-semibold">¿Qué incluye tu tarifa? (puedes elegir varios)</legend>
+                    <p className="-mt-1 text-sm text-default-500">El cliente lo ve antes de contratar y te hace menos preguntas.</p>
+                    <div className="flex flex-wrap gap-2.5">{multi("includes", [...INCLUDE_OPTIONS, ...customIncludeOptions])}</div>
+                    <div className="flex gap-2">
+                        <Input
+                            aria-label="Agregar otro elemento que incluye tu tarifa"
+                            placeholder="Otro (ej. Saxofonista extra)"
+                            variant="bordered"
+                            radius="lg"
+                            value={otherInclude}
+                            onValueChange={setOtherInclude}
+                            isDisabled={includesFull}
+                            maxLength={MAX_CUSTOM_TAG_LENGTH}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    addCustomMulti("includes", otherInclude, MAX_INCLUDES, () => setOtherInclude(""));
+                                }
+                            }}
+                        />
+                        <Button
+                            type="button"
+                            variant="bordered"
+                            radius="lg"
+                            className="h-12 shrink-0"
+                            isDisabled={otherInclude.trim().length < 2 || includesFull}
+                            onPress={() => addCustomMulti("includes", otherInclude, MAX_INCLUDES, () => setOtherInclude(""))}
+                        >
+                            Agregar
+                        </Button>
+                    </div>
+                </fieldset>
+                <fieldset className="grid gap-3">
+                    <legend className="text-[15px] font-semibold">Tiempo que necesitas para montar</legend>
+                    <div className="flex flex-wrap gap-2.5">{single("setup", [...SETUP_OPTIONS, ...customSetupOption])}</div>
+                    <div className="flex gap-2">
+                        <Input
+                            aria-label="Otro tiempo de montaje"
+                            placeholder="Otro tiempo (ej. 45 minutos)"
+                            variant="bordered"
+                            radius="lg"
+                            value={otherSetup}
+                            onValueChange={setOtherSetup}
+                            maxLength={MAX_CUSTOM_TAG_LENGTH}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    applyCustomSingle("setup", otherSetup, () => setOtherSetup(""));
+                                }
+                            }}
+                        />
+                        <Button
+                            type="button"
+                            variant="bordered"
+                            radius="lg"
+                            className="h-12 shrink-0"
+                            isDisabled={otherSetup.trim().length < 2}
+                            onPress={() => applyCustomSingle("setup", otherSetup, () => setOtherSetup(""))}
+                        >
+                            Usar
+                        </Button>
+                    </div>
+                </fieldset>
                 {form.kind === "group" ? <Group label="¿Pueden tocar con menos integrantes?">{single("reduced", YES_NO_OPTIONS)}</Group> : null}
 
                 <fieldset className="grid gap-3">
                     <legend className="text-[15px] font-semibold">Otras ciudades donde te presentas (puedes elegir varias)</legend>
-                    <div className="flex flex-wrap gap-2.5">{multi("other_cities", cityChips)}</div>
+                    {selectedCities.length > 0 ? (
+                        <div className="flex flex-wrap gap-2.5">{multi("other_cities", selectedCities)}</div>
+                    ) : null}
                     <div className="flex gap-2">
-                        <Input
-                            aria-label="Agregar otra ciudad"
-                            placeholder="Otra ciudad"
-                            variant="bordered"
-                            radius="lg"
+                        <CityAutocompleteInput
                             value={otherCity}
-                            onValueChange={setOtherCity}
-                            isDisabled={citiesFull}
-                            maxLength={60}
-                            onKeyDown={(e) => {
-                                if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    addOtherCity();
-                                }
-                            }}
+                            onChange={setOtherCity}
+                            onSelect={(city) => addOtherCity(city)}
+                            exclude={[homeCity, ...(form.details.other_cities ?? [])].filter(Boolean)}
+                            ariaLabel="Agregar otra ciudad"
+                            placeholder="Busca o escribe una ciudad (ej. Arequipa, Bogotá...)"
+                            disabled={citiesFull}
+                            className="flex-1"
+                            inputClassName="h-12 text-sm"
                         />
-                        <Button type="button" variant="bordered" radius="lg" className="h-12 shrink-0" isDisabled={otherCity.trim().length < 2 || citiesFull} onPress={addOtherCity}>
+                        <Button type="button" variant="bordered" radius="lg" className="h-12 shrink-0" isDisabled={otherCity.trim().length < 2 || citiesFull} onPress={() => addOtherCity()}>
                             Agregar
                         </Button>
                     </div>

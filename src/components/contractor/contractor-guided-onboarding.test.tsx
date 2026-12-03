@@ -95,7 +95,7 @@ describe("ContractorGuidedOnboarding", () => {
         await user.click(screen.getByRole("button", { name: "Continuar" }));
         expect(await screen.findByText("Elige tu ciudad.")).toBeTruthy();
 
-        await user.click(screen.getByRole("button", { name: "Lima" }));
+        await user.type(screen.getByRole("combobox", { name: "Ciudad" }), "Lima");
         await user.click(screen.getByRole("button", { name: "Continuar" }));
         expect(await screen.findByText("Escribe tu dirección: calle, número y distrito.")).toBeTruthy();
         expect(updateProfile).not.toHaveBeenCalled();

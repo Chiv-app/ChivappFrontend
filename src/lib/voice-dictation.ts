@@ -64,7 +64,25 @@ export async function startVoiceDictation(options: {
         }
     };
 
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+        throw new Error("Tu navegador no permite usar el micrófono en esta página.");
+    }
+
+    let stream: MediaStream;
+    try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (err) {
+        const name = err instanceof DOMException ? err.name : "";
+        if (name === "NotAllowedError" || name === "PermissionDeniedError" || name === "SecurityError") {
+            throw new Error(
+                "Permiso de micrófono bloqueado. Habilítalo en el candado o ajustes de tu navegador para dictar por voz.",
+            );
+        }
+        if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+            throw new Error("No detectamos ningún micrófono conectado en tu dispositivo.");
+        }
+        throw new Error("No se pudo iniciar el micrófono. Verifica los permisos del navegador.");
+    }
 
     const candidates = [
         "audio/webm;codecs=opus",

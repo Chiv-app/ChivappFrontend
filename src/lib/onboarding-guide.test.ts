@@ -134,9 +134,9 @@ describe("tipo de perfil", () => {
     it("al cargar solo conserva detalles que el backend acepta", () => {
         const data = dataFromProfile({
             genres: ["Salsa"],
-            details: { event_types: ["bodas", "otra"], duration: "2h", clave_vieja: 1 },
+            details: { event_types: ["bodas", "Graduaciones", "x"], duration: "2h", audience: "9999", clave_vieja: 1 },
         } as unknown as MusicianProfileOut);
-        expect(data.details).toEqual({ event_types: ["bodas"], duration: "2h" });
+        expect(data.details).toEqual({ event_types: ["bodas", "Graduaciones"], duration: "2h" });
     });
 });
 

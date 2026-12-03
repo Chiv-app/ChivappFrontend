@@ -2,7 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button, Divider, Input, addToast, Form } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { PasswordInput } from "@/components/auth/password-input";
@@ -17,6 +17,7 @@ import { loginStepOne, resendVerificationEmail } from "@/lib/auth";
 type Props = {
     redirect?: string | null;
     oauthError?: string | null;
+    oauthProvider?: string | null;
     onSuccess?: (destination: string) => void;
     onSwitchToRegister?: () => void;
 };
@@ -26,12 +27,21 @@ type Step = "email" | "password" | "otp";
 export default function LoginForm({
     redirect = "/",
     oauthError,
+    oauthProvider,
     onSuccess,
     onSwitchToRegister,
 }: Props) {
     const { login, loginWithOtp } = useAuth();
     const router = useRouter();
     const pathname = usePathname();
+    const searchParams = useSearchParams();
+    const resolvedProvider = (oauthProvider ?? searchParams.get("oauth_provider") ?? "").toLowerCase();
+    const providerLabel =
+        resolvedProvider === "facebook"
+            ? "Facebook"
+            : resolvedProvider === "google"
+              ? "Google"
+              : "tu cuenta social";
 
     const [step, setStep] = useState<Step>("email");
     const [email, setEmail] = useState("");
@@ -191,19 +201,21 @@ export default function LoginForm({
                 >
                     {oauthError === "google_not_configured"
                         ? "El inicio de sesión con Google no está disponible en este momento. Puedes ingresar con tu correo y contraseña."
-                        : oauthError === "access_denied"
-                          ? "Acceso cancelado en Google. Intenta nuevamente si deseas ingresar con tu cuenta."
-                          : oauthError === "pending_expired"
-                            ? "El registro social expiró. Por favor intenta iniciar sesión con Google nuevamente."
-                            : oauthError === "email_in_use"
-                              ? "Este correo ya tiene una cuenta. Inicia sesión con tu contraseña y vincula Google desde tu perfil."
-                              : oauthError === "invalid_state"
-                                ? "La sesión de inicio con Google expiró o no es válida. Vuelve a intentarlo desde este navegador."
-                                : oauthError === "invalid_magic_link"
-                                  ? "El enlace de acceso expiró o ya fue utilizado. Solicita un nuevo código desde aquí."
-                                  : oauthError === "user_not_found"
-                                    ? "No encontramos la cuenta asociada a ese enlace. Inicia sesión con tu correo."
-                                    : "No se pudo completar el acceso social. Intenta de nuevo o ingresa con tu correo."}
+                        : oauthError === "facebook_not_configured"
+                          ? "El inicio de sesión con Facebook no está disponible en este momento. Puedes ingresar con tu correo y contraseña."
+                          : oauthError === "access_denied"
+                            ? `Cancelaste el inicio de sesión con ${providerLabel}. Puedes intentarlo nuevamente cuando quieras.`
+                            : oauthError === "pending_expired"
+                              ? `El registro con ${providerLabel} expiró. Vuelve a intentarlo para continuar.`
+                              : oauthError === "email_in_use"
+                                ? `Ya existe una cuenta registrada con este correo. Inicia sesión con tu contraseña o tu método habitual y luego vincula ${providerLabel} desde Mi perfil → Integraciones.`
+                                : oauthError === "invalid_state"
+                                  ? `La sesión con ${providerLabel} expiró o no es válida. Vuelve a intentarlo desde este navegador.`
+                                  : oauthError === "invalid_magic_link"
+                                    ? "El enlace de acceso expiró o ya fue utilizado. Solicita un nuevo código desde aquí."
+                                    : oauthError === "user_not_found"
+                                      ? "No encontramos la cuenta asociada a ese enlace. Inicia sesión con tu correo."
+                                      : "No se pudo completar el acceso social. Intenta de nuevo o ingresa con tu correo."}
                 </p>
             ) : null}
 
