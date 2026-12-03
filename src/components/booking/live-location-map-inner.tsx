@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+import { useEffect, useMemo, useState } from "react";
+import {
+    AdvancedMarker,
+    InfoWindow,
+    Map,
+    useMap,
+} from "@vis.gl/react-google-maps";
+import { GoogleMapsShell } from "@/components/ui/google-maps-shell";
 
 export type LiveMapPoint = {
     key: string;
@@ -18,88 +22,95 @@ type Props = {
     className?: string;
 };
 
-function coloredIcon(color: string) {
-    return L.divIcon({
-        className: "",
-        html: `<span style="
-            display:block;
-            width:18px;height:18px;
-            border-radius:9999px;
-            background:${color};
-            border:2px solid #fff;
-            box-shadow:0 1px 4px rgba(0,0,0,.35);
-        "></span>`,
-        iconSize: [18, 18],
-        iconAnchor: [9, 9],
-        popupAnchor: [0, -10],
-    });
-}
-
-function FitBounds({ points }: { points: LiveMapPoint[] }) {
+function FitBounds({ serialized }: { serialized: string }) {
     const map = useMap();
     useEffect(() => {
-        if (points.length === 0) return;
-        if (points.length === 1) {
-            map.setView([points[0].lat, points[0].lng], 15);
+        if (!map || !serialized) return;
+        const coords = serialized
+            .split("|")
+            .filter(Boolean)
+            .map((pair) => {
+                const [latS, lngS] = pair.split(",");
+                return { lat: Number(latS), lng: Number(lngS) };
+            })
+            .filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+        if (coords.length === 0) return;
+        if (coords.length === 1) {
+            map.setCenter(coords[0]);
+            map.setZoom(15);
             return;
         }
-        const bounds = L.latLngBounds(points.map((p) => [p.lat, p.lng] as [number, number]));
-        map.fitBounds(bounds.pad(0.25), { maxZoom: 16 });
-    }, [map, points]);
-
-    useEffect(() => {
-        const timers = [80, 250, 500].map((ms) =>
-            window.setTimeout(() => map.invalidateSize(), ms),
-        );
-        const container = map.getContainer();
-        let observer: ResizeObserver | null = null;
-        if (typeof ResizeObserver !== "undefined" && container) {
-            observer = new ResizeObserver(() => {
-                map.invalidateSize();
-            });
-            observer.observe(container);
-        }
-        return () => {
-            timers.forEach((id) => window.clearTimeout(id));
-            observer?.disconnect();
-        };
-    }, [map]);
-
+        const bounds = new google.maps.LatLngBounds();
+        coords.forEach((p) => bounds.extend(p));
+        map.fitBounds(bounds, 48);
+    }, [map, serialized]);
     return null;
 }
 
 export default function LiveLocationMapInner({ points, className }: Props) {
-    const center = useMemo<[number, number]>(() => {
-        if (points.length === 0) return [-12.0464, -77.0428];
-        return [points[0].lat, points[0].lng];
+    const [activeKey, setActiveKey] = useState<string | null>(null);
+
+    const defaultCenter = useMemo(() => {
+        if (points.length === 0) return { lat: -12.0464, lng: -77.0428 };
+        return { lat: points[0].lat, lng: points[0].lng };
     }, [points]);
 
+    const serializedPoints = points
+        .map((p) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`)
+        .join("|");
+
+    const activePoint = points.find((p) => p.key === activeKey) ?? null;
+
     return (
-        <div
-            className={`relative h-64 sm:h-80 rounded-2xl overflow-hidden border border-default-200 isolate ${className ?? ""}`}
-        >
-            <MapContainer
-                center={center}
-                zoom={14}
-                className="h-full w-full"
-                scrollWheelZoom={false}
-                dragging
-            >
-                <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                />
-                {points.map((point) => (
-                    <Marker
-                        key={point.key}
-                        position={[point.lat, point.lng]}
-                        icon={coloredIcon(point.color)}
+        <GoogleMapsShell heightClass={`h-64 sm:h-80 ${className ?? ""}`}>
+            {({ mapId }) => (
+                <div
+                    className={`relative h-64 sm:h-80 rounded-2xl overflow-hidden border border-default-200 isolate ${className ?? ""}`}
+                >
+                    <Map
+                        defaultCenter={defaultCenter}
+                        defaultZoom={14}
+                        mapId={mapId}
+                        gestureHandling="cooperative"
+                        streetViewControl={false}
+                        mapTypeControl={false}
+                        internalUsageAttributionIds={["gmp_git_agentskills_v1"]}
+                        className="h-full w-full"
                     >
-                        <Popup>{point.label}</Popup>
-                    </Marker>
-                ))}
-                <FitBounds points={points} />
-            </MapContainer>
-        </div>
+                        {points.map((point) => (
+                            <AdvancedMarker
+                                key={point.key}
+                                position={{ lat: point.lat, lng: point.lng }}
+                                title={point.label}
+                                onClick={() => setActiveKey(point.key)}
+                            >
+                                <span
+                                    style={{
+                                        display: "block",
+                                        width: 18,
+                                        height: 18,
+                                        borderRadius: 9999,
+                                        background: point.color,
+                                        border: "2px solid #fff",
+                                        boxShadow: "0 1px 4px rgba(0,0,0,.35)",
+                                    }}
+                                />
+                            </AdvancedMarker>
+                        ))}
+                        {activePoint && (
+                            <InfoWindow
+                                position={{ lat: activePoint.lat, lng: activePoint.lng }}
+                                onCloseClick={() => setActiveKey(null)}
+                            >
+                                <p className="text-xs font-semibold text-slate-900">
+                                    {activePoint.label}
+                                </p>
+                            </InfoWindow>
+                        )}
+                        <FitBounds serialized={serializedPoints} />
+                    </Map>
+                </div>
+            )}
+        </GoogleMapsShell>
     );
 }

@@ -1,14 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  MapContainer,
-  Marker,
-  TileLayer,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
-import L from "leaflet";
+import { AdvancedMarker, Map, Pin, useMap } from "@vis.gl/react-google-maps";
 import { Button, Chip, Input, Spinner, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import {
@@ -19,30 +12,9 @@ import {
   resolveSharedLocation,
   type MapLocation,
 } from "@/lib/geocoding";
-import "leaflet/dist/leaflet.css";
+import { GoogleMapsShell } from "./google-maps-shell";
 
 const DEFAULT_CENTER: [number, number] = [-12.0464, -77.0428];
-
-const markerIcon = L.divIcon({
-  className: "",
-  html: `<div style="
-    position: relative;
-    width: 32px;
-    height: 42px;
-    display: flex;
-    align-items: flex-start;
-    justify-content: center;
-    filter: drop-shadow(0 4px 8px rgba(0,0,0,0.35));
-  ">
-    <svg width="32" height="42" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M16 0C7.163 0 0 7.163 0 16C0 27.2 14.2 40.6 15.1 41.4C15.6 41.9 16.4 41.9 16.9 41.4C17.8 40.6 32 27.2 32 16C32 7.163 24.837 0 16 0Z" fill="#0E7490"/>
-      <circle cx="16" cy="15" r="6.5" fill="#FFFFFF"/>
-    </svg>
-  </div>`,
-  iconSize: [32, 42],
-  iconAnchor: [16, 41],
-  popupAnchor: [0, -36],
-});
 
 type Props = {
   value: MapLocation | null;
@@ -52,19 +24,6 @@ type Props = {
 
 function normalizeCoord(coord: number): number {
   return Number(coord.toFixed(6));
-}
-
-function MapClickHandler({
-  onSelect,
-}: {
-  onSelect: (lat: number, lng: number) => void;
-}) {
-  useMapEvents({
-    click(event) {
-      onSelect(event.latlng.lat, event.latlng.lng);
-    },
-  });
-  return null;
 }
 
 function MapRecenter({
@@ -78,32 +37,12 @@ function MapRecenter({
 }) {
   const map = useMap();
   useEffect(() => {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
-    const targetZoom = hasSelection ? Math.max(map.getZoom(), 16) : map.getZoom();
-    map.setView([lat, lng], targetZoom);
+    if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const currentZoom = map.getZoom() ?? 13;
+    const targetZoom = hasSelection ? Math.max(currentZoom, 16) : currentZoom;
+    map.setCenter({ lat, lng });
+    map.setZoom(targetZoom);
   }, [lat, lng, hasSelection, map]);
-  return null;
-}
-
-function InvalidateSizeOnMount() {
-  const map = useMap();
-  useEffect(() => {
-    const timers = [50, 200, 450, 800].map((ms) =>
-      window.setTimeout(() => map.invalidateSize(), ms),
-    );
-    const container = map.getContainer();
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== "undefined" && container) {
-      observer = new ResizeObserver(() => {
-        map.invalidateSize();
-      });
-      observer.observe(container);
-    }
-    return () => {
-      timers.forEach((id) => window.clearTimeout(id));
-      observer?.disconnect();
-    };
-  }, [map]);
   return null;
 }
 
@@ -745,38 +684,47 @@ export default function LocationMapPicker({
       ) : null}
 
       <div className="relative h-56 sm:h-64 rounded-2xl overflow-hidden border border-default-200 isolate bg-default-100">
-        <MapContainer
-          center={center}
-          zoom={hasValidCoords ? 16 : 13}
-          className="h-full w-full bg-default-100"
-          scrollWheelZoom
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <MapRecenter
-            lat={center[0]}
-            lng={center[1]}
-            hasSelection={hasValidCoords}
-          />
-          <InvalidateSizeOnMount />
-          <MapClickHandler onSelect={resolvePoint} />
-          {hasValidCoords && value ? (
-            <Marker
-              position={[value.lat, value.lng]}
-              icon={markerIcon}
-              draggable
-              eventHandlers={{
-                dragend(event) {
-                  const marker = event.target as L.Marker;
-                  const pos = marker.getLatLng();
-                  void resolvePoint(pos.lat, pos.lng);
-                },
+        <GoogleMapsShell heightClass="h-56 sm:h-64">
+          {({ mapId }) => (
+            <Map
+              defaultCenter={{ lat: center[0], lng: center[1] }}
+              defaultZoom={hasValidCoords ? 16 : 13}
+              mapId={mapId}
+              gestureHandling="greedy"
+              streetViewControl={false}
+              mapTypeControl={false}
+              internalUsageAttributionIds={["gmp_git_agentskills_v1"]}
+              className="h-full w-full"
+              onClick={(ev) => {
+                const pos = ev.detail.latLng;
+                if (pos) void resolvePoint(pos.lat, pos.lng);
               }}
-            />
-          ) : null}
-        </MapContainer>
+            >
+              <MapRecenter
+                lat={center[0]}
+                lng={center[1]}
+                hasSelection={hasValidCoords}
+              />
+              {hasValidCoords && value ? (
+                <AdvancedMarker
+                  position={{ lat: value.lat, lng: value.lng }}
+                  draggable
+                  onDragEnd={(ev) => {
+                    const pos = ev.latLng;
+                    if (!pos) return;
+                    const lat = typeof pos.lat === "function" ? pos.lat() : Number(pos.lat);
+                    const lng = typeof pos.lng === "function" ? pos.lng() : Number(pos.lng);
+                    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+                      void resolvePoint(lat, lng);
+                    }
+                  }}
+                >
+                  <Pin background="#0E7490" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
+                </AdvancedMarker>
+              ) : null}
+            </Map>
+          )}
+        </GoogleMapsShell>
 
         {hasValidCoords && value ? (
           <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border border-primary/25 bg-background/95 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2">

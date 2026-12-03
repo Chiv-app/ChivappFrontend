@@ -23,39 +23,58 @@ const {
     },
 }));
 
-vi.mock("react-leaflet", () => ({
-    MapContainer: ({ children }: { children: React.ReactNode }) => (
-        <div data-testid="leaflet-map">{children}</div>
-    ),
-    TileLayer: () => <div data-testid="tile-layer" />,
-    Marker: ({
-        position,
-        eventHandlers,
+vi.mock("./google-maps-shell", () => ({
+    GoogleMapsShell: ({
+        children,
     }: {
-        position: [number, number];
-        eventHandlers?: { dragend?: (e: unknown) => void };
+        children: (cfg: { mapId: string }) => React.ReactNode;
+    }) => <>{children({ mapId: "TEST_MAP_ID" })}</>,
+}));
+
+vi.mock("@vis.gl/react-google-maps", () => ({
+    Map: ({
+        children,
+        onClick,
+    }: {
+        children: React.ReactNode;
+        onClick?: (ev: { detail: { latLng: { lat: number; lng: number } } }) => void;
     }) => {
-        markerDragState.dragend = (eventHandlers?.dragend as typeof markerDragState.dragend) ?? null;
+        mapClickState.handler = onClick
+            ? (event) => onClick({ detail: { latLng: event.latlng } })
+            : null;
+        return <div data-testid="google-map">{children}</div>;
+    },
+    AdvancedMarker: ({
+        position,
+        onDragEnd,
+        children,
+    }: {
+        position: { lat: number; lng: number };
+        onDragEnd?: (ev: { latLng: { lat: () => number; lng: () => number } }) => void;
+        children?: React.ReactNode;
+    }) => {
+        markerDragState.dragend = onDragEnd
+            ? (event) => {
+                  const pos = event.target.getLatLng();
+                  onDragEnd({ latLng: { lat: () => pos.lat, lng: () => pos.lng } });
+              }
+            : null;
         return (
             <div
                 data-testid="map-marker"
-                data-lat={position[0]}
-                data-lng={position[1]}
-            />
+                data-lat={position.lat}
+                data-lng={position.lng}
+            >
+                {children}
+            </div>
         );
     },
+    Pin: () => <div data-testid="map-pin" />,
     useMap: () => ({
-        setView: setViewMock,
+        setCenter: setViewMock,
+        setZoom: invalidateSizeMock,
         getZoom: () => 12,
-        invalidateSize: invalidateSizeMock,
-        getContainer: () => document.createElement("div"),
     }),
-    useMapEvents: (handlers: {
-        click?: (event: { latlng: { lat: number; lng: number } }) => void;
-    }) => {
-        mapClickState.handler = handlers.click ?? null;
-        return null;
-    },
 }));
 
 vi.mock("@/lib/geocoding", async (importOriginal) => {
@@ -240,7 +259,7 @@ describe("LocationMapPicker", () => {
         });
     });
 
-    it("builds progressive Peruvian search query fallbacks for Nominatim", () => {
+    it("builds progressive Peruvian search query fallbacks for Google Geocoding", () => {
         const queries = buildPeruvianSearchQueries(
             "Av. Mcal. Cáceres 820, Dpto 302, Urb. Jardín, Huamanga (Frente al parque)",
         );

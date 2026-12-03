@@ -1,199 +1,66 @@
 import type { MapLocation } from "@/lib/geocoding";
 
-const NOMINATIM_BASE = "https://nominatim.openstreetmap.org";
-const PHOTON_BASE = "https://photon.komoot.io";
-// Nominatim exige un User-Agent que identifique la aplicación y un contacto.
-const USER_AGENT =
-    "Chivapp/1.0 (+https://chiv.app; soporte@chiv.app) booking-location-picker";
+const GOOGLE_GEOCODE_BASE = "https://maps.googleapis.com/maps/api/geocode/json";
 const FETCH_TIMEOUT_MS = 5500;
 
-// Bounding box de Perú: minLon, minLat, maxLon, maxLat
-const PERU_BBOX = "-81.5,-18.5,-68.5,0.1";
-
-type NominatimAddress = {
-    house_number?: string;
-    road?: string;
-    pedestrian?: string;
-    suburb?: string;
-    neighbourhood?: string;
-    residential?: string;
-    quarter?: string;
-    city?: string;
-    town?: string;
-    village?: string;
-    municipality?: string;
-    city_district?: string;
-    county?: string;
-    state_district?: string;
-    state?: string;
-    region?: string;
-    amenity?: string;
-    building?: string;
-    shop?: string;
-    tourism?: string;
-};
-
-type NominatimResult = {
-    lat: string;
-    lon: string;
-    name?: string;
-    display_name: string;
-    address?: NominatimAddress;
-};
-
-type PhotonFeature = {
-    geometry?: {
-        coordinates?: [number, number];
-    };
-    properties?: {
-        name?: string;
-        street?: string;
-        housenumber?: string;
-        district?: string;
-        suburb?: string;
-        locality?: string;
-        city?: string;
-        county?: string;
-        state?: string;
-        countrycode?: string;
-    };
-};
-
-type PhotonResponse = {
-    features?: PhotonFeature[];
-};
-
-function extractCity(result: NominatimResult): string | null {
-    const address = result.address;
-    if (!address) return null;
+function readGoogleMapsServerKey(): string {
+    const env = process.env as Record<string, string | undefined>;
     return (
-        address.city_district ??
-        address.municipality ??
-        address.city ??
-        address.town ??
-        address.village ??
-        address.suburb ??
-        address.county ??
-        address.state_district ??
-        address.state ??
-        address.region ??
+        env.GOOGLE_MAPS_API_KEY ||
+        env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ||
+        ""
+    ).trim();
+}
+
+type GoogleAddressComponent = {
+    long_name: string;
+    short_name: string;
+    types: string[];
+};
+
+type GoogleGeocodeResult = {
+    formatted_address?: string;
+    address_components?: GoogleAddressComponent[];
+    geometry?: {
+        location?: {
+            lat?: number;
+            lng?: number;
+        };
+    };
+};
+
+type GoogleGeocodeResponse = {
+    status?: string;
+    results?: GoogleGeocodeResult[];
+};
+
+function extractCityFromGoogle(result: GoogleGeocodeResult): string | null {
+    const comps = result.address_components ?? [];
+    const byType = (t: string) =>
+        comps.find((c) => c.types.includes(t))?.long_name?.trim() || null;
+    return (
+        byType("locality") ??
+        byType("administrative_area_level_3") ??
+        byType("administrative_area_level_2") ??
+        byType("sublocality_level_1") ??
+        byType("administrative_area_level_1") ??
         null
     );
 }
 
-function buildCleanAddress(result: NominatimResult): string {
-    const addr = result.address;
-    if (!addr) return result.display_name;
-
-    const placeName =
-        result.name?.trim() ||
-        addr.amenity?.trim() ||
-        addr.building?.trim() ||
-        addr.tourism?.trim() ||
-        addr.shop?.trim() ||
-        "";
-    const street = (addr.road || addr.pedestrian || "").trim();
-    const houseNumber = (addr.house_number || "").trim();
-    const streetWithNumber = [street, houseNumber].filter(Boolean).join(" ").trim();
-
-    const zone = (
-        addr.neighbourhood ||
-        addr.residential ||
-        addr.quarter ||
-        addr.suburb ||
-        ""
-    ).trim();
-    const city = (
-        addr.city_district ||
-        addr.municipality ||
-        addr.city ||
-        addr.town ||
-        addr.village ||
-        ""
-    ).trim();
-    const region = (addr.state_district || addr.county || addr.state || "").trim();
-
-    const parts: string[] = [];
-    if (placeName && placeName.toLowerCase() !== street.toLowerCase()) {
-        parts.push(placeName);
-    }
-    if (streetWithNumber) {
-        parts.push(streetWithNumber);
-    }
-    if (zone && !parts.some((p) => p.toLowerCase().includes(zone.toLowerCase()))) {
-        parts.push(zone);
-    }
-    if (city && !parts.some((p) => p.toLowerCase().includes(city.toLowerCase()))) {
-        parts.push(city);
-    }
-    if (
-        region &&
-        parts.length < 3 &&
-        !parts.some((p) => p.toLowerCase().includes(region.toLowerCase()))
-    ) {
-        parts.push(region);
-    }
-
-    if (parts.length >= 2) {
-        return parts.join(", ");
-    }
-
-    const rawSegments = result.display_name
-        .split(",")
-        .map((s) => s.trim())
-        .filter((s) => s && !/^\d{4,6}$/.test(s) && s.toLowerCase() !== "perú" && s.toLowerCase() !== "peru");
-
-    return rawSegments.slice(0, 4).join(", ") || result.display_name;
-}
-
-function toMapLocation(result: NominatimResult): MapLocation {
-    return {
-        address: buildCleanAddress(result),
-        city: extractCity(result),
-        lat: Number(Number(result.lat).toFixed(6)),
-        lng: Number(Number(result.lon).toFixed(6)),
-    };
-}
-
-function photonFeatureToMapLocation(feature: PhotonFeature): MapLocation | null {
-    const coords = feature.geometry?.coordinates;
-    if (!coords || coords.length < 2) return null;
-    const [lng, lat] = coords;
+function toMapLocationFromGoogle(result: GoogleGeocodeResult): MapLocation | null {
+    const lat = result.geometry?.location?.lat;
+    const lng = result.geometry?.location?.lng;
+    if (typeof lat !== "number" || typeof lng !== "number") return null;
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-
-    const p = feature.properties ?? {};
-    const streetLine = [p.street, p.housenumber].filter(Boolean).join(" ").trim();
-    const zone = p.district || p.suburb || p.locality || "";
-    const city = p.city || p.district || p.county || p.state || null;
-
-    const parts: string[] = [];
-    if (p.name && p.name.toLowerCase() !== (p.street || "").toLowerCase()) {
-        parts.push(p.name);
-    }
-    if (streetLine) {
-        parts.push(streetLine);
-    }
-    if (zone && !parts.some((item) => item.toLowerCase() === zone.toLowerCase())) {
-        parts.push(zone);
-    }
-    if (city && !parts.some((item) => item.toLowerCase() === city.toLowerCase())) {
-        parts.push(city);
-    }
-    if (
-        p.state &&
-        parts.length < 3 &&
-        !parts.some((item) => item.toLowerCase() === p.state!.toLowerCase())
-    ) {
-        parts.push(p.state);
-    }
-
-    const address =
-        parts.join(", ") ||
-        `Ubicación marcada (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
-
+    const formatted = (result.formatted_address || "")
+        .replace(/,\s*Per[uú]$/i, "")
+        .trim();
     return {
-        address,
-        city,
+        address:
+            formatted ||
+            `Ubicación marcada (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
+        city: extractCityFromGoogle(result),
         lat: Number(lat.toFixed(6)),
         lng: Number(lng.toFixed(6)),
     };
@@ -253,19 +120,9 @@ export function buildPeruvianSearchQueries(rawQuery: string): string[] {
         .map((s) => s.trim())
         .filter((s) => s.length >= 3);
 
-    const candidates: string[] = [
-        base,
-        expanded,
-        cleaned,
-        withoutHouseNumbers,
-    ];
-
-    if (segments.length >= 2) {
-        candidates.push(segments.slice(-2).join(", "));
-    }
-    if (segments.length >= 1) {
-        candidates.push(segments[segments.length - 1]);
-    }
+    const candidates: string[] = [base, expanded, cleaned, withoutHouseNumbers];
+    if (segments.length >= 2) candidates.push(segments.slice(-2).join(", "));
+    if (segments.length >= 1) candidates.push(segments[segments.length - 1]);
 
     const seen = new Set<string>();
     const unique: string[] = [];
@@ -280,65 +137,26 @@ export function buildPeruvianSearchQueries(rawQuery: string): string[] {
     return unique;
 }
 
-async function fetchNominatimSearch(q: string): Promise<MapLocation[]> {
+async function fetchGoogleGeocodeSearch(q: string): Promise<MapLocation[]> {
+    const apiKey = readGoogleMapsServerKey();
+    if (!apiKey) return [];
     const params = new URLSearchParams({
-        format: "json",
-        q,
-        countrycodes: "pe",
-        limit: "6",
-        addressdetails: "1",
+        address: q,
+        region: "pe",
+        language: "es",
+        key: apiKey,
     });
-
-    const response = await fetch(
-        `${NOMINATIM_BASE}/search?${params.toString()}`,
-        {
-            headers: {
-                "Accept-Language": "es",
-                "User-Agent": USER_AGENT,
-            },
-            next: { revalidate: 3600 },
-            signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-        },
-    );
-
-    if (!response.ok) return [];
-
-    const results = (await response.json()) as NominatimResult[];
-    return results.map(toMapLocation);
-}
-
-async function fetchPhotonSearch(q: string): Promise<MapLocation[]> {
-    const params = new URLSearchParams({
-        q: `${q}, Perú`,
-        limit: "6",
-        bbox: PERU_BBOX,
-    });
-
-    const response = await fetch(`${PHOTON_BASE}/api/?${params.toString()}`, {
-        headers: {
-            "User-Agent": USER_AGENT,
-        },
+    const response = await fetch(`${GOOGLE_GEOCODE_BASE}?${params.toString()}`, {
         next: { revalidate: 3600 },
         signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-
     if (!response.ok) return [];
-
-    const data = (await response.json()) as PhotonResponse;
-    const locations: MapLocation[] = [];
-    for (const feature of data.features ?? []) {
-        if (
-            feature.properties?.countrycode &&
-            feature.properties.countrycode.toUpperCase() !== "PE"
-        ) {
-            continue;
-        }
-        const mapped = photonFeatureToMapLocation(feature);
-        if (mapped) {
-            locations.push(mapped);
-        }
-    }
-    return locations;
+    const data = (await response.json()) as GoogleGeocodeResponse;
+    if (!Array.isArray(data.results)) return [];
+    return data.results
+        .slice(0, 6)
+        .map(toMapLocationFromGoogle)
+        .filter((x): x is MapLocation => x !== null);
 }
 
 function isValidLatLng(lat: number, lng: number): boolean {
@@ -399,14 +217,19 @@ export function parseLocationSignalsFromText(
         // Keep raw if malformed URI encoding
     }
 
-    // Extraer texto descriptivo fuera de las URLs (ej. cuando pegan un mensaje completo de WhatsApp)
     const textWithoutUrls = raw
         .replace(ANY_URL_REGEX, " ")
         .replace(/^[📍📌🗺️\s:-]+/gm, "")
-        .replace(/\b(?:ubicaci[oó]n(?:\s+actual|\s+en\s+tiempo\s+real)?|ver\s+en\s+google\s+maps|compartido\s+desde\s+whatsapp)\b[:\s-]*/gi, "")
+        .replace(
+            /\b(?:ubicaci[oó]n(?:\s+actual|\s+en\s+tiempo\s+real)?|ver\s+en\s+google\s+maps|compartido\s+desde\s+whatsapp)\b[:\s-]*/gi,
+            "",
+        )
         .split(/\r?\n/)
         .map((line) => line.trim())
-        .filter((line) => line.length >= 3 && !/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/.test(line))
+        .filter(
+            (line) =>
+                line.length >= 3 && !/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/.test(line),
+        )
         .join(", ")
         .trim();
 
@@ -416,7 +239,6 @@ export function parseLocationSignalsFromText(
     const shortMatch = raw.match(SHORT_MAP_URL_REGEX);
     const shortUrl = shortMatch ? shortMatch[0] : null;
 
-    // 1. Coordenadas exactas de pin de Google Maps: !3d<lat>!4d<lng>
     const bangMatches = Array.from(
         decoded.matchAll(/!3d(-?\d{1,2}\.\d{3,})!4d(-?\d{1,3}\.\d{3,})/g),
     );
@@ -440,7 +262,6 @@ export function parseLocationSignalsFromText(
         }
     }
 
-    // 2. Parámetros en URLs (?q=lat,lng, ?query=lat,lng, ?ll=lat,lng, ?center=lat,lng, ?daddr=lat,lng, mlat/mlon)
     const paramCoordMatch = decoded.match(
         /(?:[?&](?:q|query|ll|center|daddr|destination|saddr|viewpoint)=|\/maps\/search\/|\/maps\/dir\/\/)(-?\d{1,2}\.\d{3,})\s*,\s*\+?(-?\d{1,3}\.\d{3,})/i,
     );
@@ -452,18 +273,6 @@ export function parseLocationSignalsFromText(
         }
     }
 
-    const osmMatch = decoded.match(
-        /mlat=(-?\d{1,2}\.\d{3,}).*?mlon=(-?\d{1,3}\.\d{3,})/i,
-    );
-    if (osmMatch) {
-        const lat = Number(osmMatch[1]);
-        const lng = Number(osmMatch[2]);
-        if (isValidLatLng(lat, lng)) {
-            return { coords: { lat, lng }, labelHint, queryHint, shortUrl };
-        }
-    }
-
-    // 3. Segmento /@lat,lng en URLs de Google Maps
     const atMatch = decoded.match(
         /@(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})/,
     );
@@ -486,7 +295,6 @@ export function parseLocationSignalsFromText(
         }
     }
 
-    // 4. Coordenadas en formato Grados, Minutos y Segundos (DMS): ej. 13°09'47.3"S 74°13'25.0"W
     const dmsMatch = decoded.match(
         /(\d{1,2})\s*°\s*(\d{1,2})?\s*['′]?\s*(\d{1,2}(?:\.\d+)?)?\s*["″]?\s*([NSns])[,\s]+(\d{1,3})\s*°\s*(\d{1,2})?\s*['′]?\s*(\d{1,2}(?:\.\d+)?)?\s*["″]?\s*([EWewOo])/,
     );
@@ -508,7 +316,6 @@ export function parseLocationSignalsFromText(
         }
     }
 
-    // 5. Coordenadas decimales directas en el texto: ej. "-13.163141, -74.223618"
     const rawCoordMatch = decoded.match(
         /(?:^|[^\d.])(-?\d{1,2}\.\d{4,})\s*,\s*\+?(-?\d{1,3}\.\d{4,})(?!\d)/,
     );
@@ -520,7 +327,6 @@ export function parseLocationSignalsFromText(
         }
     }
 
-    // 6. Query de texto dentro de un link de Google Maps (?q=Nombre+del+lugar o /maps/place/Nombre)
     const queryParamMatch = decoded.match(
         /[?&](?:q|query|daddr|destination)=([^&#]+)/i,
     );
@@ -583,7 +389,6 @@ export async function resolveSharedLocationInput(
 ): Promise<MapLocation | null> {
     let signal = parseLocationSignalsFromText(rawInput);
 
-    // Si es un link corto (maps.app.goo.gl, goo.gl/maps, etc.) y aún no tenemos coordenadas, lo expandimos
     if (!signal.coords && signal.shortUrl) {
         const expandedText = await expandShortMapUrl(signal.shortUrl);
         if (expandedText) {
@@ -649,7 +454,6 @@ export async function searchPlaces(query: string): Promise<MapLocation[]> {
     const trimmed = query.trim();
     if (!trimmed) return [];
 
-    // 1. Si el usuario pegó un link de WhatsApp / Google Maps o coordenadas en el buscador, resolverlo primero
     if (
         /https?:\/\//i.test(trimmed) ||
         /!3d-?\d/.test(trimmed) ||
@@ -663,43 +467,14 @@ export async function searchPlaces(query: string): Promise<MapLocation[]> {
     }
 
     const candidates = buildPeruvianSearchQueries(trimmed);
-    if (candidates.length === 0) return [];
-
-    // 2. Probar hasta los 2 primeros candidatos en Nominatim para evitar rate-limit
     for (const candidate of candidates.slice(0, 2)) {
         try {
-            const locations = await fetchNominatimSearch(candidate);
+            const locations = await fetchGoogleGeocodeSearch(candidate);
             if (locations.length > 0) {
                 return locations;
             }
         } catch {
-            // Continúa con el respaldo Photon
-        }
-    }
-
-    // 3. Respaldo rápido con Photon (OpenStreetMap)
-    for (const candidate of candidates.slice(0, 2)) {
-        try {
-            const photonLocations = await fetchPhotonSearch(candidate);
-            if (photonLocations.length > 0) {
-                return photonLocations;
-            }
-        } catch {
-            // Continúa con el siguiente candidato
-        }
-    }
-
-    // 4. Si había candidatos más generales (distrito/ciudad), probar el último en Nominatim
-    if (candidates.length > 2) {
-        try {
-            const fallbackLocations = await fetchNominatimSearch(
-                candidates[candidates.length - 1],
-            );
-            if (fallbackLocations.length > 0) {
-                return fallbackLocations;
-            }
-        } catch {
-            // Ignorar error final
+            // Intentar siguiente candidato
         }
     }
 
@@ -712,71 +487,37 @@ export async function reverseGeocode(
 ): Promise<MapLocation | null> {
     const normLat = Number(lat.toFixed(6));
     const normLng = Number(lng.toFixed(6));
+    const apiKey = readGoogleMapsServerKey();
 
-    // 1. Intentar con Nominatim
-    try {
-        const params = new URLSearchParams({
-            format: "json",
-            lat: String(normLat),
-            lon: String(normLng),
-            addressdetails: "1",
-        });
-
-        const response = await fetch(
-            `${NOMINATIM_BASE}/reverse?${params.toString()}`,
-            {
-                headers: {
-                    "Accept-Language": "es",
-                    "User-Agent": USER_AGENT,
+    if (apiKey) {
+        try {
+            const params = new URLSearchParams({
+                latlng: `${normLat},${normLng}`,
+                language: "es",
+                key: apiKey,
+            });
+            const response = await fetch(
+                `${GOOGLE_GEOCODE_BASE}?${params.toString()}`,
+                {
+                    next: { revalidate: 3600 },
+                    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
                 },
-                next: { revalidate: 3600 },
-                signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-            },
-        );
-
-        if (response.ok) {
-            const result = (await response.json()) as NominatimResult;
-            if (result.display_name) {
-                const loc = toMapLocation(result);
-                loc.lat = normLat;
-                loc.lng = normLng;
-                return loc;
-            }
-        }
-    } catch {
-        // Fallback a Photon abajo
-    }
-
-    // 2. Respaldo con Photon reverse geocoding
-    try {
-        const params = new URLSearchParams({
-            lat: String(normLat),
-            lon: String(normLng),
-        });
-        const response = await fetch(
-            `${PHOTON_BASE}/reverse?${params.toString()}`,
-            {
-                headers: {
-                    "User-Agent": USER_AGENT,
-                },
-                next: { revalidate: 3600 },
-                signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-            },
-        );
-        if (response.ok) {
-            const data = (await response.json()) as PhotonResponse;
-            const first = data.features?.[0];
-            if (first) {
-                const mapped = photonFeatureToMapLocation(first);
-                if (mapped) {
-                    mapped.lat = normLat;
-                    mapped.lng = normLng;
-                    return mapped;
+            );
+            if (response.ok) {
+                const data = (await response.json()) as GoogleGeocodeResponse;
+                const first = data.results?.[0];
+                if (first) {
+                    const mapped = toMapLocationFromGoogle(first);
+                    if (mapped) {
+                        mapped.lat = normLat;
+                        mapped.lng = normLng;
+                        return mapped;
+                    }
                 }
             }
+        } catch {
+            // Fallback a coordenadas
         }
-    } catch {
-        // Ignorar error y devolver fallback con coordenadas
     }
 
     return {

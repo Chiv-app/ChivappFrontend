@@ -6,7 +6,6 @@ import { Button } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import {
     buildGoogleMapsUrl,
-    buildOpenStreetMapUrl,
     parseLocationReference,
     searchPlaces,
 } from "@/lib/geocoding";
@@ -96,9 +95,6 @@ export default function LocationMapPreview({
         address,
         city,
     });
-    const openStreetMapUrl = coords
-        ? buildOpenStreetMapUrl(coords.lat, coords.lng)
-        : null;
     const placeLine = [address, city].filter(Boolean).join(" · ");
     const textReference =
         !parsedCoords && reference?.trim() ? reference.trim() : null;
@@ -127,41 +123,23 @@ export default function LocationMapPreview({
                 </p>
             ) : null}
 
-            {(googleMapsUrl || openStreetMapUrl) && (
+            {googleMapsUrl && (
                 <div className="flex flex-wrap gap-2">
-                    {googleMapsUrl ? (
-                        <Button
-                            as="a"
-                            href={googleMapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            size="sm"
-                            color="primary"
-                            variant="flat"
-                            radius="lg"
-                            startContent={
-                                <Icon icon="material-symbols:map" width={18} />
-                            }
-                        >
-                            Abrir en Google Maps
-                        </Button>
-                    ) : null}
-                    {openStreetMapUrl ? (
-                        <Button
-                            as="a"
-                            href={openStreetMapUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            size="sm"
-                            variant="bordered"
-                            radius="lg"
-                            startContent={
-                                <Icon icon="material-symbols:public" width={18} />
-                            }
-                        >
-                            Abrir en OpenStreetMap
-                        </Button>
-                    ) : null}
+                    <Button
+                        as="a"
+                        href={googleMapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        size="sm"
+                        color="primary"
+                        variant="flat"
+                        radius="lg"
+                        startContent={
+                            <Icon icon="material-symbols:map" width={18} />
+                        }
+                    >
+                        Abrir en Google Maps
+                    </Button>
                 </div>
             )}
         </div>

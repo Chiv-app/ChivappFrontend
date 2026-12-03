@@ -34,11 +34,15 @@ const uploadSources = [
 // - Google Analytics (@next/third-parties): googletagmanager.com, google-analytics.com.
 // - Videos: YouTube/Vimeo embeds (youtube.com, youtube-nocookie.com, player.vimeo.com)
 //   y miniaturas (img.youtube.com, i.ytimg.com).
-// - Mapas: teselas OSM (*.tile.openstreetmap.org) e iconos de Leaflet (unpkg.com).
-//   La geocodificación (Nominatim) va por el servidor (/api/geocode), no desde el navegador.
+// - Mapas: Google Maps Platform (maps.googleapis.com, maps.gstatic.com).
+//   La geocodificación va por el servidor (/api/geocode) usando Google Geocoding API.
 // - Imágenes: lh3.googleusercontent.com (avatar Google), images.pexels.com,
 //   ui-avatars.com, storage.googleapis.com / bucket de uploads.
-// - Fuentes: next/font/google las autoaloja en build, no requiere fonts.googleapis.com.
+// - Fuentes: next/font/google las autoaloja en build; Google Maps usa fonts.gstatic.com.
+const googleMapsSources = [
+  "https://maps.googleapis.com",
+  "https://maps.gstatic.com",
+];
 const mercadoPagoSources = [
   "https://sdk.mercadopago.com",
   "https://www.mercadopago.com",
@@ -71,28 +75,28 @@ const reportOnlyDirectives: Record<string, string[]> = {
     ...(isProduction ? [] : ["'unsafe-eval'"]),
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...googleMapsSources,
     ...claritySources,
     ...recaptchaSources,
     ...facebookSources,
   ],
-  "style-src": ["'self'", "'unsafe-inline'", "https://*.mlstatic.com"],
+  "style-src": ["'self'", "'unsafe-inline'", "https://*.mlstatic.com", "https://fonts.googleapis.com"],
   "img-src": [
     "'self'",
     "data:",
     "blob:",
     "https://img.youtube.com",
     "https://i.ytimg.com",
-    "https://*.tile.openstreetmap.org",
-    "https://unpkg.com",
     "https://lh3.googleusercontent.com",
     "https://images.pexels.com",
     "https://ui-avatars.com",
     ...uploadSources,
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...googleMapsSources,
     ...claritySources,
   ],
-  "font-src": ["'self'", "data:", "https://*.mlstatic.com"],
+  "font-src": ["'self'", "data:", "https://*.mlstatic.com", "https://fonts.gstatic.com"],
   "connect-src": [
     "'self'",
     ...(apiOrigin ? [apiOrigin] : []),
@@ -101,6 +105,7 @@ const reportOnlyDirectives: Record<string, string[]> = {
     "https://api.mercadolibre.com",
     ...mercadoPagoSources,
     ...googleAnalyticsSources,
+    ...googleMapsSources,
     ...claritySources,
     ...facebookSources,
     ...(isProduction ? [] : ["ws:", "wss:", "http://localhost:*", "http://127.0.0.1:*"]),

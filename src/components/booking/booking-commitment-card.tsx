@@ -1,6 +1,5 @@
 import {
     buildGoogleMapsUrl,
-    buildOpenStreetMapUrl,
     parseLocationReference,
 } from "@/lib/geocoding";
 import LocationMapPreview from "@/components/ui/location-map-preview";
@@ -42,10 +41,6 @@ export default function BookingCommitmentCard({
         address: booking.location_address,
         city: booking.location_city,
     });
-    const openStreetMapUrl = coords
-        ? buildOpenStreetMapUrl(coords.lat, coords.lng)
-        : null;
-
     const durationText = formatDuration(booking.start_time, booking.end_time);
 
     return (
@@ -128,9 +123,9 @@ export default function BookingCommitmentCard({
                         <div className="flex flex-col min-w-0 w-full">
                             <div className="flex items-start justify-between gap-4">
                                 <p className="text-xs text-default-500 font-medium mb-1">Ubicación</p>
-                                {(googleMapsUrl || openStreetMapUrl) && (
+                                {googleMapsUrl && (
                                     <a
-                                        href={googleMapsUrl || openStreetMapUrl || "#"}
+                                        href={googleMapsUrl}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="text-xs font-semibold text-primary flex items-center gap-1 hover:underline shrink-0"

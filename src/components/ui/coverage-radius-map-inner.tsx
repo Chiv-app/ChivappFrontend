@@ -1,19 +1,11 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  Circle,
-  MapContainer,
-  Marker,
-  TileLayer,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
-import L from "leaflet";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AdvancedMarker, Map, Pin, useMap } from "@vis.gl/react-google-maps";
 import { Button, Input } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { searchPlaces } from "@/lib/geocoding";
-import "leaflet/dist/leaflet.css";
+import { GoogleMapsShell } from "./google-maps-shell";
 
 export type CoverageRing = {
   radius_km: number;
@@ -34,7 +26,7 @@ export type CoverageRadiusMapProps = {
   }) => void;
 };
 
-const DEFAULT_CENTER: [number, number] = [-12.0464, -77.0428]; // Lima
+const DEFAULT_CENTER = { lat: -12.0464, lng: -77.0428 }; // Lima
 
 const RING_COLORS = [
   { stroke: "#0e7490", fill: "#06b6d4" },
@@ -44,42 +36,66 @@ const RING_COLORS = [
   { stroke: "#7c3aed", fill: "#8b5cf6" },
 ];
 
-const centerPinIcon = L.divIcon({
-  className: "",
-  html: `<div style="width:28px;height:36px;display:flex;align-items:flex-start;justify-content:center;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.35));">
-    <svg width="28" height="36" viewBox="0 0 32 42" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M16 0C7.163 0 0 7.163 0 16C0 27.2 14.2 40.6 15.1 41.4C15.6 41.9 16.4 41.9 16.9 41.4C17.8 40.6 32 27.2 32 16C32 7.163 24.837 0 16 0Z" fill="#0E7490"/>
-      <circle cx="16" cy="15" r="6" fill="#FFFFFF"/>
-    </svg>
-  </div>`,
-  iconSize: [28, 36],
-  iconAnchor: [14, 35],
-});
-
-function ClickToSetCenter({
-  onSelect,
+function CirclesOverlay({
+  lat,
+  lng,
+  hasCenter,
+  serializedRadii,
+  maxRadiusKm,
 }: {
-  onSelect: (lat: number, lng: number) => void;
+  lat: number;
+  lng: number;
+  hasCenter: boolean;
+  serializedRadii: string;
+  maxRadiusKm: number;
 }) {
-  useMapEvents({
-    click(e) {
-      onSelect(
-        Number(e.latlng.lat.toFixed(6)),
-        Number(e.latlng.lng.toFixed(6)),
-      );
-    },
-  });
-  return null;
-}
-
-function RecenterMap({ lat, lng, maxRadiusKm }: { lat: number; lng: number; maxRadiusKm: number }) {
   const map = useMap();
+  const circlesRef = useRef<google.maps.Circle[]>([]);
+
   useEffect(() => {
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    if (!map || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
     const zoom =
       maxRadiusKm <= 8 ? 12 : maxRadiusKm <= 20 ? 11 : maxRadiusKm <= 45 ? 10 : 9;
-    map.setView([lat, lng], zoom, { animate: true });
+    map.setCenter({ lat, lng });
+    map.setZoom(zoom);
   }, [lat, lng, maxRadiusKm, map]);
+
+  useEffect(() => {
+    circlesRef.current.forEach((c) => c.setMap(null));
+    circlesRef.current = [];
+    if (!map || !hasCenter || !serializedRadii) return;
+
+    const radii = serializedRadii
+      .split(",")
+      .map((s) => Number(s))
+      .filter((n) => Number.isFinite(n) && n > 0);
+
+    // Dibujar del mayor al menor para que el anillo más chico quede encima.
+    const ordered = radii
+      .map((r, idx) => ({ r, color: RING_COLORS[idx % RING_COLORS.length] }))
+      .reverse();
+
+    circlesRef.current = ordered.map(
+      ({ r, color }) =>
+        new google.maps.Circle({
+          map,
+          center: { lat, lng },
+          radius: r * 1000,
+          strokeColor: color.stroke,
+          strokeOpacity: 0.9,
+          strokeWeight: 2,
+          fillColor: color.fill,
+          fillOpacity: 0.14,
+          clickable: false,
+        }),
+    );
+
+    return () => {
+      circlesRef.current.forEach((c) => c.setMap(null));
+      circlesRef.current = [];
+    };
+  }, [map, lat, lng, hasCenter, serializedRadii]);
+
   return null;
 }
 
@@ -100,8 +116,8 @@ export default function CoverageRadiusMapInner({
     typeof centerLng === "number" &&
     Number.isFinite(centerLng);
 
-  const effectiveLat = hasCenter ? (centerLat as number) : DEFAULT_CENTER[0];
-  const effectiveLng = hasCenter ? (centerLng as number) : DEFAULT_CENTER[1];
+  const effectiveLat = hasCenter ? (centerLat as number) : DEFAULT_CENTER.lat;
+  const effectiveLng = hasCenter ? (centerLng as number) : DEFAULT_CENTER.lng;
 
   const sortedRings = useMemo(
     () =>
@@ -111,15 +127,7 @@ export default function CoverageRadiusMapInner({
     [rings],
   );
 
-  // Dibujar los círculos del más grande al más chico para que el más chico quede encima.
-  const circlesForRender = useMemo(
-    () =>
-      sortedRings
-        .map((ring, idx) => ({ ring, color: RING_COLORS[idx % RING_COLORS.length] }))
-        .reverse(),
-    [sortedRings],
-  );
-
+  const serializedRadii = sortedRings.map((r) => r.radius_km).join(",");
   const maxRadiusKm =
     sortedRings.length > 0 ? sortedRings[sortedRings.length - 1].radius_km : 15;
 
@@ -194,6 +202,8 @@ export default function CoverageRadiusMapInner({
     });
   }
 
+  const mapHeightClass = compact ? "h-52 sm:h-60" : "h-64 sm:h-72";
+
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-default-200/80 bg-default-50/50 p-3.5 sm:p-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -262,51 +272,47 @@ export default function CoverageRadiusMapInner({
         </Button>
       </div>
 
-      {/* Mapa interactivo Leaflet */}
-      <div
-        className={`w-full overflow-hidden rounded-xl border border-default-200 ${
-          compact ? "h-52 sm:h-60" : "h-64 sm:h-72"
-        }`}
-      >
-        <MapContainer
-          center={[effectiveLat, effectiveLng]}
-          zoom={11}
-          scrollWheelZoom={false}
-          className="h-full w-full z-0"
-        >
-          <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          />
-          <ClickToSetCenter
-            onSelect={(lat, lng) =>
-              onChange({ centerLat: lat, centerLng: lng, rings })
-            }
-          />
-          <RecenterMap
-            lat={effectiveLat}
-            lng={effectiveLng}
-            maxRadiusKm={maxRadiusKm}
-          />
-          {hasCenter && (
-            <Marker position={[effectiveLat, effectiveLng]} icon={centerPinIcon} />
-          )}
-          {hasCenter &&
-            circlesForRender.map(({ ring, color }, i) => (
-              <Circle
-                key={`${ring.radius_km}-${i}`}
-                center={[effectiveLat, effectiveLng]}
-                radius={ring.radius_km * 1000}
-                pathOptions={{
-                  color: color.stroke,
-                  fillColor: color.fill,
-                  fillOpacity: 0.14,
-                  weight: 2,
-                }}
+      {/* Google Maps interactivo */}
+      <GoogleMapsShell heightClass={mapHeightClass}>
+        {({ mapId }) => (
+          <div
+            className={`w-full overflow-hidden rounded-xl border border-default-200 ${mapHeightClass}`}
+          >
+            <Map
+              defaultCenter={{ lat: effectiveLat, lng: effectiveLng }}
+              defaultZoom={11}
+              mapId={mapId}
+              gestureHandling="cooperative"
+              streetViewControl={false}
+              mapTypeControl={false}
+              internalUsageAttributionIds={["gmp_git_agentskills_v1"]}
+              className="h-full w-full"
+              onClick={(ev) => {
+                const pos = ev.detail.latLng;
+                if (!pos) return;
+                onChange({
+                  centerLat: Number(pos.lat.toFixed(6)),
+                  centerLng: Number(pos.lng.toFixed(6)),
+                  rings,
+                });
+              }}
+            >
+              {hasCenter && (
+                <AdvancedMarker position={{ lat: effectiveLat, lng: effectiveLng }}>
+                  <Pin background="#0E7490" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
+                </AdvancedMarker>
+              )}
+              <CirclesOverlay
+                lat={effectiveLat}
+                lng={effectiveLng}
+                hasCenter={hasCenter}
+                serializedRadii={serializedRadii}
+                maxRadiusKm={maxRadiusKm}
               />
-            ))}
-        </MapContainer>
-      </div>
+            </Map>
+          </div>
+        )}
+      </GoogleMapsShell>
 
       {/* Lista editable de anillos */}
       {rings.length > 0 && (

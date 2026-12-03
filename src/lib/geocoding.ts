@@ -43,7 +43,7 @@ export function looksLikeSharedLocationText(input: string): boolean {
     const trimmed = input.trim();
     if (trimmed.length < 6) return false;
     return (
-        /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|g\.co\/kgs|(?:www\.)?waze\.com\/ul|(?:www\.)?openstreetmap\.org)/i.test(
+        /https?:\/\/(?:maps\.app\.goo\.gl|goo\.gl\/maps|(?:www\.)?google\.[a-z.]+\/maps|maps\.google\.[a-z.]+|g\.co\/kgs|(?:www\.)?waze\.com\/ul)/i.test(
             trimmed,
         ) ||
         /!3d-?\d{1,2}\.\d+!4d-?\d{1,3}\.\d+/.test(trimmed) ||
@@ -84,10 +84,6 @@ export function buildGoogleMapsUrl(input: {
     if (!query) return null;
 
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
-}
-
-export function buildOpenStreetMapUrl(lat: number, lng: number): string {
-    return `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`;
 }
 
 export function buildFallbackLocation(lat: number, lng: number): MapLocation {
