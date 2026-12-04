@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import CookiePreferencesControl from "@/components/legal/cookie-preferences-control";
 import { LEGAL_OPERATOR_NAME, SITE_NAME, buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
@@ -36,7 +37,7 @@ export default function PrivacyPage() {
                     Política de Privacidad y Protección de Datos
                 </h1>
                 <p className="text-default-500 text-sm">
-                    Última actualización: 1 de diciembre de 2026 · Conforme a la Ley N° 29733 (Perú) y estándares internacionales
+                    Última actualización: 3 de diciembre de 2026 · Conforme a la Ley N° 29733 (Perú) y estándares internacionales
                 </p>
             </header>
 
@@ -210,9 +211,10 @@ export default function PrivacyPage() {
                     mapas de calor, interacciones anónimas, tipo de dispositivo y origen de la visita). Microsoft Clarity enmascara
                     automáticamente campos de formularios y contraseñas, y está deshabilitado por diseño en pantallas de autenticación,
                     pagos, administración, mensajería y datos personales o financieros. Si eliges &quot;Solo esenciales&quot;, ninguna
-                    herramienta de analítica se carga. Tu decisión se guarda en el almacenamiento local de tu navegador y puedes cambiarla
-                    borrando los datos del sitio para que el aviso vuelva a aparecer.
+                    herramienta de analítica se carga. Puedes modificar o revocar tu consentimiento en cualquier momento desde el control
+                    de abajo.
                 </p>
+                <CookiePreferencesControl />
                 <p>
                     No usamos cookies publicitarias ni vendemos hábitos de navegación a anunciantes.
                 </p>
@@ -233,6 +235,19 @@ export default function PrivacyPage() {
                         <strong className="text-foreground">Autoridades competentes:</strong> cuando sea requerido formalmente por mandato legal, fiscal o judicial en el marco de la legislación peruana.
                     </li>
                 </ul>
+                <p>
+                    <strong className="text-foreground">Flujo transfronterizo de datos personales:</strong> conforme a la Ley N° 29733 y su
+                    Reglamento, informamos expresamente que para operar la plataforma realizamos transferencia internacional de datos hacia
+                    servidores ubicados fuera del Perú de los siguientes encargados del tratamiento, todos sujetos a estándares
+                    internacionales de seguridad y confidencialidad: <strong className="text-foreground">Google LLC</strong> (Estados Unidos —
+                    infraestructura en Google Cloud Platform, Google Maps, inteligencia artificial Gemini y, solo con consentimiento, Google
+                    Analytics), <strong className="text-foreground">Microsoft Corporation</strong> (Estados Unidos — Microsoft Clarity, solo
+                    con consentimiento de cookies y excluido de rutas críticas), <strong className="text-foreground">Meta Platforms, Inc.</strong>{" "}
+                    (Estados Unidos — WhatsApp Business Platform para músicos que conectan el asistente),{" "}
+                    <strong className="text-foreground">Brevo / Sendinblue SAS</strong> (Francia / Unión Europea — envío de correos
+                    transaccionales) y <strong className="text-foreground">Mercado Pago</strong> (Perú y afiliadas regionales — procesamiento
+                    de pagos).
+                </p>
             </Section>
 
             <Section title="9. Plazo de Conservación de Datos">
