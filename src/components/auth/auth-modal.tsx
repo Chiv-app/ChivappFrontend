@@ -10,19 +10,15 @@ import {
 import { Icon } from "@iconify/react";
 import AppLogo from "@/components/layout/app-logo";
 import LoginForm from "@/components/auth/login-form";
-import RegisterForm from "@/components/auth/register-form";
-import type { UserRole } from "@/types/api";
 
 export type AuthModalMode = "login" | "register";
 
 type Props = {
     isOpen: boolean;
-    mode: AuthModalMode;
     redirect?: string | null;
     oauthError?: string | null;
-    defaultRole?: UserRole;
     onOpenChange: (open: boolean) => void;
-    onSwitchMode: (mode: AuthModalMode) => void;
+    onGoToRegister: () => void;
     onAuthenticated: (destination: string) => void;
 };
 
@@ -93,38 +89,34 @@ function RotatingAuthHeadline() {
 
 export default function AuthModal({
     isOpen,
-    mode,
     redirect,
     oauthError,
-    defaultRole,
     onOpenChange,
-    onSwitchMode,
+    onGoToRegister,
     onAuthenticated,
 }: Props) {
-    const isLogin = mode === "login";
-
     return (
         <Modal
             isOpen={isOpen}
             onOpenChange={onOpenChange}
-            size="5xl"
+            size="4xl"
             backdrop="blur"
             scrollBehavior="inside"
             placement="center"
             hideCloseButton
             classNames={{
-                base: "mx-2 sm:mx-auto max-w-[calc(100vw-1rem)] sm:max-w-[960px] rounded-[2rem] sm:rounded-[2.25rem] border-0 outline-none ring-0 shadow-2xl bg-transparent max-h-[calc(100dvh-2rem)] sm:max-h-[92dvh] overflow-hidden",
-                wrapper: "items-end sm:items-center",
-                body: "p-0 overflow-y-auto",
+                base: "mx-3 sm:mx-auto my-3 sm:my-auto w-full max-w-[calc(100vw-1.5rem)] sm:max-w-[900px] rounded-3xl sm:rounded-[2.25rem] border border-default-200/70 outline-none ring-0 shadow-2xl bg-content1 max-h-[calc(100dvh-1.5rem)] sm:max-h-[90dvh] flex flex-col overflow-hidden",
+                wrapper: "items-center justify-center p-0 overflow-hidden",
+                body: "p-0 flex-1 min-h-0 overflow-y-auto overscroll-contain",
                 header: "hidden",
             }}
         >
             <ModalContent>
                 {(onClose) => (
                     <ModalBody className="p-0">
-                        <div className="flex flex-col md:flex-row w-full min-h-[540px] rounded-[2rem] sm:rounded-[2.25rem] overflow-hidden bg-content1">
-                            {/* Left Column (Brand/Info) */}
-                            <div className="hidden md:flex flex-col justify-between md:w-[320px] lg:w-[400px] shrink-0 bg-[#0B1221] text-white p-8 lg:p-10 relative overflow-hidden">
+                        <div className="flex flex-col md:flex-row w-full md:min-h-[540px] bg-content1">
+                            {/* Left Column (Brand/Info — Desktop) */}
+                            <div className="hidden md:flex flex-col justify-between md:w-[320px] lg:w-[390px] shrink-0 bg-[#0B1221] text-white p-8 lg:p-10 relative overflow-hidden">
                                 <div className="absolute inset-0 bg-gradient-to-br from-[#0e2240] via-[#0B1221] to-[#070c17] opacity-80 pointer-events-none" />
 
                                 <div className="relative z-10 flex-1 flex flex-col justify-center">
@@ -132,7 +124,7 @@ export default function AuthModal({
 
                                     <RotatingAuthHeadline />
 
-                                    <p className="text-[0.95rem] text-white/75 leading-relaxed font-medium max-w-[34ch]">
+                                    <p className="text-sm text-white/75 leading-relaxed font-medium max-w-[34ch]">
                                         Conecta de inmediato con agrupaciones y solistas verificados, cotizaciones claras y pago protegido.
                                     </p>
                                 </div>
@@ -151,7 +143,7 @@ export default function AuthModal({
                                                     role="img"
                                                     aria-hidden="true"
                                                 />
-                                                <span className="text-[11px] font-medium tracking-tight text-white/75">
+                                                <span className="text-xs font-medium tracking-tight text-white/75">
                                                     {item.label}
                                                 </span>
                                             </div>
@@ -160,53 +152,52 @@ export default function AuthModal({
                                 </div>
                             </div>
 
-                            {/* Right Column (Form) */}
-                            <div className="flex-1 flex flex-col justify-center p-6 sm:p-10 relative bg-content1">
-                                <button
-                                    type="button"
-                                    aria-label="Cerrar"
-                                    onClick={onClose}
-                                    className="absolute top-4 right-4 size-10 flex items-center justify-center text-default-500 hover:text-foreground hover:bg-default-100 rounded-full transition-colors"
-                                >
-                                    <Icon icon="lucide:x" width={20} />
-                                </button>
-
-                                <div className="w-full max-w-[380px] mx-auto pt-4 sm:pt-0">
+                            {/* Right Column (Login Form) */}
+                            <div className="flex-1 flex flex-col justify-center px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-9 bg-content1">
+                                <div className="w-full max-w-[380px] mx-auto">
+                                    {/* Cabecera sin superposición: título a la izquierda y botón cerrar en su propia columna */}
                                     <div className="flex items-start justify-between gap-3 mb-6">
                                         <div className="min-w-0">
+                                            <div className="md:hidden mb-3">
+                                                <AppLogo height={24} />
+                                            </div>
                                             <h3 className="text-2xl font-extrabold tracking-tight text-foreground leading-tight">
-                                                {isLogin ? "Iniciar sesión" : "Crear cuenta"}
+                                                Iniciar sesión
                                             </h3>
                                             <p className="text-sm text-default-500 mt-1">
-                                                {isLogin ? "Accede a tu cuenta de Chivapp" : "Comienza gratis en menos de un minuto."}
+                                                Accede a tu cuenta de Chivapp
                                             </p>
                                         </div>
                                         <button
                                             type="button"
-                                            onClick={() => onSwitchMode(isLogin ? "register" : "login")}
-                                            className="mt-0.5 inline-flex items-center justify-center text-xs font-bold text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/20 px-3.5 py-2 rounded-xl transition-colors shrink-0"
+                                            aria-label="Cerrar"
+                                            onClick={onClose}
+                                            className="size-10 -mr-1 -mt-1 shrink-0 flex items-center justify-center text-default-500 hover:text-foreground hover:bg-default-100 rounded-full transition-colors"
                                         >
-                                            {isLogin ? "Crear cuenta" : "Iniciar sesión"}
+                                            <Icon icon="lucide:x" width={20} />
                                         </button>
                                     </div>
 
-                                    {isLogin ? (
-                                        <LoginForm
-                                            key="login"
-                                            redirect={redirect}
-                                            oauthError={oauthError}
-                                            onSuccess={onAuthenticated}
-                                            onSwitchToRegister={() => onSwitchMode("register")}
-                                        />
-                                    ) : (
-                                        <RegisterForm
-                                            key={`register-${defaultRole ?? "none"}`}
-                                            redirect={redirect}
-                                            oauthError={oauthError}
-                                            defaultRole={defaultRole}
-                                            onSuccess={onAuthenticated}
-                                        />
-                                    )}
+                                    <LoginForm
+                                        key="login"
+                                        redirect={redirect}
+                                        oauthError={oauthError}
+                                        onSuccess={onAuthenticated}
+                                        onSwitchToRegister={onGoToRegister}
+                                    />
+
+                                    <div className="mt-6 pt-4 border-t border-default-200/70 text-center">
+                                        <p className="text-sm text-default-500">
+                                            ¿Nuevo en Chivapp?{" "}
+                                            <button
+                                                type="button"
+                                                onClick={onGoToRegister}
+                                                className="font-bold text-primary-text hover:underline underline-offset-2"
+                                            >
+                                                Crear cuenta gratis
+                                            </button>
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         </div>

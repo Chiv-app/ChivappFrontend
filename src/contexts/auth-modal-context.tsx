@@ -57,11 +57,25 @@ function AuthModalUrlSync({
         const nextRedirect = searchParams.get("redirect");
         const nextOauthError =
             searchParams.get("oauth_error") || searchParams.get("error");
+        const nextRole = searchParams.get("role");
+
+        if (urlMode === "register") {
+            const registerParams = new URLSearchParams();
+            if (nextRole === "musician" || nextRole === "contractor") {
+                registerParams.set("role", nextRole);
+            }
+            if (nextRedirect) registerParams.set("redirect", nextRedirect);
+            if (nextOauthError) registerParams.set("oauth_error", nextOauthError);
+            const qs = registerParams.toString();
+            router.replace(`/register${qs ? `?${qs}` : ""}`);
+            return;
+        }
+
         let cancelled = false;
 
         void Promise.resolve().then(() => {
             if (cancelled) return;
-            setMode(urlMode);
+            setMode("login");
             setRedirect(nextRedirect);
             setOauthError(nextOauthError);
             setIsOpen(true);
@@ -102,13 +116,22 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
         setIsOpen(true);
     }, []);
 
-    const openRegister = useCallback((options?: OpenRegisterOptions) => {
-        setMode("register");
-        setRedirect(options?.redirect ?? null);
-        setOauthError(null);
-        setDefaultRole(options?.defaultRole);
-        setIsOpen(true);
-    }, []);
+    const openRegister = useCallback(
+        (options?: OpenRegisterOptions) => {
+            setIsOpen(false);
+            setOauthError(null);
+            const params = new URLSearchParams();
+            if (options?.defaultRole === "musician" || options?.defaultRole === "contractor") {
+                params.set("role", options.defaultRole);
+            }
+            if (options?.redirect) {
+                params.set("redirect", options.redirect);
+            }
+            const qs = params.toString();
+            router.push(`/register${qs ? `?${qs}` : ""}`);
+        },
+        [router],
+    );
 
     const close = useCallback(() => {
         setIsOpen(false);
@@ -152,12 +175,10 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
             </Suspense>
             <AuthModal
                 isOpen={isOpen}
-                mode={mode}
                 redirect={redirect}
                 oauthError={oauthError}
-                defaultRole={defaultRole}
                 onOpenChange={handleOpenChange}
-                onSwitchMode={setMode}
+                onGoToRegister={() => openRegister({ redirect, defaultRole })}
                 onAuthenticated={handleAuthenticated}
             />
         </AuthModalContext.Provider>
@@ -172,14 +193,18 @@ export function useAuthModal() {
     return context;
 }
 
-/** URL que abre el modal de auth en la home (deep links / OAuth / guards). */
+/** URL de entrada a auth: login abre modal en la home; register va al onboarding. */
 export function buildAuthModalUrl(
     mode: AuthModalMode,
     options?: OpenAuthOptions,
 ): string {
     const params = new URLSearchParams();
-    params.set("auth", mode);
     if (options?.redirect) params.set("redirect", options.redirect);
     if (options?.oauthError) params.set("oauth_error", options.oauthError);
+    if (mode === "register") {
+        const qs = params.toString();
+        return `/register${qs ? `?${qs}` : ""}`;
+    }
+    params.set("auth", mode);
     return `/?${params.toString()}`;
 }

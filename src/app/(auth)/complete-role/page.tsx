@@ -12,6 +12,7 @@ import {
     RadioGroup,
     addToast,
 } from "@heroui/react";
+import { ONBOARDING_ROLE_STORAGE_KEY } from "@/components/auth/register-onboarding";
 import { useAuth } from "@/contexts/auth-context";
 import { buildAuthModalUrl } from "@/contexts/auth-modal-context";
 import { ApiError } from "@/lib/api";
@@ -40,15 +41,42 @@ export default function CompleteRolePage() {
                 setFullname(pending.fullname);
                 setEmail(pending.email);
                 setProvider(pending.provider);
+
+                // Si el usuario ya eligió su rol en el Paso 1 de /register antes de OAuth,
+                // completamos el registro automáticamente para una transición fluida al onboarding.
+                let preselectedRole: string | null = null;
+                try {
+                    preselectedRole = window.sessionStorage.getItem(ONBOARDING_ROLE_STORAGE_KEY);
+                } catch {
+                    // ignore
+                }
+                if (preselectedRole === "musician" || preselectedRole === "contractor") {
+                    try {
+                        window.sessionStorage.removeItem(ONBOARDING_ROLE_STORAGE_KEY);
+                    } catch {
+                        // ignore
+                    }
+                    const user = await completeOAuthRegistration({
+                        role: preselectedRole,
+                        phone: null,
+                    });
+                    await refresh();
+                    router.replace(
+                        getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member),
+                    );
+                    router.refresh();
+                    return;
+                }
             } catch {
                 router.replace(
                     buildAuthModalUrl("login", { oauthError: "pending_expired" }),
                 );
+                return;
             } finally {
                 setLoading(false);
             }
         })();
-    }, [router]);
+    }, [router, refresh]);
 
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
