@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Aleo, Geist_Mono } from "next/font/google";
 import AnalyticsGate from "@/components/legal/analytics-gate";
 import "./globals.css";
 import { Providers } from "@/app/providers";
@@ -22,9 +22,11 @@ export const viewport: Viewport = {
     viewportFit: "cover",
 };
 
-const geistSans = Geist({
-    variable: "--font-geist-sans",
+const aleo = Aleo({
+    variable: "--font-aleo",
     subsets: ["latin"],
+    weight: ["400", "500", "600", "700", "800"],
+    display: "swap",
 });
 
 const geistMono = Geist_Mono({
@@ -129,7 +131,7 @@ export default function RootLayout({
             lang="es"
             suppressHydrationWarning
             data-scroll-behavior="smooth"
-            className={`${geistSans.variable} ${geistMono.variable}`}
+            className={`${aleo.variable} ${geistMono.variable}`}
         >
             <body className="min-h-[100dvh] flex flex-col bg-background text-foreground">
                 <a

@@ -10,8 +10,16 @@ const config = {
     theme: {
         extend: {
             fontFamily: {
-                sans: ["var(--font-geist-sans)", "system-ui", "sans-serif"],
+                sans: ["var(--font-aleo)", "Georgia", "Cambria", "serif"],
+                serif: ["var(--font-aleo)", "Georgia", "Cambria", "serif"],
                 mono: ["var(--font-geist-mono)", "monospace"],
+            },
+            fontSize: {
+                xs: ["0.8125rem", { lineHeight: "1.25rem" }],
+                sm: ["0.9375rem", { lineHeight: "1.45rem" }],
+                base: ["1.0625rem", { lineHeight: "1.65rem" }],
+                lg: ["1.1875rem", { lineHeight: "1.75rem" }],
+                xl: ["1.3125rem", { lineHeight: "1.85rem" }],
             },
             colors: {
                 "primary-text": "var(--color-primary-text)",
@@ -154,6 +162,12 @@ const config = {
                         },
                     },
                     layout: {
+                        fontSize: {
+                            tiny: "0.8125rem",
+                            small: "0.9375rem",
+                            medium: "1.0625rem",
+                            large: "1.1875rem",
+                        },
                         radius: {
                             small: "0.5rem",
                             medium: "0.75rem",
@@ -268,6 +282,12 @@ const config = {
                         },
                     },
                     layout: {
+                        fontSize: {
+                            tiny: "0.8125rem",
+                            small: "0.9375rem",
+                            medium: "1.0625rem",
+                            large: "1.1875rem",
+                        },
                         radius: {
                             small: "0.5rem",
                             medium: "0.75rem",

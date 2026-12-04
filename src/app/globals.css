@@ -60,6 +60,19 @@ html:not(.dark) :is(.text-danger:not(.bg-danger), .text-danger-500, .text-danger
   .dark :focus-visible {
     outline-color: #46C0D9;
   }
+  h1,
+  h2,
+  h3,
+  h4 {
+    text-wrap: balance;
+  }
+  @media (max-width: 767px) {
+    input,
+    textarea,
+    select {
+      font-size: max(1rem, 16px);
+    }
+  }
 }
 
 /* Objetivo táctil mínimo recomendado (44×44 px) */
@@ -91,6 +104,10 @@ html {
 
 body {
   @apply bg-background text-foreground font-sans antialiased;
+  font-size: 1.0625rem;
+  font-weight: 500;
+  line-height: 1.6;
+  text-rendering: optimizeLegibility;
   overflow-x: clip;
   /* Que el cambio claro/oscuro sea un fundido, no un salto brusco. */
   transition: background-color 300ms ease, color 300ms ease;
