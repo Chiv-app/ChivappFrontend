@@ -92,8 +92,8 @@ export default function CookieConsentBanner() {
                     />
                     <p>
                         Usamos una cookie esencial para mantener tu sesión iniciada y, si
-                        aceptas, cookies de analítica (Google Analytics) para mejorar el
-                        servicio.{" "}
+                        aceptas, cookies de analítica (Google Analytics y Microsoft Clarity)
+                        para mejorar el servicio.{" "}
                         <Link
                             href="/legal/privacidad#cookies"
                             className="underline underline-offset-2 hover:text-primary-text"

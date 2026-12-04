@@ -205,9 +205,13 @@ export default function PrivacyPage() {
                 </ul>
                 <p>
                     <strong className="text-foreground">Analítica (opcional):</strong> solo si aceptas el aviso de cookies, cargamos{" "}
-                    <strong className="text-foreground">Google Analytics</strong> para medir cómo se usa el sitio (páginas visitadas, tipo de dispositivo
-                    y origen de la visita). Si eliges &quot;Solo esenciales&quot;, no se carga. Tu decisión se guarda en el almacenamiento local de tu
-                    navegador y puedes cambiarla borrando los datos del sitio para que el aviso vuelva a aparecer.
+                    <strong className="text-foreground">Google Analytics</strong> y{" "}
+                    <strong className="text-foreground">Microsoft Clarity</strong> para medir cómo se usa el sitio (páginas visitadas,
+                    mapas de calor, interacciones anónimas, tipo de dispositivo y origen de la visita). Microsoft Clarity enmascara
+                    automáticamente campos de formularios y contraseñas, y está deshabilitado por diseño en pantallas de autenticación,
+                    pagos, administración, mensajería y datos personales o financieros. Si eliges &quot;Solo esenciales&quot;, ninguna
+                    herramienta de analítica se carga. Tu decisión se guarda en el almacenamiento local de tu navegador y puedes cambiarla
+                    borrando los datos del sitio para que el aviso vuelva a aparecer.
                 </p>
                 <p>
                     No usamos cookies publicitarias ni vendemos hábitos de navegación a anunciantes.
