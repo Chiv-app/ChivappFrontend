@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, CardBody, Chip, Divider } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import BookingLocationLinks from "@/components/booking/booking-location-links";
+import FirstBookingPromoBanner from "@/components/booking/first-booking-promo-banner";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import {
     formatBookingDate,
@@ -13,6 +14,7 @@ import {
 } from "@/lib/booking-labels";
 import {
     contractorPayableTotal,
+    estimateNormalServiceFee,
     platformAppFeeAmount,
     platformFeeAmount,
     platformGatewayFeeAmount,
@@ -36,10 +38,12 @@ export default function BookingQuoteReviewCard({
 }: Props) {
     const [isRejectConfirmOpen, setIsRejectConfirmOpen] = useState(false);
     const total = booking.price_agreed != null ? Number(booking.price_agreed) : null;
+    const isFirstBookingPromo = Boolean(booking.first_booking_promo_applied);
     const fee = platformFeeAmount(booking);
     const appFee = platformAppFeeAmount(booking);
     const gatewayFee = platformGatewayFeeAmount(booking);
     const contractorTotal = contractorPayableTotal(booking);
+    const savedAmount = isFirstBookingPromo && total != null ? estimateNormalServiceFee(total) : 0;
     const quotedAt = formatQuotedAt(booking.quoted_at);
 
     return (
@@ -47,9 +51,16 @@ export default function BookingQuoteReviewCard({
             <div className="bg-gradient-to-br from-primary/10 via-primary/5 to-transparent px-6 py-6">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
-                        <Chip color="primary" variant="flat" size="sm" className="mb-3">
-                            Cotización recibida
-                        </Chip>
+                        <div className="flex flex-wrap items-center gap-2 mb-3">
+                            <Chip color="primary" variant="flat" size="sm">
+                                Cotización recibida
+                            </Chip>
+                            {isFirstBookingPromo ? (
+                                <Chip color="success" variant="flat" size="sm" className="font-semibold">
+                                    0% comisión · 1ra contrata
+                                </Chip>
+                            ) : null}
+                        </div>
                         <h2 className="text-2xl font-bold text-foreground">
                             Cotización del músico
                         </h2>
@@ -70,6 +81,10 @@ export default function BookingQuoteReviewCard({
             </div>
 
             <CardBody className="gap-6 p-6">
+                {isFirstBookingPromo ? (
+                    <FirstBookingPromoBanner savedAmount={savedAmount} />
+                ) : null}
+
                 <div className="rounded-2xl border border-default-200 bg-default-50/50 p-5">
                     <p className="font-semibold text-foreground mb-4">Desglose del pago único</p>
                     <div className="flex flex-col gap-3 text-sm">
@@ -77,6 +92,19 @@ export default function BookingQuoteReviewCard({
                             <span className="text-default-600">Tarifa del artista</span>
                             <span className="font-medium text-foreground">{total != null ? formatCurrency(total) : "—"}</span>
                         </div>
+                        {isFirstBookingPromo ? (
+                            <div className="flex justify-between items-center gap-2">
+                                <span className="text-default-600">Comisión y pasarela (1ra contrata)</span>
+                                <span className="inline-flex items-center gap-2">
+                                    {savedAmount > 0 ? (
+                                        <span className="text-xs text-default-400 line-through">
+                                            {formatCurrency(savedAmount)}
+                                        </span>
+                                    ) : null}
+                                    <span className="font-bold text-success-text">S/ 0.00</span>
+                                </span>
+                            </div>
+                        ) : null}
                         {appFee > 0 && (
                             <div className="flex justify-between items-center">
                                 <span className="text-default-600">

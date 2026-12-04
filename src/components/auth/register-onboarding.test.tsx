@@ -79,7 +79,7 @@ describe("RegisterOnboarding", () => {
         await user.type(screen.getByLabelText(/^Contraseña/i), "Chivapp2026!");
         await user.type(screen.getByLabelText(/Confirmar contraseña/i), "Chivapp2026!");
         await user.click(screen.getByRole("checkbox"));
-        await user.click(screen.getByRole("button", { name: /Continuar al onboarding/i }));
+        await user.click(screen.getByRole("button", { name: /Crear cuenta y continuar/i }));
 
         await waitFor(() => {
             expect(mockRegister).toHaveBeenCalledWith({

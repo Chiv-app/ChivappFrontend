@@ -227,6 +227,7 @@ export type BookingOut = {
     price_agreed: number | string | null;
     platform_fee_percent?: number | string | null;
     platform_fee_amount?: number | string | null;
+    first_booking_promo_applied?: boolean;
     musician_quote_notes: string | null;
     quoted_at: string | null;
     rejection_reason: string | null;

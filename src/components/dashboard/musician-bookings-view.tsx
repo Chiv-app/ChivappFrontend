@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -91,6 +91,28 @@ export default function MusicianBookingsView() {
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const autoOpenedDeepLinkRef = useRef(false);
+
+    useEffect(() => {
+        if (
+            !autoOpenedDeepLinkRef.current &&
+            initialUrlBookingId &&
+            bookings.some((b) => b.id === initialUrlBookingId)
+        ) {
+            autoOpenedDeepLinkRef.current = true;
+            let cancelled = false;
+            void Promise.resolve().then(() => {
+                if (cancelled) return;
+                setSelectedBookingId(initialUrlBookingId);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                    setIsMobileSheetOpen(true);
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+    }, [initialUrlBookingId, bookings]);
 
     const hasOwnedBookings = bookings.some((b) => b.viewer_role !== "member");
     const memberOnly =
@@ -392,7 +414,7 @@ export default function MusicianBookingsView() {
                                 width={15}
                                 aria-hidden="true"
                             />
-                            <span>Pagos</span>
+                            <span>Enlaces</span>
                         </Link>
                     ) : null}
                 </nav>

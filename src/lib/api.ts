@@ -33,6 +33,8 @@ export class ApiError extends Error {
         public endpoint: string,
         public status: number,
         message?: string,
+        public fieldErrors?: Record<string, string>,
+        public code?: string,
     ) {
         super(message ?? `API error: ${endpoint} (${status})`);
         this.name = "ApiError";
@@ -201,14 +203,44 @@ function shouldBroadcastUnauthorized(endpoint: string): boolean {
     );
 }
 
+let pendingRefreshPromise: Promise<boolean> | null = null;
+
+async function tryRefreshSession(): Promise<boolean> {
+    if (typeof window === "undefined") return false;
+    if (pendingRefreshPromise) return pendingRefreshPromise;
+    pendingRefreshPromise = (async () => {
+        try {
+            const res = await fetch(`${getApiUrl()}/auth/refresh`, {
+                method: "POST",
+                credentials: "include",
+                headers: { "Content-Type": "application/json" },
+            });
+            return res.ok;
+        } catch {
+            return false;
+        } finally {
+            pendingRefreshPromise = null;
+        }
+    })();
+    return pendingRefreshPromise;
+}
+
 export async function apiFetchWithHeaders<T>(
     endpoint: string,
     options: RequestInit = {},
+    _retried = false,
 ): Promise<{ data: T; headers: Headers }> {
+    const signal =
+        options.signal ??
+        (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
+            ? AbortSignal.timeout(15_000)
+            : undefined);
+
     let res: Response;
     try {
         res = await fetch(`${getApiUrl()}${endpoint}`, {
             ...options,
+            signal,
             credentials: "include",
             headers: {
                 "Content-Type": "application/json",
@@ -216,7 +248,14 @@ export async function apiFetchWithHeaders<T>(
                 ...(options.headers || {}),
             },
         });
-    } catch {
+    } catch (err) {
+        if (err instanceof DOMException && err.name === "TimeoutError") {
+            throw new ApiError(
+                endpoint,
+                408,
+                "La solicitud tardó demasiado. Intenta de nuevo.",
+            );
+        }
         throw new ApiError(
             endpoint,
             0,
@@ -224,7 +263,39 @@ export async function apiFetchWithHeaders<T>(
         );
     }
 
+    if (
+        res.status === 401 &&
+        !_retried &&
+        typeof window !== "undefined" &&
+        shouldBroadcastUnauthorized(endpoint) &&
+        !endpoint.startsWith("/auth/")
+    ) {
+        const refreshed = await tryRefreshSession();
+        if (refreshed) {
+            return apiFetchWithHeaders<T>(endpoint, options, true);
+        }
+    }
+
     if (!res.ok) {
+        let fieldErrors: Record<string, string> | undefined;
+        let code: string | undefined;
+        try {
+            const cloned = res.clone();
+            const body = (await cloned.json()) as {
+                field_errors?: Record<string, string>;
+                code?: string;
+            };
+            if (body && typeof body === "object") {
+                if (body.field_errors && typeof body.field_errors === "object") {
+                    fieldErrors = body.field_errors;
+                }
+                if (typeof body.code === "string") {
+                    code = body.code;
+                }
+            }
+        } catch {
+            // ignore JSON peek failures
+        }
         const message = await parseErrorMessage(res);
         if (
             res.status === 401 &&
@@ -237,7 +308,7 @@ export async function apiFetchWithHeaders<T>(
                 }),
             );
         }
-        throw new ApiError(endpoint, res.status, message);
+        throw new ApiError(endpoint, res.status, message, fieldErrors, code);
     }
 
     if (res.status === 204) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -281,6 +281,28 @@ export default function MusicianPayoutsView() {
         initialUrlBookingId,
     );
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+    const autoOpenedDeepLinkRef = useRef(false);
+
+    useEffect(() => {
+        if (
+            !autoOpenedDeepLinkRef.current &&
+            initialUrlBookingId &&
+            rows.some((r) => r.booking_id === initialUrlBookingId)
+        ) {
+            autoOpenedDeepLinkRef.current = true;
+            let cancelled = false;
+            void Promise.resolve().then(() => {
+                if (cancelled) return;
+                setSelectedBookingId(initialUrlBookingId);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                    setIsMobileSheetOpen(true);
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+    }, [initialUrlBookingId, rows]);
     const [amounts, setAmounts] = useState<
         Record<string, Record<string, string>>
     >({});

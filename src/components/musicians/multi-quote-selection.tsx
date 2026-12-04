@@ -39,26 +39,42 @@ export function SelectableCard({
             className={`relative rounded-3xl sm:rounded-4xl transition-shadow ${
                 selected ? "ring-4 ring-primary" : blocked ? "opacity-60" : ""
             }`}
-            onClickCapture={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                if (!blocked) onToggle();
-            }}
         >
-            <span
-                aria-hidden="true"
-                className={`absolute top-3 left-3 z-20 flex size-9 items-center justify-center rounded-full border-2 shadow-elevated ${
+            <button
+                type="button"
+                role="checkbox"
+                aria-checked={selected}
+                aria-disabled={blocked || undefined}
+                aria-label={
                     selected
-                        ? "bg-primary border-primary text-primary-foreground"
-                        : "bg-content1 border-default-300 text-default-600"
-                }`}
+                        ? `Quitar a ${name} de la cotización múltiple`
+                        : blocked
+                          ? `Límite de ${MULTI_QUOTE_MAX} artistas alcanzado`
+                          : `Agregar a ${name} a la cotización múltiple`
+                }
+                disabled={blocked}
+                onClick={() => {
+                    if (!blocked) onToggle();
+                }}
+                className="absolute inset-0 z-20 rounded-3xl sm:rounded-4xl cursor-pointer disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
             >
-                <Icon icon={selected ? "material-symbols:check" : "material-symbols:add"} width={22} />
-            </span>
+                <span
+                    aria-hidden="true"
+                    className={`absolute top-3 left-3 flex size-9 items-center justify-center rounded-full border-2 shadow-elevated ${
+                        selected
+                            ? "bg-primary border-primary text-primary-foreground"
+                            : "bg-content1 border-default-300 text-default-600"
+                    }`}
+                >
+                    <Icon icon={selected ? "material-symbols:check" : "material-symbols:add"} width={22} />
+                </span>
+            </button>
             <span className="sr-only" aria-live="polite">
                 {selected ? `${name} agregado a la cotización múltiple` : blocked ? "Máximo alcanzado" : ""}
             </span>
-            {children}
+            <div aria-hidden="true" className="pointer-events-none" inert>
+                {children}
+            </div>
         </div>
     );
 }
@@ -96,16 +112,26 @@ export function MultiQuoteBar({ selected, onClear }: BarProps) {
                         Limpiar
                     </Button>
                 ) : null}
-                <Button
-                    as={Link}
-                    href={ready ? buildMultiQuoteHref(selected.map((item) => item.id)) : "#"}
-                    color="primary"
-                    radius="lg"
-                    className="font-semibold"
-                    isDisabled={!ready}
-                >
-                    Pedir cotización a {count || "varios"}
-                </Button>
+                {ready ? (
+                    <Button
+                        as={Link}
+                        href={buildMultiQuoteHref(selected.map((item) => item.id))}
+                        color="primary"
+                        radius="lg"
+                        className="font-semibold"
+                    >
+                        Pedir cotización a {count}
+                    </Button>
+                ) : (
+                    <Button
+                        color="primary"
+                        radius="lg"
+                        className="font-semibold"
+                        isDisabled
+                    >
+                        Pedir cotización a {count || "varios"}
+                    </Button>
+                )}
             </div>
         </div>
     );

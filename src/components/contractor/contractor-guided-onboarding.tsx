@@ -48,8 +48,8 @@ const STEP_COPY: Record<Exclude<ContractorStepId, "enviado">, { title: string; l
         privacy: "La foto solo la ve el equipo de Chivapp. El número va al contrato y no se muestra en tu perfil.",
     },
     revision: {
-        title: "Revisa y envía",
-        lead: "Un integrante del equipo revisa tu perfil. Te avisamos en la app y por correo.",
+        title: "Revisa y activa tu perfil",
+        lead: "Verifica tus datos para activar tu cuenta de contratista al instante.",
     },
 };
 
@@ -344,7 +344,7 @@ export default function ContractorGuidedOnboarding() {
     const chapterSteps = CONTRACTOR_FLOW.filter((s) => CONTRACTOR_STEP_CHAPTER[s as Exclude<ContractorStepId, "enviado">] === chapterId);
     const chapterPosition = chapterSteps.indexOf(step) + 1;
     const inputClasses = { inputWrapper: "min-h-14", input: "text-[17px]" };
-    const ctaLabel = step === "enviado" ? "Ir a mi panel" : step === "revision" ? "Enviar a revisión" : returnTo ? "Guardar y volver" : "Continuar";
+    const ctaLabel = step === "enviado" ? "Ir a mi panel" : step === "revision" ? "Activar mi perfil" : returnTo ? "Guardar y volver" : "Continuar";
 
     function renderBody() {
         switch (step) {
@@ -565,7 +565,7 @@ export default function ContractorGuidedOnboarding() {
                         </span>
                         <div>
                             <h1 ref={headingRef} tabIndex={-1} className="text-[28px] font-bold leading-tight tracking-tight outline-none">
-                                Perfil enviado
+                                ¡Perfil listo!
                             </h1>
                             <p className="mx-auto mt-2.5 max-w-[42ch] text-default-500">Tu perfil de contratista ya quedó verificado y activo automáticamente.</p>
                         </div>
@@ -589,8 +589,20 @@ export default function ContractorGuidedOnboarding() {
 
     return (
         <div className="min-h-[100dvh] bg-background text-foreground">
-            <header className="mx-auto flex max-w-xl items-center px-4 py-4">
+            <header className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-4">
                 <AppLogo height={30} priority />
+                {inFlow ? (
+                    <Button
+                        type="button"
+                        variant="light"
+                        size="sm"
+                        radius="lg"
+                        className="min-h-10 text-xs sm:text-sm font-medium text-default-600"
+                        onPress={() => router.push("/musicians")}
+                    >
+                        Completar después
+                    </Button>
+                ) : null}
             </header>
 
             <div className="mx-auto max-w-xl px-4 pb-8">
@@ -649,7 +661,7 @@ export default function ContractorGuidedOnboarding() {
                         ) : null}
                     </div>
 
-                    <div className="sticky bottom-0 -mx-4 border-t border-default-200 bg-background px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] pr-20 pt-3 sm:static sm:mx-0 sm:border-0 sm:px-0 sm:pr-0">
+                    <div className="sticky bottom-0 -mx-4 border-t border-default-200 bg-background px-4 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] pt-3 sm:static sm:mx-0 sm:border-0 sm:px-0">
                         <Button
                             type="submit"
                             color="primary"

@@ -22,11 +22,8 @@ const FALLBACK_IMAGE =
   "https://images.pexels.com/photos/1105666/pexels-photo-1105666.jpeg";
 const CAROUSEL_MS = 2500;
 
-/** Balanced aspect ratios so card titles, prices, and ratings always fit in viewport. */
-const ASPECT_VARIANTS = [
-  "aspect-[4/3]",
-  "aspect-[5/4]",
-] as const;
+/** Standardized aspect ratio so grid rows align cleanly. */
+const ASPECT_CLASS = "aspect-[4/3]";
 
 const TEXT_SHADOW = "drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]";
 
@@ -39,17 +36,8 @@ function locationLabel(musician: MusicianCard): string | null {
   return musician.city || musician.zone || null;
 }
 
-function pickAspectClass(musicianId: string, index: number): string {
-  let hash = index * 17;
-  for (let i = 0; i < musicianId.length; i += 1) {
-    hash = (hash + musicianId.charCodeAt(i) * (i + 3)) % 997;
-  }
-  return ASPECT_VARIANTS[Math.abs(hash) % ASPECT_VARIANTS.length];
-}
-
 export default function MusicianCardComponent({
   musician,
-  index = 0,
   size = "default",
   priority = false,
 }: Props) {
@@ -58,7 +46,7 @@ export default function MusicianCardComponent({
   const genreTags = musician.genres.slice(0, 3);
   const instrumentTags = musician.instruments.slice(0, 2);
   const previewTags = [...genreTags, ...instrumentTags].slice(0, 4);
-  const aspectClass = pickAspectClass(musician.id, index);
+  const aspectClass = ASPECT_CLASS;
 
   const slides = useMemo(() => {
     const list = musician.images?.length
@@ -167,7 +155,7 @@ export default function MusicianCardComponent({
             className={`text-xs sm:text-sm text-white mt-1 truncate ${TEXT_SHADOW}`}
           >
             {musician.genre}
-            {musician.price != null ? ` · S/ ${musician.price}` : ""}
+            {musician.price != null ? ` · Desde S/ ${musician.price} / evento` : ""}
           </p>
 
           {location ? (
@@ -183,21 +171,26 @@ export default function MusicianCardComponent({
             </p>
           ) : null}
 
-          {/* Expandable details — grows upward from the bottom stack */}
-          <div
-            className={[
-              "grid transition-[grid-template-rows,opacity,margin] duration-500",
-              EASE,
-              "grid-rows-[1fr] opacity-100 mt-1.5",
-              "[@media(hover:hover)]:grid-rows-[0fr] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:mt-0",
-              "[@media(hover:hover)]:group-hover:grid-rows-[1fr] [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:mt-2",
-              "[@media(hover:hover)]:group-focus-within:grid-rows-[1fr] [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-focus-within:mt-2",
-              "[@media(hover:hover)]:group-hover:delay-75",
-            ].join(" ")}
+          <p
+            className={`text-xs sm:text-sm font-semibold text-white mt-1.5 truncate ${TEXT_SHADOW}`}
           >
-            <div className="min-h-0 overflow-hidden">
-              <div className="flex flex-col gap-1.5 pt-0.5">
-                <div className="hidden [@media(hover:hover)]:contents">
+            {metaLine}
+          </p>
+
+          {/* Expandable bio & tags — grows upward on hover/focus */}
+          {(musician.bio || previewTags.length > 0) ? (
+            <div
+              className={[
+                "hidden [@media(hover:hover)]:grid transition-[grid-template-rows,opacity,margin] duration-500",
+                EASE,
+                "[@media(hover:hover)]:grid-rows-[0fr] [@media(hover:hover)]:opacity-0 [@media(hover:hover)]:mt-0",
+                "[@media(hover:hover)]:group-hover:grid-rows-[1fr] [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:mt-1.5",
+                "[@media(hover:hover)]:group-focus-within:grid-rows-[1fr] [@media(hover:hover)]:group-focus-within:opacity-100 [@media(hover:hover)]:group-focus-within:mt-1.5",
+                "[@media(hover:hover)]:group-hover:delay-75",
+              ].join(" ")}
+            >
+              <div className="min-h-0 overflow-hidden">
+                <div className="flex flex-col gap-1 pt-0.5">
                   {musician.bio ? (
                     <p
                       className={`text-xs sm:text-sm text-white/95 leading-relaxed line-clamp-2 ${TEXT_SHADOW}`}
@@ -214,15 +207,9 @@ export default function MusicianCardComponent({
                     </p>
                   ) : null}
                 </div>
-
-                <p
-                  className={`text-xs sm:text-sm font-semibold text-white ${TEXT_SHADOW}`}
-                >
-                  {metaLine}
-                </p>
               </div>
             </div>
-          </div>
+          ) : null}
 
           {/* CTA: last in stack; only on hover/focus (visible on touch devices) */}
           <div

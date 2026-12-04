@@ -204,14 +204,28 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
             <div className="min-h-[70dvh] bg-default-50 flex items-center justify-center p-4">
                 <div className="max-w-md w-full bg-content1 rounded-3xl p-8 text-center shadow-lg border border-default-100">
                     <div className="w-16 h-16 bg-danger/10 text-danger-text rounded-full flex items-center justify-center mx-auto mb-6">
-                        <Icon icon="solar:clock-circle-bold" width={36} />
+                        <Icon icon="material-symbols:schedule-outline" width={36} />
                     </div>
                     <h1 className="text-2xl font-bold mb-2">Enlace caducado</h1>
                     <p className="text-default-500 mb-6">
                         Por motivos de seguridad y disponibilidad en la agenda del músico, este enlace de pago ha expirado (validez máxima de 24 horas).
                     </p>
-                    <div className="p-4 bg-warning/10 border border-warning/20 rounded-2xl text-xs text-warning-text font-medium">
+                    <div className="p-4 bg-warning/10 border border-warning/20 rounded-2xl text-xs text-warning-text font-medium mb-6">
                         Por favor, solicita al músico que te genere o reactive el enlace de reserva para continuar.
+                    </div>
+                    <div className="flex flex-col sm:flex-row gap-3">
+                        <Link
+                            href="/musicians"
+                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        >
+                            Explorar músicos
+                        </Link>
+                        <Link
+                            href="/login"
+                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                        >
+                            Ir a mis reservas
+                        </Link>
                     </div>
                 </div>
             </div>

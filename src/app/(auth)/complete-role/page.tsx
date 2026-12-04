@@ -145,6 +145,9 @@ export default function CompleteRolePage() {
                         <Radio value="musician">Soy músico / agrupación</Radio>
                     </RadioGroup>
                     <Input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="tel"
                         label="Teléfono (opcional)"
                         value={phone}
                         onValueChange={setPhone}

@@ -57,6 +57,8 @@ export type BookingLinkPublicOut = {
     price: number;
     fee_percent?: number | null;
     fee_amount?: number | null;
+    normal_fee_amount?: number | null;
+    first_booking_promo_eligible?: boolean;
     total_payable?: number | null;
     event_date: string | null;
     start_time: string | null;
@@ -105,8 +107,12 @@ export type BookingLinkCheckout = {
     password?: string | null;
 };
 
-export async function getBookingLinkPublic(token: string): Promise<BookingLinkPublicOut> {
-    return apiFetch<BookingLinkPublicOut>(`/booking-links/${token}`, { cache: "no-store" });
+export async function getBookingLinkPublic(
+    token: string,
+    email?: string | null,
+): Promise<BookingLinkPublicOut> {
+    const query = email && email.trim() ? `?email=${encodeURIComponent(email.trim())}` : "";
+    return apiFetch<BookingLinkPublicOut>(`/booking-links/${token}${query}`, { cache: "no-store" });
 }
 
 export async function checkoutBookingLink(

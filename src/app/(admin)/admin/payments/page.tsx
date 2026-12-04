@@ -22,6 +22,8 @@ import {
     TableColumn,
     TableHeader,
     TableRow,
+    Tab,
+    Tabs,
     Textarea,
     addToast,
 } from "@heroui/react";
@@ -104,6 +106,7 @@ export default function AdminPaymentsPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
     const [payoutActionNotes, setPayoutActionNotes] = useState("");
+    const [activeTreasuryTab, setActiveTreasuryTab] = useState<string>("payouts");
     const [savingInstructions, setSavingInstructions] = useState(false);
     const [phoneNumber, setPhoneNumber] = useState("");
     const [phoneLabel, setPhoneLabel] = useState("Yape / Plin");
@@ -641,6 +644,56 @@ export default function AdminPaymentsPage() {
                 </Card>
             ) : null}
 
+            <Tabs
+                aria-label="Secciones de tesorería"
+                selectedKey={activeTreasuryTab}
+                onSelectionChange={(key) => setActiveTreasuryTab(String(key))}
+                color="primary"
+                variant="underlined"
+                classNames={{
+                    tabList: "flex-wrap gap-2 sm:gap-4 border-b border-default-200 w-full",
+                    tab: "font-semibold min-h-11",
+                }}
+            >
+                <Tab
+                    key="payouts"
+                    title={
+                        <div className="flex items-center gap-2">
+                            <span>Solicitudes de retiro</span>
+                            {pendingPayoutRequests.length > 0 ? (
+                                <Chip size="sm" color="warning" variant="flat">
+                                    {pendingPayoutRequests.length}
+                                </Chip>
+                            ) : null}
+                        </div>
+                    }
+                />
+                <Tab
+                    key="settlements"
+                    title={
+                        <div className="flex items-center gap-2">
+                            <span>Liquidaciones</span>
+                            <Chip size="sm" variant="flat">
+                                {settlements.length}
+                            </Chip>
+                        </div>
+                    }
+                />
+                <Tab
+                    key="history"
+                    title={
+                        <div className="flex items-center gap-2">
+                            <span>Historial de pagos</span>
+                            <Chip size="sm" variant="flat">
+                                {payments.length}
+                            </Chip>
+                        </div>
+                    }
+                />
+                <Tab key="settings" title="Cuenta de cobro y comisión" />
+            </Tabs>
+
+            {activeTreasuryTab === "settings" ? (
             <Card className="border border-default-200 shadow-soft">
                 <CardBody className="gap-4 p-6">
                     <div className="flex items-center gap-2">
@@ -717,7 +770,9 @@ export default function AdminPaymentsPage() {
                     </form>
                 </CardBody>
             </Card>
+            ) : null}
 
+            {activeTreasuryTab === "payouts" ? (
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -857,7 +912,9 @@ export default function AdminPaymentsPage() {
                     </div>
                 ) : null}
             </div>
+            ) : null}
 
+            {activeTreasuryTab === "settlements" ? (
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -1109,7 +1166,10 @@ export default function AdminPaymentsPage() {
                     </div>
                 ) : null}
             </div>
+            ) : null}
 
+            {activeTreasuryTab === "history" ? (
+            <>
             <div className="flex flex-col sm:flex-row gap-3">
                 <Select
                     label="Estado de pagos"
@@ -1256,6 +1316,8 @@ export default function AdminPaymentsPage() {
                         Cargar más pagos ({payments.length} mostrados)
                     </Button>
                 </div>
+            ) : null}
+            </>
             ) : null}
 
             <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />}

@@ -482,6 +482,15 @@ export default function RegisterOnboarding() {
                                             setPasswordError("");
                                             setFormAlert(null);
                                         }}
+                                        isInvalid={Boolean(
+                                            (confirmPassword.length > 0 && password !== confirmPassword) ||
+                                                (passwordError && password !== confirmPassword),
+                                        )}
+                                        errorMessage={
+                                            confirmPassword.length > 0 && password !== confirmPassword
+                                                ? "Las contraseñas no coinciden."
+                                                : undefined
+                                        }
                                         variant="bordered"
                                         radius="lg"
                                         size="lg"
@@ -546,7 +555,7 @@ export default function RegisterOnboarding() {
                                         }
                                         className="font-bold shadow-soft w-full min-h-12 mt-1"
                                     >
-                                        Continuar al onboarding
+                                        Crear cuenta y continuar
                                     </Button>
                                 </Form>
                             </div>

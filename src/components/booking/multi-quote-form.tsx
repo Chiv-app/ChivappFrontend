@@ -7,6 +7,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { Button, Card, CardBody, Chip, Input, Select, SelectItem, Textarea } from "@heroui/react";
 import { useAuth } from "@/contexts/auth-context";
 import { useAuthModal } from "@/contexts/auth-modal-context";
+import { ApiError, apiFetch } from "@/lib/api";
+import { isEmailTakenError } from "@/lib/auth-errors";
 import { CANONICAL_EVENT_TYPES } from "@/lib/booking-labels";
 import { createBookingsBatch } from "@/lib/bookings";
 import { todayPeruIso } from "@/lib/date-utils";
@@ -20,6 +22,7 @@ import {
 import type { BookingBatchCreate, BookingOut } from "@/types/api";
 
 const EVENT_TYPES = [...CANONICAL_EVENT_TYPES];
+const MULTI_QUOTE_DRAFT_KEY = "chivapp:multi-quote-draft";
 
 type Artist = { id: string; name: string };
 
@@ -31,8 +34,8 @@ function toOptionalNumber(value: string): number | undefined {
 export default function MultiQuoteForm() {
     const searchParams = useSearchParams();
     const pathname = usePathname();
-    const { user, isLoading } = useAuth();
-    const { openLogin, openRegister } = useAuthModal();
+    const { user, isLoading, refresh, logout } = useAuth();
+    const { openLogin } = useAuthModal();
 
     const idsKey = parseMultiQuoteIds(searchParams.get("ids")).join(",");
     const hasIds = idsKey !== "";
@@ -48,10 +51,81 @@ export default function MultiQuoteForm() {
     const [duration, setDuration] = useState("");
     const [budget, setBudget] = useState("");
     const [description, setDescription] = useState("");
+    const [contactName, setContactName] = useState("");
+    const [contactEmail, setContactEmail] = useState("");
+    const [contactPhone, setContactPhone] = useState("");
     const [attempted, setAttempted] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [created, setCreated] = useState<BookingOut[] | null>(null);
+
+    // Restore draft from sessionStorage on mount
+    useEffect(() => {
+        let cancelled = false;
+        void Promise.resolve().then(() => {
+            if (cancelled) return;
+            try {
+                const raw = window.sessionStorage.getItem(MULTI_QUOTE_DRAFT_KEY);
+                if (!raw) return;
+                const draft = JSON.parse(raw) as Record<string, string>;
+                if (draft.eventType) setEventType(draft.eventType);
+                if (draft.eventDate) setEventDate(draft.eventDate);
+                if (draft.startTime) setStartTime(draft.startTime);
+                if (draft.city) setCity(draft.city);
+                if (draft.address) setAddress(draft.address);
+                if (draft.guests) setGuests(draft.guests);
+                if (draft.duration) setDuration(draft.duration);
+                if (draft.budget) setBudget(draft.budget);
+                if (draft.description) setDescription(draft.description);
+                if (draft.contactName) setContactName(draft.contactName);
+                if (draft.contactEmail) setContactEmail(draft.contactEmail);
+                if (draft.contactPhone) setContactPhone(draft.contactPhone);
+            } catch {
+                // ignore storage errors
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
+
+    // Persist draft to sessionStorage
+    useEffect(() => {
+        try {
+            window.sessionStorage.setItem(
+                MULTI_QUOTE_DRAFT_KEY,
+                JSON.stringify({
+                    eventType,
+                    eventDate,
+                    startTime,
+                    city,
+                    address,
+                    guests,
+                    duration,
+                    budget,
+                    description,
+                    contactName,
+                    contactEmail,
+                    contactPhone,
+                }),
+            );
+        } catch {
+            // ignore storage errors
+        }
+    }, [
+        eventType,
+        eventDate,
+        startTime,
+        city,
+        address,
+        guests,
+        duration,
+        budget,
+        description,
+        contactName,
+        contactEmail,
+        contactPhone,
+    ]);
 
     useEffect(() => {
         if (!idsKey) return;
@@ -78,6 +152,7 @@ export default function MultiQuoteForm() {
 
     const today = useMemo(() => todayPeruIso(), []);
     const redirectTarget = `${pathname}?ids=${idsKey}`;
+    const isGuest = !user;
 
     const errors = {
         eventType: !eventType ? "Elige el motivo del evento" : null,
@@ -88,8 +163,15 @@ export default function MultiQuoteForm() {
               : null,
         startTime: !startTime ? "Indica la hora de inicio" : null,
         city: !city.trim() ? "Indica el distrito o la ciudad" : null,
+        contactName: isGuest && !contactName.trim() ? "Indica tu nombre completo" : null,
+        contactEmail: isGuest && !contactEmail.trim() ? "Indica tu correo electrónico" : null,
+        contactPhone: isGuest && !contactPhone.trim() ? "Indica tu celular de contacto" : null,
     };
     const hasErrors = Object.values(errors).some(Boolean);
+
+    function handleRemoveArtist(id: string) {
+        setArtists((current) => (current ? current.filter((a) => a.id !== id) : current));
+    }
 
     async function handleSubmit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -97,21 +179,56 @@ export default function MultiQuoteForm() {
         setError(null);
         if (hasErrors || !artists || artists.length < MULTI_QUOTE_MIN) return;
 
-        const payload: BookingBatchCreate = {
-            musician_ids: artists.map((artist) => artist.id),
-            event_date: eventDate,
-            start_time: startTime.length === 5 ? `${startTime}:00` : startTime,
-            location_city: city.trim(),
-            location_address: address.trim() || undefined,
-            event_type: eventType,
-            event_description: description.trim() || undefined,
-            guests_count: toOptionalNumber(guests),
-            duration_hours: toOptionalNumber(duration),
-            estimated_budget: toOptionalNumber(budget),
-        };
         setSubmitting(true);
         try {
-            setCreated(await createBookingsBatch(payload));
+            if (!user) {
+                try {
+                    await apiFetch("/auth/guest-register", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            fullname: contactName.trim(),
+                            email: contactEmail.trim(),
+                            phone: contactPhone.trim(),
+                        }),
+                    });
+                    await refresh();
+                } catch (err) {
+                    const msg = err instanceof Error ? err.message : "";
+                    if (
+                        err instanceof ApiError &&
+                        (err.status === 400 || err.status === 409) &&
+                        isEmailTakenError(msg)
+                    ) {
+                        setError(
+                            "Este correo ya tiene una cuenta registrada. Inicia sesión para enviar tu cotización múltiple (tus datos del evento quedan guardados).",
+                        );
+                        openLogin({ redirect: redirectTarget });
+                        return;
+                    }
+                    throw err;
+                }
+            }
+
+            const payload: BookingBatchCreate = {
+                musician_ids: artists.map((artist) => artist.id),
+                event_date: eventDate,
+                start_time: startTime.length === 5 ? `${startTime}:00` : startTime,
+                location_city: city.trim(),
+                location_address: address.trim() || undefined,
+                event_type: eventType,
+                event_description: description.trim() || undefined,
+                guests_count: toOptionalNumber(guests),
+                duration_hours: toOptionalNumber(duration),
+                estimated_budget: toOptionalNumber(budget),
+            };
+            const result = await createBookingsBatch(payload);
+            try {
+                window.sessionStorage.removeItem(MULTI_QUOTE_DRAFT_KEY);
+            } catch {
+                // ignore
+            }
+            setCreated(result);
         } catch (err) {
             setError(
                 err instanceof Error
@@ -195,45 +312,31 @@ export default function MultiQuoteForm() {
         return <p className="text-default-500">Cargando…</p>;
     }
 
-    if (!user) {
-        return (
-            <div className="mx-auto max-w-2xl">
-                {heading}
-                <Card className="border border-default-200 shadow-soft">
-                    <CardBody className="gap-4 p-6">
-                        <p className="text-default-700">
-                            Para pedir cotización necesitas una cuenta de cliente. Es gratis y toma
-                            un minuto; tus artistas elegidos se guardan en esta página.
-                        </p>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                            <Button
-                                color="primary"
-                                radius="lg"
-                                className="font-semibold"
-                                onPress={() => openRegister({ redirect: redirectTarget, defaultRole: "contractor" })}
-                            >
-                                Crear cuenta
-                            </Button>
-                            <Button variant="bordered" radius="lg" onPress={() => openLogin({ redirect: redirectTarget })}>
-                                Ya tengo cuenta
-                            </Button>
-                        </div>
-                    </CardBody>
-                </Card>
-            </div>
-        );
-    }
-
-    if (user.role !== "contractor") {
+    if (user && user.role !== "contractor") {
         return (
             <div className="mx-auto max-w-2xl">
                 {heading}
                 <Card className="border border-warning/30 bg-warning/5 shadow-soft">
-                    <CardBody className="gap-2 p-6">
+                    <CardBody className="gap-4 p-6">
                         <p className="text-default-700">
-                            La cotización múltiple es para clientes que buscan artistas. Inicia sesión con una
-                            cuenta de cliente para usarla.
+                            Tienes sesión iniciada como{" "}
+                            <strong>{user.role === "musician" ? "músico" : "administrador"}</strong> ({user.email}).
+                            La cotización múltiple es para clientes que buscan artistas.
                         </p>
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                color="warning"
+                                variant="flat"
+                                radius="lg"
+                                className="font-semibold"
+                                onPress={() => void logout()}
+                            >
+                                Cambiar a cuenta de cliente
+                            </Button>
+                            <Button as={Link} href="/musicians" variant="bordered" radius="lg">
+                                Volver al listado
+                            </Button>
+                        </div>
                     </CardBody>
                 </Card>
             </div>
@@ -256,7 +359,15 @@ export default function MultiQuoteForm() {
                     <ul className="flex flex-wrap gap-2">
                         {artists.map((artist) => (
                             <li key={artist.id}>
-                                <Chip variant="flat" color="primary">
+                                <Chip
+                                    variant="flat"
+                                    color="primary"
+                                    onClose={
+                                        artists.length > MULTI_QUOTE_MIN
+                                            ? () => handleRemoveArtist(artist.id)
+                                            : undefined
+                                    }
+                                >
                                     {artist.name}
                                 </Chip>
                             </li>
@@ -386,6 +497,63 @@ export default function MultiQuoteForm() {
                     maxLength={1000}
                 />
 
+                {isGuest ? (
+                    <Card className="border border-primary/25 bg-primary/5 shadow-none">
+                        <CardBody className="gap-3 p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-bold text-foreground">
+                                    Tus datos para recibir las cotizaciones
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => openLogin({ redirect: redirectTarget })}
+                                    className="text-xs font-semibold text-primary-text hover:underline"
+                                >
+                                    ¿Ya tienes cuenta? Iniciar sesión
+                                </button>
+                            </div>
+                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                <Input
+                                    label="Nombre completo"
+                                    placeholder="Tu nombre y apellido"
+                                    value={contactName}
+                                    onValueChange={setContactName}
+                                    variant="bordered"
+                                    radius="lg"
+                                    isRequired
+                                    isInvalid={attempted && Boolean(errors.contactName)}
+                                    errorMessage={attempted ? errors.contactName : undefined}
+                                />
+                                <Input
+                                    type="tel"
+                                    inputMode="tel"
+                                    label="Celular / WhatsApp"
+                                    placeholder="999 888 777"
+                                    value={contactPhone}
+                                    onValueChange={setContactPhone}
+                                    variant="bordered"
+                                    radius="lg"
+                                    isRequired
+                                    isInvalid={attempted && Boolean(errors.contactPhone)}
+                                    errorMessage={attempted ? errors.contactPhone : undefined}
+                                />
+                            </div>
+                            <Input
+                                type="email"
+                                label="Correo electrónico"
+                                placeholder="correo@ejemplo.com"
+                                value={contactEmail}
+                                onValueChange={setContactEmail}
+                                variant="bordered"
+                                radius="lg"
+                                isRequired
+                                isInvalid={attempted && Boolean(errors.contactEmail)}
+                                errorMessage={attempted ? errors.contactEmail : undefined}
+                            />
+                        </CardBody>
+                    </Card>
+                ) : null}
+
                 {error ? (
                     <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger-text">
                         {error}
@@ -393,8 +561,7 @@ export default function MultiQuoteForm() {
                 ) : null}
 
                 <p className="text-xs text-default-600">
-                    Es todo o nada: si algún artista no puede recibir tu solicitud, no se envía a ninguno y
-                    te decimos cuál fue. No pagas nada por pedir cotización.
+                    No pagas nada por pedir cotización. Si algún artista no está disponible para esa fecha, puedes quitarlo arriba y enviar al resto.
                 </p>
 
                 <Button

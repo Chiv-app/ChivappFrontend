@@ -30,6 +30,7 @@ import {
     postBookingMessage,
 } from "@/lib/bookings";
 import { getCompletionGates } from "@/lib/booking-timeline";
+import { isDirectExternalBooking } from "@/lib/platform-fee";
 import type {
     BookingMessageOut,
     BookingOut,
@@ -101,7 +102,7 @@ export default function BookingConfirmedWorkspace({
         useState(false);
     const [isLoadingMusicianRec, setIsLoadingMusicianRec] = useState(false);
     const [countdownExpired, setCountdownExpired] = useState(false);
-    const isExternalBooking = Number(booking.platform_fee_amount ?? 0) === 0;
+    const isExternalBooking = isDirectExternalBooking(booking);
 
     const loadMessages = useCallback(() => {
         setMessagesError(null);

@@ -9,6 +9,7 @@ import {
     PopoverContent,
     PopoverTrigger,
     Spinner,
+    addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { useNotifications } from "@/contexts/notifications-context";
@@ -93,7 +94,11 @@ export default function NotificationsDropdown({ role }: Props) {
         try {
             await markAllRead();
         } catch {
-            // Silently ignore in dropdown
+            addToast({
+                title: "No se pudieron marcar como leídas",
+                description: "Intenta de nuevo en unos segundos.",
+                color: "danger",
+            });
         } finally {
             setIsMarkingAll(false);
         }

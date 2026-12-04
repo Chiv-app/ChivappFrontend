@@ -31,8 +31,10 @@ export function setPlatformGatewayConfig(config: {
 /** Comisión de plataforma sobre el precio del músico (solo la paga el contratista). */
 
 export function isDirectExternalBooking(
-    booking: Pick<BookingOut, "platform_fee_amount" | "platform_fee_percent" | "status">,
+    booking: Pick<BookingOut, "platform_fee_amount" | "platform_fee_percent" | "status"> &
+        Partial<Pick<BookingOut, "first_booking_promo_applied">>,
 ): boolean {
+    if (booking.first_booking_promo_applied) return false;
     if (booking.status === "requested") return false;
     const hasZeroFeeAmount =
         booking.platform_fee_amount != null &&
@@ -42,6 +44,16 @@ export function isDirectExternalBooking(
         booking.platform_fee_percent == null ||
         Number(booking.platform_fee_percent) === 0;
     return hasZeroFeeAmount && hasZeroFeePercent;
+}
+
+/** Estima la tarifa de servicio normal (comisión Chivapp + pasarela) para mostrar el ahorro en 1ra contrata. */
+export function estimateNormalServiceFee(price: number, normalFeePercent = 2): number {
+    if (!Number.isFinite(price) || price <= 0) return 0;
+    const g = normalFeePercent / 100;
+    const F = cachedGatewayFixedFeePen;
+    const p = cachedGatewayFeeRate;
+    const normalTotal = roundCurrency((price * (1 + g) + F) / (1 - p));
+    return roundCurrency(Math.max(0, normalTotal - price));
 }
 
 export function parseDirectBookingAdvance(
@@ -123,10 +135,13 @@ export function parseDirectBookingAdvance(
 export function contractorPayableTotal(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "platform_fee_amount" | "status">>): number | null {
+> & Partial<Pick<BookingOut, "platform_fee_amount" | "status" | "first_booking_promo_applied">>): number | null {
     if (booking.price_agreed == null) return null;
     const M = Number(booking.price_agreed);
     if (!Number.isFinite(M)) return null;
+    if (booking.first_booking_promo_applied) {
+        return roundCurrency(M);
+    }
     if (booking.platform_fee_amount != null) {
         const fee = Number(booking.platform_fee_amount);
         if (
@@ -153,7 +168,8 @@ export function contractorPayableTotal(booking: Pick<
 export function platformFeeAmount(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "platform_fee_amount" | "status">>): number {
+> & Partial<Pick<BookingOut, "platform_fee_amount" | "status" | "first_booking_promo_applied">>): number {
+    if (booking.first_booking_promo_applied) return 0;
     if (booking.platform_fee_amount != null) {
         const fee = Number(booking.platform_fee_amount);
         if (
@@ -175,7 +191,8 @@ export function platformFeeAmount(booking: Pick<
 export function platformAppFeeAmount(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
->): number {
+> & Partial<Pick<BookingOut, "first_booking_promo_applied">>): number {
+    if (booking.first_booking_promo_applied) return 0;
     const price = booking.price_agreed != null ? Number(booking.price_agreed) : 0;
     const g_percent = booking.platform_fee_percent != null ? Number(booking.platform_fee_percent) : 0;
     const g = g_percent / 100;
@@ -185,7 +202,8 @@ export function platformAppFeeAmount(booking: Pick<
 export function platformGatewayFeeAmount(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "platform_fee_amount">>): number {
+> & Partial<Pick<BookingOut, "platform_fee_amount" | "first_booking_promo_applied">>): number {
+    if (booking.first_booking_promo_applied) return 0;
     const total = contractorPayableTotal(booking);
     const appFee = platformAppFeeAmount(booking);
     const price = booking.price_agreed != null ? Number(booking.price_agreed) : 0;

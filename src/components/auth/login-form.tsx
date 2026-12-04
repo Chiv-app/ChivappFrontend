@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Button, Divider, Input, addToast, Form } from "@heroui/react";
@@ -50,6 +50,17 @@ export default function LoginForm({
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [unverifiedEmailError, setUnverifiedEmailError] = useState(false);
     const [isResendingVerification, setIsResendingVerification] = useState(false);
+    const [inlineError, setInlineError] = useState<string | null>(null);
+    const [otpCooldown, setOtpCooldown] = useState(0);
+    const [isResendingOtp, setIsResendingOtp] = useState(false);
+
+    useEffect(() => {
+        if (otpCooldown <= 0) return;
+        const timer = window.setInterval(() => {
+            setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+        }, 1000);
+        return () => window.clearInterval(timer);
+    }, [otpCooldown]);
 
     const handleSuccess = (loggedIn: {
         role: "contractor" | "musician" | "admin";
@@ -113,16 +124,37 @@ export default function LoginForm({
             setUnverifiedEmailError(true);
         }
         const isEmailTaken = isEmailTakenError(raw);
+        const displayMessage = isEmailTaken
+            ? "No se puede utilizar este correo porque ya está en uso."
+            : raw;
+        setInlineError(displayMessage);
         addToast({
             title: isEmailTaken
                 ? "Correo no disponible"
                 : "Error al iniciar sesión",
-            description: isEmailTaken
-                ? "No se puede utilizar este correo porque ya está en uso."
-                : raw,
+            description: displayMessage,
             color: "danger",
         });
     };
+
+    async function handleResendOtp() {
+        if (!email.trim() || otpCooldown > 0 || isResendingOtp) return;
+        setIsResendingOtp(true);
+        setInlineError(null);
+        try {
+            await loginStepOne(email.trim());
+            setOtpCooldown(30);
+            addToast({
+                title: "Código reenviado",
+                description: `Enviamos un nuevo código de 6 dígitos a ${email.trim()}.`,
+                color: "success",
+            });
+        } catch (err) {
+            handleError(err);
+        } finally {
+            setIsResendingOtp(false);
+        }
+    }
 
     async function handleResendVerification() {
         if (!email.trim()) return;
@@ -152,6 +184,7 @@ export default function LoginForm({
 
     async function handleEmailSubmit(e: FormEvent) {
         e.preventDefault();
+        setInlineError(null);
         setIsSubmitting(true);
         try {
             // La respuesta es la misma exista o no la cuenta (no se revela qué correos están registrados).
@@ -436,6 +469,30 @@ export default function LoginForm({
                     >
                         Verificar e ingresar
                     </Button>
+
+                    {inlineError ? (
+                        <div
+                            role="alert"
+                            className="w-full rounded-xl border border-danger/30 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text"
+                        >
+                            {inlineError}
+                        </div>
+                    ) : null}
+
+                    <div className="w-full flex items-center justify-center">
+                        <button
+                            type="button"
+                            disabled={otpCooldown > 0 || isResendingOtp}
+                            onClick={() => void handleResendOtp()}
+                            className="text-xs font-semibold text-primary-text hover:underline disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {isResendingOtp
+                                ? "Reenviando código…"
+                                : otpCooldown > 0
+                                  ? `Reenviar código en ${otpCooldown}s`
+                                  : "¿No llegó el código? Reenviar"}
+                        </button>
+                    </div>
 
                     {/* Barra inferior simétrica y perfectamente alineada */}
                     <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-default-200/60">

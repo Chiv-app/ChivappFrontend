@@ -109,12 +109,20 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
         };
     }, [loadSession]);
 
-    // Poll mientras alguien comparte.
+    // Poll mientras alguien comparte (con guardas de visibilidad e inFlight).
     const sharingCount = session?.sharing_count ?? 0;
     useEffect(() => {
         if (sharingCount <= 0) return;
+        let inFlight = false;
         const id = window.setInterval(() => {
-            void loadSession().catch(() => undefined);
+            if (inFlight) return;
+            if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+            inFlight = true;
+            void loadSession()
+                .catch(() => undefined)
+                .finally(() => {
+                    inFlight = false;
+                });
         }, 8000);
         return () => window.clearInterval(id);
     }, [sharingCount, loadSession]);

@@ -491,6 +491,37 @@ export default function AdminMusiciansPage() {
                             </ModalBody>
                             <ModalFooter className="flex-wrap justify-between">
                                 <div className="flex gap-2">
+                                    {selected?.status === "pending_review" ? (
+                                        <>
+                                            <Button
+                                                size="sm"
+                                                color="success"
+                                                variant="solid"
+                                                onPress={async () => {
+                                                    try {
+                                                        await handleApprove(selected.id);
+                                                        onClose();
+                                                    } catch {
+                                                        // Toast already shown by handleApprove
+                                                    }
+                                                }}
+                                            >
+                                                Aprobar perfil
+                                            </Button>
+                                            <Button
+                                                size="sm"
+                                                color="danger"
+                                                variant="flat"
+                                                onPress={() => {
+                                                    setRejectionReason("");
+                                                    onClose();
+                                                    rejectModal.onOpen();
+                                                }}
+                                            >
+                                                Rechazar
+                                            </Button>
+                                        </>
+                                    ) : null}
                                     {selected?.status === "published" ? (
                                         <>
                                             <Button

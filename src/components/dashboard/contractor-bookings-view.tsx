@@ -106,6 +106,28 @@ export default function ContractorBookingsView() {
     );
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const autoOpenedDeepLinkRef = useRef(false);
+
+    useEffect(() => {
+        if (
+            !autoOpenedDeepLinkRef.current &&
+            initialUrlBookingId &&
+            bookings.some((b) => b.id === initialUrlBookingId)
+        ) {
+            autoOpenedDeepLinkRef.current = true;
+            let cancelled = false;
+            void Promise.resolve().then(() => {
+                if (cancelled) return;
+                setSelectedBookingId(initialUrlBookingId);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                    setIsMobileSheetOpen(true);
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+    }, [initialUrlBookingId, bookings]);
 
     useEffect(() => {
         const mpStatus =

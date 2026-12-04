@@ -9,9 +9,14 @@ import {
     useState,
     Suspense,
 } from "react";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import AuthModal, { type AuthModalMode } from "@/components/auth/auth-modal";
+import type { AuthModalMode } from "@/components/auth/auth-modal";
 import type { UserRole } from "@/types/api";
+
+const AuthModal = dynamic(() => import("@/components/auth/auth-modal"), {
+    ssr: false,
+});
 
 type OpenAuthOptions = {
     redirect?: string | null;
@@ -173,14 +178,16 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
                     setIsOpen={setIsOpen}
                 />
             </Suspense>
-            <AuthModal
-                isOpen={isOpen}
-                redirect={redirect}
-                oauthError={oauthError}
-                onOpenChange={handleOpenChange}
-                onGoToRegister={() => openRegister({ redirect, defaultRole })}
-                onAuthenticated={handleAuthenticated}
-            />
+            {isOpen ? (
+                <AuthModal
+                    isOpen={isOpen}
+                    redirect={redirect}
+                    oauthError={oauthError}
+                    onOpenChange={handleOpenChange}
+                    onGoToRegister={() => openRegister({ redirect, defaultRole })}
+                    onAuthenticated={handleAuthenticated}
+                />
+            ) : null}
         </AuthModalContext.Provider>
     );
 }

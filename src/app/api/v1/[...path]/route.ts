@@ -221,7 +221,14 @@ async function proxyRequest(request: NextRequest, pathSegments: string[]) {
 
     upstream.headers.forEach((value, key) => {
         const lower = key.toLowerCase();
-        if (lower === "transfer-encoding" || lower === "set-cookie") return;
+        if (
+            lower === "transfer-encoding" ||
+            lower === "set-cookie" ||
+            lower === "content-encoding" ||
+            lower === "content-length"
+        ) {
+            return;
+        }
         // Keep any remaining API redirects on the same origin as the Next proxy.
         if (lower === "location" && value.startsWith(apiBase)) {
             responseHeaders.set(key, value.slice(apiBase.length) || "/");

@@ -18,7 +18,7 @@ import { getIcons } from "@iconify/utils";
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = join(__dirname, "..");
 const OUTPUT_FILE = join(__dirname, "icon-data.generated.ts");
-const PREFIXES = ["material-symbols", "mdi", "logos"];
+const PREFIXES = ["material-symbols", "mdi", "logos", "lucide"];
 const ICON_NAME_RE = new RegExp(
     `["'](${PREFIXES.join("|")}):([a-z0-9-]+)["']`,
     "g",

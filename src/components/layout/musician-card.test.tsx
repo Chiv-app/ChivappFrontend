@@ -29,7 +29,7 @@ describe("MusicianCardComponent", () => {
     it("renders the musician's name, genre and location", () => {
         render(<MusicianCardComponent musician={baseMusician()} />);
         expect(screen.getByText("Mariachi de Prueba")).toBeInTheDocument();
-        expect(screen.getByText("Ranchera · S/ 500")).toBeInTheDocument();
+        expect(screen.getByText("Ranchera · Desde S/ 500 / evento")).toBeInTheDocument();
         expect(screen.getByText("Lima · Miraflores")).toBeInTheDocument();
     });
 

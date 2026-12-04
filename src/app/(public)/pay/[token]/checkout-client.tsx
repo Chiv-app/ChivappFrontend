@@ -20,6 +20,7 @@ import {
   BookingLinkPublicOut,
   checkoutBookingLink,
   checkIdentityBookingLink,
+  getBookingLinkPublic,
   saveBookingLinkProgress,
   sendOtpBookingLink,
   BookingLinkIdentityStatus,
@@ -42,7 +43,8 @@ import { useAuth } from "@/contexts/auth-context";
 import BookingMercadoPagoModal from "@/components/booking/booking-mercadopago-modal";
 import BookingAchievementShareModal from "@/components/booking/booking-achievement-share-modal";
 import type { BookingOut } from "@/types/api";
-import { contractorPayableTotal, platformFeeAmount } from "@/lib/platform-fee";
+import { contractorPayableTotal, estimateNormalServiceFee, platformFeeAmount } from "@/lib/platform-fee";
+import FirstBookingPromoBanner from "@/components/booking/first-booking-promo-banner";
 import SignaturePad from "@/components/ui/signature-pad";
 
 function getInitials(name: string): string {
@@ -74,22 +76,44 @@ export default function CheckoutClient({
       ? Math.max(0, Number(linkData.price) - directAdvanceAmount)
       : Number(linkData.price);
 
+  const [livePricing, setLivePricing] = useState<{
+    fee_percent: number;
+    fee_amount: number | null;
+    total_payable: number | null;
+    normal_fee_amount: number | null;
+    first_booking_promo_eligible: boolean;
+  }>(() => ({
+    fee_percent: isDirectMode ? 0 : (linkData.fee_percent ?? 2),
+    fee_amount: isDirectMode ? 0 : (linkData.fee_amount ?? null),
+    total_payable: isDirectMode ? Number(linkData.price) : (linkData.total_payable ?? null),
+    normal_fee_amount: linkData.normal_fee_amount ?? null,
+    first_booking_promo_eligible: !isDirectMode && Boolean(linkData.first_booking_promo_eligible),
+  }));
+
+  const isFirstBookingPromo = !isDirectMode && livePricing.first_booking_promo_eligible;
   const bookingPreview = {
     price_agreed: linkData.price,
-    platform_fee_percent: isDirectMode ? 0 : (linkData.fee_percent ?? 2),
-    platform_fee_amount: isDirectMode ? 0 : (linkData.fee_amount ?? null),
+    platform_fee_percent: isDirectMode || isFirstBookingPromo ? 0 : livePricing.fee_percent,
+    platform_fee_amount: isDirectMode || isFirstBookingPromo ? 0 : livePricing.fee_amount,
+    first_booking_promo_applied: isFirstBookingPromo,
   };
-  const totalPayable = isDirectMode
-    ? Number(linkData.price)
-    : (linkData.total_payable != null &&
-      Number(linkData.total_payable) > Number(linkData.price)
-        ? Number(linkData.total_payable)
-        : contractorPayableTotal(bookingPreview)) || 0;
-  const serviceFee = isDirectMode
-    ? 0
-    : (linkData.fee_amount != null && Number(linkData.fee_amount) > 0
-        ? Number(linkData.fee_amount)
-        : platformFeeAmount(bookingPreview)) || 0;
+  const totalPayable =
+    isDirectMode || isFirstBookingPromo
+      ? Number(linkData.price)
+      : (livePricing.total_payable != null &&
+        Number(livePricing.total_payable) > Number(linkData.price)
+          ? Number(livePricing.total_payable)
+          : contractorPayableTotal(bookingPreview)) || 0;
+  const serviceFee =
+    isDirectMode || isFirstBookingPromo
+      ? 0
+      : (livePricing.fee_amount != null && Number(livePricing.fee_amount) > 0
+          ? Number(livePricing.fee_amount)
+          : platformFeeAmount(bookingPreview)) || 0;
+  const normalServiceFee =
+    livePricing.normal_fee_amount != null && livePricing.normal_fee_amount > 0
+      ? Number(livePricing.normal_fee_amount)
+      : estimateNormalServiceFee(Number(linkData.price));
 
   const todayIso = useMemo(() => todayPeruIso(), []);
   const eventTypeOptions = useMemo(
@@ -182,6 +206,32 @@ export default function CheckoutClient({
   const [email, setEmail] = useState(
     linkData.client_email || draft.client_email || "",
   );
+
+  // Revalida elegibilidad de 1ra contrata 0% cuando cambia el correo del cliente.
+  useEffect(() => {
+    if (isDirectMode) return;
+    const trimmed = email.trim().toLowerCase();
+    if (!trimmed || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmed)) return;
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void getBookingLinkPublic(linkData.token, trimmed)
+        .then((fresh) => {
+          if (cancelled) return;
+          setLivePricing({
+            fee_percent: fresh.fee_percent ?? 2,
+            fee_amount: fresh.fee_amount ?? null,
+            total_payable: fresh.total_payable ?? null,
+            normal_fee_amount: fresh.normal_fee_amount ?? null,
+            first_booking_promo_eligible: Boolean(fresh.first_booking_promo_eligible),
+          });
+        })
+        .catch(() => undefined);
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [email, isDirectMode, linkData.token]);
   const [phone, setPhone] = useState(
     linkData.client_phone || draft.client_phone || "",
   );
@@ -564,12 +614,6 @@ export default function CheckoutClient({
       );
       setIdentityStatus(res.status);
       setIdentityMessage(res.message || null);
-      if (
-        res.status === "exists_verified" &&
-        lastOtpSentEmail !== normalizedEmail
-      ) {
-        await handleSendOtp(normalizedEmail);
-      }
       return res.status;
     } catch (error) {
       console.error("Failed to check identity", error);
@@ -618,6 +662,7 @@ export default function CheckoutClient({
         if (!eventDate) focusElementById("checkout-event-date");
         else if (!startTime) focusElementById("checkout-start-time");
         else if (!eventType.trim()) focusElementById("checkout-event-type");
+        else if (!location?.address) focusElementById("checkout-location-section");
         return;
       }
       if (eventType.trim().length < 2) {
@@ -636,6 +681,7 @@ export default function CheckoutClient({
             "La dirección del evento debe tener al menos 5 caracteres.",
           color: "danger",
         });
+        focusElementById("checkout-location-section");
         return;
       }
       setCompletedSteps((prev) => new Set(prev).add(1));
@@ -763,6 +809,9 @@ export default function CheckoutClient({
           "Firma o escribe tu nombre para aceptar el contrato de actuación.",
         color: "warning",
       });
+      const sigEl = document.getElementById("checkout-signature-section");
+      sigEl?.scrollIntoView({ behavior: "smooth", block: "center" });
+      sigEl?.focus();
       return;
     }
     const cleanDoc = documentNumber.trim();
@@ -845,8 +894,10 @@ export default function CheckoutClient({
           location_city: location?.city || "",
           location_reference: locationReference ?? null,
           price_agreed: linkData.price,
-          platform_fee_percent: directConfirmed ? 0 : (linkData.fee_percent ?? 2),
-          platform_fee_amount: directConfirmed ? 0 : serviceFee,
+          platform_fee_percent:
+            directConfirmed || isFirstBookingPromo ? 0 : livePricing.fee_percent,
+          platform_fee_amount: directConfirmed || isFirstBookingPromo ? 0 : serviceFee,
+          first_booking_promo_applied: !directConfirmed && isFirstBookingPromo,
           status: directConfirmed ? "payment_retained" : "contract_signed",
         } as BookingOut);
 
@@ -1234,129 +1285,45 @@ export default function CheckoutClient({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* COLUMNA IZQUIERDA: Acordeones */}
           <section className="lg:col-span-7 space-y-4">
-            {/* Barra de guardado automático + botón manual Guardar */}
-            <div className="rounded-2xl border border-default-200/80 bg-content1/95 backdrop-blur-md px-4 py-3 shadow-soft flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div
-                  className={`flex size-8 shrink-0 items-center justify-center rounded-xl ${
+            {/* Indicador compacto de guardado automático */}
+            <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-xs text-default-600">
+              <span className="inline-flex items-center gap-1.5 font-medium" role="status" aria-live="polite">
+                <Icon
+                  icon={
                     saveState === "saving"
-                      ? "bg-primary/15 text-primary"
+                      ? "material-symbols:sync"
                       : saveState === "saved"
-                        ? "bg-success/15 text-success"
-                        : saveState === "error"
-                          ? "bg-warning/15 text-warning-text"
-                          : "bg-default-100 text-default-500"
-                  }`}
-                >
-                  <Icon
-                    icon={
-                      saveState === "saving"
-                        ? "lucide:loader-2"
-                        : saveState === "saved"
-                          ? "lucide:cloud-check"
-                          : "lucide:save"
-                    }
-                    className={`w-4 h-4 ${saveState === "saving" ? "animate-spin" : ""}`}
-                  />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-xs sm:text-sm font-semibold text-foreground">
-                      Guardado automático activo
-                    </p>
-                    <Chip
-                      size="sm"
-                      variant="flat"
-                      color={
-                        saveState === "saving"
-                          ? "primary"
-                          : saveState === "saved"
-                            ? "success"
-                            : saveState === "error"
-                              ? "warning"
-                              : "default"
-                      }
-                    >
-                      {saveState === "saving"
-                        ? "Guardando..."
-                        : saveState === "saved"
-                          ? "Avance guardado"
-                          : saveState === "error"
-                            ? "Pendiente de sincronizar"
-                            : "En vivo"}
-                    </Chip>
-                  </div>
-                  <p className="text-[11px] sm:text-xs text-default-500 truncate">
-                    {lastSavedAt
-                      ? "Tus datos quedan guardados si necesitas retomar este enlace más tarde."
-                      : "Los campos que completes se guardan automáticamente mientras avanzas."}
-                  </p>
-                </div>
-              </div>
+                        ? "material-symbols:check-circle-outline"
+                        : "material-symbols:cloud-done-outline"
+                  }
+                  width={15}
+                  className={
+                    saveState === "saving"
+                      ? "animate-spin text-primary"
+                      : saveState === "saved"
+                        ? "text-success"
+                        : "text-default-400"
+                  }
+                />
+                {saveState === "saving"
+                  ? "Guardando avance…"
+                  : saveState === "saved"
+                    ? "Guardado automáticamente ✓"
+                    : saveState === "error"
+                      ? "Pendiente de sincronizar"
+                      : "Tus datos se guardan automáticamente"}
+              </span>
               <Button
                 size="sm"
-                variant="flat"
+                variant="light"
                 color="primary"
                 radius="lg"
-                className="font-semibold shrink-0"
+                className="h-8 px-2.5 text-xs font-semibold"
                 isLoading={saveState === "saving"}
                 onPress={() => void persistProgress({ manual: true })}
-                startContent={
-                  saveState !== "saving" ? (
-                    <Icon icon="lucide:save" className="w-4 h-4" />
-                  ) : undefined
-                }
               >
-                Guardar avance
+                Guardar ahora
               </Button>
-            </div>
-
-            {/* Stepper circular unificado */}
-            <div className="rounded-2xl border border-default-200/80 bg-content1/95 px-4 py-3.5 shadow-soft">
-              <CircularStepper
-                ariaLabel="Pasos de confirmación de reserva"
-                steps={[
-                  {
-                    id: 1,
-                    title: "Datos del evento",
-                    state:
-                      completedSteps.has(1) && activeStep !== 1
-                        ? "done"
-                        : activeStep === 1
-                          ? "current"
-                          : "upcoming",
-                  },
-                  {
-                    id: 2,
-                    title: "Datos personales",
-                    state:
-                      completedSteps.has(2) && activeStep !== 2
-                        ? "done"
-                        : activeStep === 2
-                          ? "current"
-                          : "upcoming",
-                    disabled: !completedSteps.has(1) && activeStep < 2,
-                  },
-                  {
-                    id: 3,
-                    title: isDirectMode
-                      ? "Contrato y firma"
-                      : "Confirmación y pago",
-                    state: paymentCompleted
-                      ? "done"
-                      : activeStep === 3
-                        ? "current"
-                        : "upcoming",
-                    disabled: !completedSteps.has(2) && activeStep < 3,
-                  },
-                ]}
-                onStepClick={(stepItem) => {
-                  const target = Number(stepItem.id);
-                  if (target === 1) goToStep(1);
-                  else if (target === 2 && completedSteps.has(1)) goToStep(2);
-                  else if (target === 3 && completedSteps.has(2)) goToStep(3);
-                }}
-              />
             </div>
 
             {isDirectMode && (
@@ -1606,15 +1573,15 @@ export default function CheckoutClient({
                       )}
                   </div>
 
-                  <div>
-                    <p className="block text-xs font-bold text-default-700 mb-1.5 flex items-center gap-1.5">
+                  <fieldset id="checkout-location-section" tabIndex={-1} className="outline-none">
+                    <legend className="text-xs font-bold text-default-700 mb-1.5 flex items-center gap-1.5">
                       <Icon
-                        icon="lucide:map-pin"
+                        icon="material-symbols:location-on-outline"
                         className="w-3.5 h-3.5 text-primary"
                       />{" "}
                       Ubicación del evento{" "}
                       <span className="text-primary">*</span>
-                    </p>
+                    </legend>
                     <div
                       className={`bg-content1 border ${
                         step1Attempted &&
@@ -1650,7 +1617,7 @@ export default function CheckoutClient({
                             : "La dirección del evento debe tener al menos 5 caracteres."}
                         </p>
                       )}
-                  </div>
+                  </fieldset>
 
                   <div className="pt-2 flex justify-end">
                     <button
@@ -2388,7 +2355,7 @@ export default function CheckoutClient({
                       </div>
                     )}
 
-                    <div className="pt-2 border-t border-divider">
+                    <div id="checkout-signature-section" tabIndex={-1} className="pt-2 border-t border-divider outline-none">
                       <SignaturePad
                         value={signature || ""}
                         onChange={setSignature}
@@ -2402,7 +2369,7 @@ export default function CheckoutClient({
                     <div className="space-y-1.5">
                       <label
                         htmlFor="checkout-terms"
-                        className="flex items-start sm:items-center gap-2.5 pt-2 text-foreground cursor-pointer select-none"
+                        className="flex items-start sm:items-center gap-2.5 min-h-11 py-2 text-foreground cursor-pointer select-none"
                       >
                         <input
                           id="checkout-terms"
@@ -2588,6 +2555,20 @@ export default function CheckoutClient({
                       </>
                     )}
                   </>
+                ) : isFirstBookingPromo ? (
+                  <div className="flex justify-between items-center text-sm gap-2">
+                    <span className="text-default-500">
+                      Comisión y pasarela (1ra contrata)
+                    </span>
+                    <span className="inline-flex items-center gap-2">
+                      {normalServiceFee > 0 ? (
+                        <span className="text-xs text-default-400 line-through">
+                          {formatCurrency(normalServiceFee)}
+                        </span>
+                      ) : null}
+                      <span className="font-bold text-success-text">S/ 0.00</span>
+                    </span>
+                  </div>
                 ) : (
                   serviceFee > 0.01 && (
                     <div className="flex justify-between items-center text-sm">
@@ -2611,18 +2592,26 @@ export default function CheckoutClient({
                 </div>
               </div>
 
+              {isFirstBookingPromo ? (
+                <FirstBookingPromoBanner savedAmount={normalServiceFee} compact />
+              ) : null}
+
               <div className="p-4 rounded-2xl bg-primary/10 border border-primary/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="space-y-1">
                   <span className="text-xs uppercase tracking-wider text-primary font-extrabold block">
                     {isDirectMode
                       ? "Acuerdo directo con el artista"
-                      : "Costo total del evento"}
+                      : isFirstBookingPromo
+                        ? "1ra contrata sin comisiones"
+                        : "Costo total del evento"}
                   </span>
                   <span className="text-xs text-success font-semibold flex items-center gap-1.5">
                     <Icon icon="lucide:check-circle" className="w-3.5 h-3.5" />{" "}
                     {isDirectMode
                       ? "Solo firma digital · Sin cobro en este link"
-                      : "Pago único y seguro"}
+                      : isFirstBookingPromo
+                        ? "Solo pagas el precio del músico · Pago protegido"
+                        : "Pago único y seguro"}
                   </span>
                 </div>
                 <div className="text-right">

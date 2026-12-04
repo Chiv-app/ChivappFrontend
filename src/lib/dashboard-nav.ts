@@ -283,10 +283,10 @@ export const CONTRACTOR_NAV: DashboardNavItem[] = [
     },
     {
         href: "/contractor/operations",
-        label: "Pagos y Gastos",
+        label: "Pagos y reembolsos",
         icon: "material-symbols:receipt-long-rounded",
         category: "Finanzas",
-        description: "Operaciones, garantías y reembolsos",
+        description: "Pagos en garantía, recibos y reembolsos",
         requiresEmailVerification: true,
     },
     {
@@ -417,7 +417,8 @@ export const CONTRACTOR_MODULES: DashboardModule[] = [
 
 export function getRoleHomePath(role: UserRole): string {
     if (role === "admin") return "/admin";
-    if (role === "musician" || role === "contractor") return "/";
+    if (role === "musician") return "/musician";
+    if (role === "contractor") return "/contractor";
     return "/";
 }
 

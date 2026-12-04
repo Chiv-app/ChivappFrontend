@@ -28,7 +28,7 @@ export const AGENDA_SUB_NAV: ModuleSubNavItem[] = [
     {
         href: "/musician/links",
         label: "Enlaces de pago",
-        mobileLabel: "Pagos",
+        mobileLabel: "Enlaces",
         icon: "material-symbols:add-link-rounded",
     },
 ];

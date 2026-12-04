@@ -416,6 +416,11 @@ export function BookingDetailPreviewContent({
     useEffect(() => {
         if (activeModal === "chat") {
             void Promise.resolve().then(() => loadMessages());
+            const interval = window.setInterval(() => {
+                if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+                loadMessages();
+            }, 6000);
+            return () => window.clearInterval(interval);
         } else if (activeModal === "reviews") {
             void Promise.resolve().then(() => loadReviewState());
         }
@@ -922,7 +927,7 @@ export function BookingDetailPreviewContent({
 
             {hintText ? (
                 <div
-                    className={`flex items-start justify-between gap-3 rounded-2xl border px-3.5 py-3 text-xs sm:text-sm ${
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-xs sm:text-sm ${
                         disputeHint
                             ? "border-danger/30 bg-danger/10 text-danger-text"
                             : urgent
@@ -932,7 +937,7 @@ export function BookingDetailPreviewContent({
                                 : "border-primary/25 bg-primary/10 text-foreground"
                     }`}
                 >
-                    <div className="flex items-start gap-2.5">
+                    <div className="flex items-start gap-2.5 flex-1 min-w-[200px]">
                         <Icon
                             icon={
                                 disputeHint
@@ -956,6 +961,21 @@ export function BookingDetailPreviewContent({
                             {hintText}
                         </p>
                     </div>
+                    {urgent ? (
+                        <Button
+                            size="sm"
+                            color={disputeHint ? "danger" : "warning"}
+                            variant="flat"
+                            radius="full"
+                            className="min-h-9 font-bold shrink-0"
+                            onPress={() => {
+                                const el = document.getElementById(`booking-primary-actions-${booking.id}`);
+                                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                            }}
+                        >
+                            Ir a acción
+                        </Button>
+                    ) : null}
                 </div>
             ) : null}
 
@@ -1045,22 +1065,22 @@ export function BookingDetailPreviewContent({
                             </Button>
                         ) : null}
                         {booking.status !== "cancelled" ? (
-                            <Tooltip content="Abrir chat de la reserva">
-                                <Button
-                                    isIconOnly
-                                    size="sm"
-                                    variant="flat"
-                                    radius="full"
-                                    aria-label="Abrir chat de la reserva"
-                                    className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
-                                    onPress={() => setActiveModal("chat")}
-                                >
+                            <Button
+                                size="sm"
+                                variant="flat"
+                                radius="full"
+                                aria-label="Abrir chat de la reserva"
+                                className="min-h-10 h-10 px-3 text-xs font-semibold bg-primary/12 text-primary-text hover:bg-primary/20"
+                                startContent={
                                     <Icon
                                         icon="material-symbols:chat-outline"
                                         width={16}
                                     />
-                                </Button>
-                            </Tooltip>
+                                }
+                                onPress={() => setActiveModal("chat")}
+                            >
+                                Chat{messages.length > 0 ? ` (${messages.length})` : ""}
+                            </Button>
                         ) : null}
                         {party.canViewProfile ? (
                             <Tooltip content="Ver perfil">
@@ -1188,26 +1208,18 @@ export function BookingDetailPreviewContent({
                         {booking.location_address ||
                         coords ||
                         showLiveGpsInMapModal ? (
-                            <Tooltip
-                                content={
+                            <Button
+                                size="sm"
+                                variant="flat"
+                                radius="full"
+                                color={showLiveGpsInMapModal ? "success" : "default"}
+                                aria-label={
                                     showLiveGpsInMapModal
                                         ? "Ver mapa y GPS en vivo"
                                         : "Ver mapa del evento"
                                 }
-                            >
-                                <Button
-                                    isIconOnly
-                                    size="sm"
-                                    variant="flat"
-                                    radius="full"
-                                    aria-label={
-                                        showLiveGpsInMapModal
-                                            ? "Ver mapa y GPS en vivo"
-                                            : "Ver mapa del evento"
-                                    }
-                                    className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
-                                    onPress={() => setActiveModal("map")}
-                                >
+                                className="min-h-10 h-10 px-3 text-xs font-semibold"
+                                startContent={
                                     <Icon
                                         icon={
                                             showLiveGpsInMapModal
@@ -1215,14 +1227,12 @@ export function BookingDetailPreviewContent({
                                                 : "material-symbols:location-searching"
                                         }
                                         width={16}
-                                        className={
-                                            showLiveGpsInMapModal
-                                                ? "text-success"
-                                                : undefined
-                                        }
                                     />
-                                </Button>
-                            </Tooltip>
+                                }
+                                onPress={() => setActiveModal("map")}
+                            >
+                                {showLiveGpsInMapModal ? "GPS en vivo" : "Ver mapa"}
+                            </Button>
                         ) : null}
                         {waitingOwnChange ? (
                             <Button
@@ -1653,7 +1663,10 @@ export function BookingDetailPreviewContent({
                     })()}
                 </div>
 
-                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+                <div
+                    id={`booking-primary-actions-${booking.id}`}
+                    className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+                >
                     {memberPending ? (
                         <Button
                             color="warning"
@@ -2452,29 +2465,41 @@ export function BookingMobileSheet({
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
 }) {
+    useEffect(() => {
+        if (!isOpen) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === "Escape") onOpenChange(false);
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [isOpen, onOpenChange]);
+
+    if (!isOpen) return null;
+
     return (
-        <Modal
-            isOpen={isOpen}
-            onOpenChange={onOpenChange}
-            placement="bottom"
-            size="2xl"
-            scrollBehavior="inside"
-            closeButton={<ModalCloseButton aria-label="Cerrar detalle de reserva" />}
-            classNames={{
-                base: "m-0 sm:m-2 rounded-t-3xl sm:rounded-3xl max-h-[90dvh]",
-                wrapper: "items-end sm:items-center",
-                body: "px-4 pb-6 pt-3 overflow-y-auto",
-            }}
+        <div
+            role="region"
+            aria-label="Detalle de reserva"
+            className="fixed inset-0 z-40 flex flex-col bg-background lg:hidden"
         >
-            <ModalContent>
-                <ModalBody>
-                    <div
-                        aria-hidden="true"
-                        className="mx-auto mb-2 h-1.5 w-12 rounded-full bg-default-300/80"
-                    />
-                    <BookingDetailPreviewContent {...props} />
-                </ModalBody>
-            </ModalContent>
-        </Modal>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-default-200/80 bg-background/95 backdrop-blur-md px-3 py-2.5">
+                <Button
+                    size="sm"
+                    variant="light"
+                    radius="full"
+                    className="min-h-10 font-semibold text-foreground"
+                    startContent={<Icon icon="material-symbols:arrow-back" width={18} />}
+                    onPress={() => onOpenChange(false)}
+                >
+                    Volver a reservas
+                </Button>
+                <span className="text-xs font-semibold text-default-500 pr-2">
+                    Detalle de reserva
+                </span>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-3">
+                <BookingDetailPreviewContent {...props} />
+            </div>
+        </div>
     );
 }

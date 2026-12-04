@@ -123,7 +123,7 @@ describe("ContractorGuidedOnboarding", () => {
                 id_document_url: "/uploads/private/dni.jpg",
             }),
         );
-        expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Revisa y activa tu perfil" })).toBeTruthy();
     });
 
     it("con todo completo llega a la revisión, permite cambiar y envía el perfil", async () => {
@@ -132,17 +132,17 @@ describe("ContractorGuidedOnboarding", () => {
         );
         const user = userEvent.setup();
         render(<ContractorGuidedOnboarding />);
-        expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Revisa y activa tu perfil" })).toBeTruthy();
 
         await user.click(screen.getByRole("button", { name: "Cambiar dirección" }));
         expect(await screen.findByRole("heading", { name: "¿Dónde vives?" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Guardar y volver" })).toBeTruthy();
         await user.click(screen.getByRole("button", { name: "Guardar y volver" }));
 
-        expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeTruthy();
-        await user.click(screen.getByRole("button", { name: "Enviar a revisión" }));
+        expect(await screen.findByRole("heading", { name: "Revisa y activa tu perfil" })).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Activar mi perfil" }));
         await waitFor(() => expect(submitProfile).toHaveBeenCalledTimes(1));
-        expect(await screen.findByRole("heading", { name: "Perfil enviado" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "¡Perfil listo!" })).toBeTruthy();
 
         await user.click(screen.getByRole("button", { name: "Ir a mi panel" }));
         expect(routerMock.replace).toHaveBeenCalledWith("/contractor");

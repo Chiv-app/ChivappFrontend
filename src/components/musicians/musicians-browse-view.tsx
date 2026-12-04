@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
 import { Button } from "@heroui/react";
 import MusicianCard from "@/components/layout/musician-card";
@@ -14,8 +14,17 @@ import type { MusicianCard as MusicianCardModel } from "@/types/ui/musician";
 
 const PAGE_SIZE = 20;
 
-const POPULAR_GENRES = ["Rock", "Salsa", "Cumbia", "Orquesta", "DJ", "Jazz", "Música criolla"];
+const POPULAR_GENRES = ["Mariachi", "Salsa", "Cumbia", "Orquesta", "DJ", "Rock", "Jazz", "Música criolla"];
 const POPULAR_CITIES = ["Lima", "Arequipa", "Cusco", "Trujillo", "Piura"];
+
+type SortOption = "recommended" | "price_asc" | "price_desc" | "rating_desc";
+
+const SORT_OPTIONS: Array<{ value: SortOption; label: string }> = [
+    { value: "recommended", label: "Recomendados" },
+    { value: "rating_desc", label: "Mejor calificación" },
+    { value: "price_asc", label: "Menor precio" },
+    { value: "price_desc", label: "Mayor precio" },
+];
 
 type Filters = {
     city: string;
@@ -291,6 +300,21 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
         setFilters(EMPTY_FILTERS);
     }
 
+    const [sortBy, setSortBy] = useState<SortOption>("recommended");
+
+    const displayedMusicians = useMemo(() => {
+        if (sortBy === "recommended") return musicians;
+        const copy = [...musicians];
+        if (sortBy === "price_asc") {
+            copy.sort((a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY));
+        } else if (sortBy === "price_desc") {
+            copy.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
+        } else if (sortBy === "rating_desc") {
+            copy.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+        }
+        return copy;
+    }, [musicians, sortBy]);
+
     const activeFilterFlag = hasActiveFilters(filters);
     const activeFilterCount = countActiveFilters(filters);
     const [showMobileFilters, setShowMobileFilters] = useState(activeFilterFlag);
@@ -302,27 +326,88 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                 className="w-full px-3 sm:px-6"
             >
                 <div className="rounded-3xl border border-default-200/80 bg-content1/90 backdrop-blur-md p-3.5 sm:p-4 shadow-soft">
-                    <div className="flex items-center justify-between gap-2 sm:hidden mb-2.5">
-                        <button
-                            type="button"
-                            aria-expanded={showMobileFilters}
-                            aria-controls="musicians-filters-grid"
-                            onClick={() => setShowMobileFilters((prev) => !prev)}
-                            className="inline-flex items-center gap-2 min-h-9 px-3.5 py-1.5 rounded-full text-xs font-semibold border border-default-200 bg-content2/70 text-foreground hover:bg-content2 transition-colors"
-                        >
-                            <Icon icon="material-symbols:tune-rounded" width={16} />
-                            {activeFilterCount > 0
-                                ? `Filtros (${activeFilterCount})`
-                                : "Filtrar por ciudad, instrumento o precio"}
-                            <Icon
-                                icon={
-                                    showMobileFilters
-                                        ? "material-symbols:expand-less"
-                                        : "material-symbols:expand-more"
-                                }
-                                width={16}
-                            />
-                        </button>
+                    <div className="flex flex-col gap-2.5 sm:hidden mb-2.5">
+                        <div className="flex items-center justify-between gap-2">
+                            <button
+                                type="button"
+                                aria-expanded={showMobileFilters}
+                                aria-controls="musicians-filters-grid"
+                                onClick={() => setShowMobileFilters((prev) => !prev)}
+                                className="inline-flex items-center gap-2 min-h-9 px-3.5 py-1.5 rounded-full text-xs font-semibold border border-default-200 bg-content2/70 text-foreground hover:bg-content2 transition-colors"
+                            >
+                                <Icon icon="material-symbols:tune-rounded" width={16} />
+                                {activeFilterCount > 0 ? `Filtros (${activeFilterCount})` : "Más filtros"}
+                                <Icon
+                                    icon={
+                                        showMobileFilters
+                                            ? "material-symbols:expand-less"
+                                            : "material-symbols:expand-more"
+                                    }
+                                    width={16}
+                                />
+                            </button>
+
+                            <div className="flex items-center gap-2">
+                                <label className="sr-only" htmlFor="mobile-sort-musicians">
+                                    Ordenar músicos
+                                </label>
+                                <select
+                                    id="mobile-sort-musicians"
+                                    value={sortBy}
+                                    onChange={(e) => setSortBy(e.target.value as SortOption)}
+                                    className="min-h-9 rounded-full border border-default-200 bg-content2/70 px-3 py-1 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                                >
+                                    {SORT_OPTIONS.map((opt) => (
+                                        <option key={opt.value} value={opt.value}>
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
+
+                        {/* Quick horizontal genre chips always visible on mobile */}
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 -mx-1 px-1">
+                            {POPULAR_GENRES.map((genre) => {
+                                const selected = filters.genre.trim().toLowerCase() === genre.toLowerCase();
+                                return (
+                                    <button
+                                        key={genre}
+                                        type="button"
+                                        aria-pressed={selected}
+                                        onClick={() => updateFilter("genre", selected ? "" : genre)}
+                                        className={[
+                                            "shrink-0 inline-flex items-center min-h-8 px-3 py-1 rounded-full text-xs font-medium transition-colors",
+                                            selected
+                                                ? "bg-primary text-primary-foreground font-semibold"
+                                                : "bg-default-100 text-default-700 hover:bg-default-200",
+                                        ].join(" ")}
+                                    >
+                                        {genre}
+                                    </button>
+                                );
+                            })}
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 text-xs text-default-600">
+                            <p role="status" aria-live="polite" className="font-medium">
+                                {isLoading
+                                    ? "Buscando músicos…"
+                                    : `${musicians.length} ${
+                                          musicians.length === 1 ? "músico mostrado" : "músicos mostrados"
+                                      }`}
+                            </p>
+                            {activeFilterFlag ? (
+                                <button
+                                    type="button"
+                                    onClick={clearFilters}
+                                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold text-danger-text hover:bg-danger/10"
+                                >
+                                    <Icon icon="material-symbols:close" width={14} />
+                                    Limpiar
+                                </button>
+                            ) : null}
+                        </div>
                     </div>
                     <div
                         id="musicians-filters-grid"
@@ -437,6 +522,23 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                             </div>
 
                             <div className="flex items-center gap-3 ml-auto">
+                                <div className="hidden sm:flex items-center gap-1.5">
+                                    <label htmlFor="desktop-sort-musicians" className="text-xs font-medium text-default-500">
+                                        Ordenar:
+                                    </label>
+                                    <select
+                                        id="desktop-sort-musicians"
+                                        value={sortBy}
+                                        onChange={(e) => setSortBy(e.target.value as SortOption)}
+                                        className="min-h-8 rounded-full border border-default-200 bg-content1 px-3 py-1 text-xs font-semibold text-foreground outline-none focus:border-primary"
+                                    >
+                                        {SORT_OPTIONS.map((opt) => (
+                                            <option key={opt.value} value={opt.value}>
+                                                {opt.label}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
                                 <p
                                     role="status"
                                     aria-live="polite"
@@ -527,7 +629,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                         </div>
 
                         <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6 items-start">
-                            {musicians.map((m, i) => {
+                            {displayedMusicians.map((m, i) => {
                                 const isSelected = selected.some((item) => item.id === m.id);
                                 return (
                                     <div key={m.id} className="min-w-0 w-full">

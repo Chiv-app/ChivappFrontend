@@ -220,11 +220,22 @@ export default function BookingMercadoPagoModal({
         };
     }, [isOpen, hasPendingVerification, booking.id]);
 
-    // FE4-01 / FE6-04: consultar periódicamente el estado cuando el pago quedó pendiente de confirmación (incluso si se cierra el modal)
+    // FE4-01 / FE6-04: consultar periódicamente el estado cuando el pago quedó pendiente de confirmación (con guardas de visibilidad, inFlight y tope de 5 min)
     useEffect(() => {
         if (!pendingVerification) return;
         let cancelled = false;
+        let inFlight = false;
+        const startedAt = Date.now();
+        const MAX_DURATION_MS = 5 * 60 * 1000;
+
         const interval = setInterval(async () => {
+            if (cancelled || inFlight) return;
+            if (typeof document !== "undefined" && document.visibilityState !== "visible") return;
+            if (Date.now() - startedAt > MAX_DURATION_MS) {
+                clearInterval(interval);
+                return;
+            }
+            inFlight = true;
             try {
                 const statusRes = await checkMercadoPagoPaymentStatus(
                     booking.id,
@@ -250,6 +261,8 @@ export default function BookingMercadoPagoModal({
                 }
             } catch {
                 // Silenciar errores transitorios de red durante el sondeo
+            } finally {
+                inFlight = false;
             }
         }, 4000);
         return () => {

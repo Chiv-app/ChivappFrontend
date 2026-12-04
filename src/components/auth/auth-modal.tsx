@@ -1,7 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
     Modal,
     ModalBody,
@@ -22,67 +20,14 @@ type Props = {
     onAuthenticated: (destination: string) => void;
 };
 
-const AUTH_HEADLINES: Array<{
-    lines: string[];
-    highlight: string;
-    tail: string;
-}> = [
-    {
-        lines: ["Encuentra la música"],
-        highlight: "perfecta",
-        tail: "para tu evento",
-    },
-    {
-        lines: ["Contrata músicos"],
-        highlight: "verificados",
-        tail: "en todo el Perú",
-    },
-    {
-        lines: ["Bandas, mariachis"],
-        highlight: "y DJs en vivo",
-        tail: "con pago protegido",
-    },
-    {
-        lines: ["Cotiza en minutos"],
-        highlight: "y asegura tu show",
-        tail: "con contrato digital",
-    },
-];
-
 function RotatingAuthHeadline() {
-    const prefersReducedMotion = useReducedMotion();
-    const [index, setIndex] = useState(0);
-
-    useEffect(() => {
-        if (prefersReducedMotion) return;
-        const interval = window.setInterval(() => {
-            setIndex((prev) => (prev + 1) % AUTH_HEADLINES.length);
-        }, 3800);
-        return () => window.clearInterval(interval);
-    }, [prefersReducedMotion]);
-
-    const current = AUTH_HEADLINES[index];
-
     return (
-        <div className="h-[144px] flex items-center mb-4 overflow-hidden">
-            <AnimatePresence mode="wait" initial={false}>
-                <motion.h2
-                    key={index}
-                    initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={prefersReducedMotion ? undefined : { opacity: 0, y: -8 }}
-                    transition={{ duration: 0.32, ease: [0.16, 1, 0.3, 1] }}
-                    className="text-[1.95rem] lg:text-[2.15rem] font-extrabold leading-[1.14] text-white tracking-tight flex flex-col gap-0.5"
-                >
-                    {current.lines.map((line) => (
-                        <span key={line}>{line}</span>
-                    ))}
-                    <span className="inline-block text-cyan-400">
-                        {current.highlight}
-                    </span>
-                    <span>{current.tail}</span>
-                </motion.h2>
-            </AnimatePresence>
+        <div className="min-h-[120px] flex items-center mb-4">
+            <h2 className="text-[1.95rem] lg:text-[2.15rem] font-extrabold leading-[1.14] text-white tracking-tight flex flex-col gap-0.5">
+                <span>Encuentra la música</span>
+                <span className="inline-block text-cyan-400">perfecta</span>
+                <span>para tu evento</span>
+            </h2>
         </div>
     );
 }

@@ -19,6 +19,7 @@ import { PasswordInput } from "@/components/auth/password-input";
 import LocationMapPickerField, {
   type MapLocation,
 } from "@/components/ui/location-map-picker-field";
+import { todayPeruIso } from "@/lib/date-utils";
 import { getMusicianAvailability } from "@/lib/availability";
 import {
   formatTimeLabel,
@@ -182,13 +183,8 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
     }
   }, [draftStorageKey]);
 
-  const todayIso = useMemo(() => {
-    const now = new Date();
-    const year = now.getFullYear();
-    const month = String(now.getMonth() + 1).padStart(2, "0");
-    const day = String(now.getDate()).padStart(2, "0");
-    return `${year}-${month}-${day}`;
-  }, []);
+  const todayIso = useMemo(() => todayPeruIso(), []);
+  const [showMapPicker, setShowMapPicker] = useState(false);
 
   const daySlots = useMemo(
     () => (eventDate ? getSlotsForDate(slots, eventDate) : []),
@@ -779,16 +775,34 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
         />
       </div>
 
-      <LocationMapPickerField
-        value={location}
-        onChange={(loc) => {
-          setLocation(loc);
-          if (loc?.city && !locationCity.trim()) {
-            setLocationCity(loc.city);
-          }
-        }}
-        fallbackQuery={locationCity.trim() || undefined}
-      />
+      <div className="flex flex-col gap-2">
+        <button
+          type="button"
+          onClick={() => setShowMapPicker((prev) => !prev)}
+          className="inline-flex items-center gap-1.5 self-start text-xs font-semibold text-primary-text hover:underline"
+        >
+          <Icon
+            icon={showMapPicker || Boolean(location?.address) ? "material-symbols:expand-less" : "material-symbols:location-on-outline"}
+            width={16}
+            aria-hidden="true"
+          />
+          {showMapPicker || Boolean(location?.address)
+            ? "Ocultar mapa de dirección exacta"
+            : "Agregar dirección exacta en mapa (opcional)"}
+        </button>
+        {(showMapPicker || Boolean(location?.address)) && (
+          <LocationMapPickerField
+            value={location}
+            onChange={(loc) => {
+              setLocation(loc);
+              if (loc?.city && !locationCity.trim()) {
+                setLocationCity(loc.city);
+              }
+            }}
+            fallbackQuery={locationCity.trim() || undefined}
+          />
+        )}
+      </div>
       {attemptedSubmit && !location?.address && !locationCity.trim() && (
         <p role="alert" className="text-xs text-danger -mt-2">
           Indica el distrito/ciudad arriba o marca el punto exacto en el mapa (opcional si ya pusiste el distrito).
@@ -878,7 +892,7 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
               as="a"
               href={
                 (process.env.NEXT_PUBLIC_API_URL || "/api/v1") +
-                "/auth/oauth/google/start?intent=login"
+                `/auth/oauth/google/start?intent=login&redirect=${encodeURIComponent(`/musicians/${musician.id}?reservar=1`)}`
               }
               onClick={persistDraft}
               variant="flat"

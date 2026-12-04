@@ -174,6 +174,9 @@ const nextConfig: NextConfig = {
     root: projectRoot,
   },
   reactCompiler: false,
+  experimental: {
+    optimizePackageImports: ["@heroui/react", "framer-motion", "recharts", "@iconify/react"],
+  },
   transpilePackages: ["@heroui/react", "@heroui/theme"],
   async headers() {
     return [
@@ -226,6 +229,7 @@ const nextConfig: NextConfig = {
     ];
   },
   images: {
+    formats: ["image/avif", "image/webp"],
     // Next 16 blocks optimizer fetches to private IPs by default.
     // Prefer same-origin /uploads paths; allow local IP in development as fallback.
     dangerouslyAllowLocalIP: process.env.NODE_ENV === "development",

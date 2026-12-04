@@ -1939,33 +1939,49 @@ export default function MusicianGuidedOnboarding() {
         <div className="min-h-[100dvh] bg-background text-foreground">
             <header className="flex w-full items-center justify-between gap-3 px-3 sm:px-6 py-4">
                 <AppLogo height={30} priority />
-                {isAdditional && step !== "enviado" ? (
+                {step !== "enviado" ? (
                     <div className="flex items-center gap-2">
-                        <Button
-                            type="button"
-                            variant="flat"
-                            radius="lg"
-                            size="sm"
-                            className="min-h-10 font-medium"
-                            startContent={<Icon icon="material-symbols:arrow-back" width={18} aria-hidden="true" />}
-                            isDisabled={busy || cancelling}
-                            onPress={leaveAdditionalProfile}
-                        >
-                            Volver a mi perfil
-                        </Button>
-                        <Button
-                            type="button"
-                            color="danger"
-                            variant="light"
-                            radius="lg"
-                            size="sm"
-                            className="min-h-10 font-medium"
-                            isLoading={cancelling}
-                            isDisabled={busy}
-                            onPress={() => void cancelAdditionalProfile()}
-                        >
-                            Cancelar creación
-                        </Button>
+                        {isAdditional ? (
+                            <>
+                                <Button
+                                    type="button"
+                                    variant="flat"
+                                    radius="lg"
+                                    size="sm"
+                                    className="min-h-10 font-medium"
+                                    startContent={<Icon icon="material-symbols:arrow-back" width={18} aria-hidden="true" />}
+                                    isDisabled={busy || cancelling}
+                                    onPress={leaveAdditionalProfile}
+                                >
+                                    Volver a mi perfil
+                                </Button>
+                                <Button
+                                    type="button"
+                                    color="danger"
+                                    variant="light"
+                                    radius="lg"
+                                    size="sm"
+                                    className="min-h-10 font-medium"
+                                    isLoading={cancelling}
+                                    isDisabled={busy}
+                                    onPress={() => void cancelAdditionalProfile()}
+                                >
+                                    Cancelar creación
+                                </Button>
+                            </>
+                        ) : (
+                            <Button
+                                type="button"
+                                variant="light"
+                                radius="lg"
+                                size="sm"
+                                className="min-h-10 text-xs sm:text-sm font-medium text-default-600"
+                                isDisabled={busy}
+                                onPress={() => router.push("/musician/bookings")}
+                            >
+                                Guardar y salir
+                            </Button>
+                        )}
                     </div>
                 ) : null}
             </header>
@@ -2010,7 +2026,7 @@ export default function MusicianGuidedOnboarding() {
                                         Salir
                                     </Button>
                                 ) : null}
-                                {inFlow ? <span className="hidden text-[13px] text-default-500 sm:inline">≈ {minutesLeft(step, flow)} min restantes</span> : null}
+                                {inFlow ? <span className="text-[12px] sm:text-[13px] text-default-500">≈ {minutesLeft(step, flow)} min</span> : null}
                                 {inFlow && !isDesktop && !isMember ? (
                                     <Button type="button" variant="light" radius="lg" size="sm" className="min-h-11 px-2 text-primary-text" startContent={<Icon icon="material-symbols:visibility-outline" width={18} aria-hidden="true" />} onPress={() => setPreviewOpen(true)}>
                                         Ver cómo te ven

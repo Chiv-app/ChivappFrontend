@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { notFound, permanentRedirect } from "next/navigation";
-import { Suspense } from "react";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
+import { cache, Suspense } from "react";
 import MusicianDetailView from "@/components/musician/musician-detail-view";
 import { ApiError } from "@/lib/api";
 import { getMusicianById } from "@/lib/musicians";
@@ -9,9 +9,28 @@ import type { MusicianDetail } from "@/types/ui/musician";
 
 export const revalidate = 60;
 
+const getCachedMusicianById = cache((slug: string) => getMusicianById(slug));
+
 type PageProps = {
     params: Promise<{ slug: string }>;
+    searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
+
+function serializeSearchParams(
+    raw?: Record<string, string | string[] | undefined>,
+): string {
+    if (!raw) return "";
+    const qs = new URLSearchParams();
+    for (const [key, value] of Object.entries(raw)) {
+        if (typeof value === "string") {
+            qs.append(key, value);
+        } else if (Array.isArray(value)) {
+            for (const item of value) qs.append(key, item);
+        }
+    }
+    const str = qs.toString();
+    return str ? `?${str}` : "";
+}
 
 const detailFallback = (
     <div className="pt-8 pb-20 px-4 md:px-8">
@@ -38,7 +57,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     }
 
     try {
-        const musician = await getMusicianById(slug);
+        const musician = await getCachedMusicianById(slug);
         const description =
             musician.bio ??
             musician.portfolioDescription ??
@@ -64,7 +83,7 @@ async function loadMusician(slug: string): Promise<MusicianDetail> {
         notFound();
     }
     try {
-        return await getMusicianById(slug);
+        return await getCachedMusicianById(slug);
     } catch (error) {
         if (error instanceof ApiError && error.status === 404) {
             notFound();
@@ -73,11 +92,16 @@ async function loadMusician(slug: string): Promise<MusicianDetail> {
     }
 }
 
-export default async function RootMusicianProfilePage({ params }: PageProps) {
+export default async function RootMusicianProfilePage({ params, searchParams }: PageProps) {
     const { slug } = await params;
     const musician = await loadMusician(slug);
     const decodedSlug = decodeURIComponent(slug);
     if (musician.slug && musician.slug !== decodedSlug) {
+        const resolvedSearch = searchParams ? await searchParams : undefined;
+        const suffix = serializeSearchParams(resolvedSearch);
+        if (suffix) {
+            redirect(`/${musician.slug}${suffix}`);
+        }
         permanentRedirect(`/${musician.slug}`);
     }
 

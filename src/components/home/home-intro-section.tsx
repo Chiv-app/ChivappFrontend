@@ -13,11 +13,13 @@ type Props = {
 };
 
 const QUICK_CATEGORIES = [
-    { label: "Todos", href: "/musicians", active: true },
-    { label: "Orquestas", href: "/musicians?genre=Orquesta", active: false },
-    { label: "DJs", href: "/musicians?genre=DJ", active: false },
-    { label: "Bandas de rock", href: "/musicians?genre=Rock", active: false },
-    { label: "Jazz y acústico", href: "/musicians?genre=Jazz", active: false },
+    { label: "Ver todos", href: "/musicians" },
+    { label: "Mariachis", href: "/musicians?genre=Mariachi" },
+    { label: "Salsa y Cumbia", href: "/musicians?genre=Salsa" },
+    { label: "Orquestas", href: "/musicians?genre=Orquesta" },
+    { label: "DJs", href: "/musicians?genre=DJ" },
+    { label: "Bandas de rock", href: "/musicians?genre=Rock" },
+    { label: "Jazz y acústico", href: "/musicians?genre=Jazz" },
 ];
 
 export default function HomeIntroSection({
@@ -52,11 +54,7 @@ export default function HomeIntroSection({
                         <Link
                             key={category.label}
                             href={category.href}
-                            className={
-                                category.active
-                                    ? "px-5 py-2.5 rounded-full bg-foreground text-background text-sm font-semibold hover:opacity-90 transition-opacity inline-flex items-center min-h-11"
-                                    : "px-5 py-2.5 rounded-full bg-content1 border border-default-200/70 text-sm font-semibold text-foreground hover:bg-default-100 transition-colors shadow-soft inline-flex items-center min-h-11"
-                            }
+                            className="px-5 py-2.5 rounded-full bg-content1 border border-default-200/70 text-sm font-semibold text-foreground hover:bg-default-100 transition-colors shadow-soft inline-flex items-center min-h-11"
                         >
                             {category.label}
                         </Link>

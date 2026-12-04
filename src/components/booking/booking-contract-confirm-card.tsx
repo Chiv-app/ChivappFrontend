@@ -16,6 +16,7 @@ import BookingRepertoirePicker from "@/components/booking/booking-repertoire-pic
 import BookingMercadoPagoModal from "@/components/booking/booking-mercadopago-modal";
 import BookingGuestUpsellModal from "@/components/booking/booking-guest-upsell-modal";
 import ContractDocumentView from "@/components/booking/contract-document-view";
+import FirstBookingPromoBanner from "@/components/booking/first-booking-promo-banner";
 import SignaturePad from "@/components/ui/signature-pad";
 import { formatCurrency } from "@/lib/booking-labels";
 import { formatClientCancellationRules } from "@/lib/cancellation-policy";
@@ -24,6 +25,7 @@ import { getBooking } from "@/lib/bookings";
 import { useAuth } from "@/contexts/auth-context";
 import {
     contractorPayableTotal,
+    estimateNormalServiceFee,
     platformAppFeeAmount,
     platformFeeAmount,
     platformGatewayFeeAmount,
@@ -184,6 +186,16 @@ export default function BookingContractConfirmCard({
                     ))}
                 </div>
 
+                {booking.first_booking_promo_applied ? (
+                    <FirstBookingPromoBanner
+                        savedAmount={
+                            booking.price_agreed != null
+                                ? estimateNormalServiceFee(Number(booking.price_agreed))
+                                : 0
+                        }
+                    />
+                ) : null}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="rounded-2xl border border-default-200 p-4">
                         <p className="text-xs text-default-500">Tarifa del artista</p>
@@ -201,15 +213,25 @@ export default function BookingContractConfirmCard({
                                 ? ` (${Number(booking.platform_fee_percent)} %)`
                                 : ""}
                         </p>
-                        <p className="text-xl font-bold text-foreground mt-1">
+                        <p className={`text-xl font-bold mt-1 ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
                             {appFee > 0 ? formatCurrency(appFee) : "S/ 0.00"}
                         </p>
+                        {booking.first_booking_promo_applied ? (
+                            <p className="text-xs font-semibold text-success-text mt-0.5">
+                                Gratis en tu 1ra contrata
+                            </p>
+                        ) : null}
                     </div>
                     <div className="rounded-2xl border border-default-200 p-4">
                         <p className="text-xs text-default-500">Costo de pasarela</p>
-                        <p className="text-xl font-bold text-foreground mt-1">
+                        <p className={`text-xl font-bold mt-1 ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
                             {gatewayFee > 0 ? formatCurrency(gatewayFee) : (fee > 0 && appFee === 0 ? formatCurrency(fee) : "S/ 0.00")}
                         </p>
+                        {booking.first_booking_promo_applied ? (
+                            <p className="text-xs font-semibold text-success-text mt-0.5">
+                                Cubierto por Chivapp
+                            </p>
+                        ) : null}
                     </div>
                     <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
                         <p className="text-xs text-default-500">Total a pagar (pago único 100%)</p>

@@ -3,8 +3,6 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
 import { Button, Card, CardBody, Chip, Progress } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import {
@@ -477,42 +475,15 @@ function StickyCollapsingHorizontalTimeline({
         document.documentElement.style.setProperty("--booking-timeline-height", "0px");
     }, []);
 
-    useGSAP(() => {
-        // Animate expanded view out, pill in
-        if (collapsed) {
-            if (expandedRef.current) {
-                gsap.to(expandedRef.current, { opacity: 0, y: -10, duration: 0.3, ease: "power2.inOut" });
-            }
-            if (pillRef.current) {
-                gsap.fromTo(pillRef.current, 
-                    { opacity: 0, y: -20, scale: 0.95 },
-                    { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "back.out(1.5)", delay: 0.1 }
-                );
-            }
-            if (mobilePillRef.current) {
-                gsap.fromTo(mobilePillRef.current, 
-                    { opacity: 0, y: -20, scale: 0.95 },
-                    { opacity: 1, y: 0, scale: 1, duration: 0.5, ease: "back.out(1.5)", delay: 0.1 }
-                );
-            }
-        } else {
-            if (expandedRef.current) {
-                gsap.to(expandedRef.current, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" });
-            }
-            if (pillRef.current) {
-                gsap.to(pillRef.current, { opacity: 0, y: -15, scale: 0.95, duration: 0.2, ease: "power2.in" });
-            }
-            if (mobilePillRef.current) {
-                gsap.to(mobilePillRef.current, { opacity: 0, y: -15, scale: 0.95, duration: 0.2, ease: "power2.in" });
-            }
-        }
-    }, [collapsed]);
-
     // Pill for the navbar (only visible on large screens when collapsed)
     const navbarPill = (
         <div
             ref={pillRef}
-            className="flex items-center gap-3 max-w-full px-2 opacity-0 pointer-events-auto h-12"
+            className={`flex items-center gap-3 max-w-full px-2 pointer-events-auto h-12 transition-all duration-300 ease-out ${
+                collapsed
+                    ? "opacity-100 translate-y-0 scale-100"
+                    : "opacity-0 -translate-y-4 scale-95 pointer-events-none"
+            }`}
             aria-hidden={!collapsed}
         >
             {backHref ? <TimelineBackButton href={backHref} /> : null}

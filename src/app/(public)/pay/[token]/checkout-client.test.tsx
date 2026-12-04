@@ -36,6 +36,13 @@ vi.mock("@/lib/booking-links", () => ({
         checkoutBookingLinkMock(...args),
     checkIdentityBookingLink: (...args: unknown[]) =>
         checkIdentityMock(...args),
+    getBookingLinkPublic: vi.fn().mockResolvedValue({
+        fee_percent: 2,
+        fee_amount: 10,
+        total_payable: 510,
+        normal_fee_amount: 10,
+        first_booking_promo_eligible: false,
+    }),
     sendOtpBookingLink: vi.fn(),
     saveBookingLinkProgress: vi.fn().mockResolvedValue({
         open_count: 1,

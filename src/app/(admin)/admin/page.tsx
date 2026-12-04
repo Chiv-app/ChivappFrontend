@@ -122,36 +122,44 @@ export default function AdminDashboardPage() {
             />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <AdminStatCard
-                    label="Usuarios"
-                    value={stats.total_users}
-                    icon="material-symbols:group"
-                    hint={`${stats.total_musicians} músicos · ${stats.total_contractors} contratistas`}
-                />
-                <AdminStatCard
-                    label="Perfiles por revisar"
-                    value={
-                        stats.pending_musician_profiles +
-                        stats.pending_contractor_profiles
-                    }
-                    icon="material-symbols:pending-actions"
-                    tone="warning"
-                    hint={`${stats.pending_musician_profiles} músicos · ${stats.pending_contractor_profiles} contratistas`}
-                />
-                <AdminStatCard
-                    label="Reservas activas"
-                    value={stats.active_bookings}
-                    icon="material-symbols:calendar-month"
-                    tone="primary"
-                    hint={`${stats.change_pending_bookings} con cambios · ${stats.payment_review_bookings} en pago`}
-                />
-                <AdminStatCard
-                    label="Retenido"
-                    value={formatCurrency(stats.retained_payments_amount)}
-                    icon="material-symbols:account-balance-wallet"
-                    tone="success"
-                    hint={`Liberado: ${formatCurrency(stats.released_payments_amount)}`}
-                />
+                <Link href="/admin/users" className="block transition-transform hover:-translate-y-0.5">
+                    <AdminStatCard
+                        label="Usuarios"
+                        value={stats.total_users}
+                        icon="material-symbols:group"
+                        hint={`${stats.total_musicians} músicos · ${stats.total_contractors} contratistas`}
+                    />
+                </Link>
+                <Link href="/admin/musicians?status=pending_review" className="block transition-transform hover:-translate-y-0.5">
+                    <AdminStatCard
+                        label="Perfiles por revisar"
+                        value={
+                            stats.pending_musician_profiles +
+                            stats.pending_contractor_profiles
+                        }
+                        icon="material-symbols:pending-actions"
+                        tone="warning"
+                        hint={`${stats.pending_musician_profiles} músicos · ${stats.pending_contractor_profiles} contratistas`}
+                    />
+                </Link>
+                <Link href="/admin/bookings" className="block transition-transform hover:-translate-y-0.5">
+                    <AdminStatCard
+                        label="Reservas activas"
+                        value={stats.active_bookings}
+                        icon="material-symbols:calendar-month"
+                        tone="primary"
+                        hint={`${stats.change_pending_bookings} con cambios · ${stats.payment_review_bookings} en pago`}
+                    />
+                </Link>
+                <Link href="/admin/payments" className="block transition-transform hover:-translate-y-0.5">
+                    <AdminStatCard
+                        label="Retenido"
+                        value={formatCurrency(stats.retained_payments_amount)}
+                        icon="material-symbols:account-balance-wallet"
+                        tone="success"
+                        hint={`Liberado: ${formatCurrency(stats.released_payments_amount)}`}
+                    />
+                </Link>
             </div>
 
             <div>
@@ -232,38 +240,50 @@ export default function AdminDashboardPage() {
                             Semáforo operativo
                         </h3>
                         <div className="flex flex-col gap-3">
-                            <div className="flex items-center justify-between rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3">
+                            <Link
+                                href="/admin/bookings"
+                                className="flex items-center justify-between rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3 hover:bg-warning/10 transition-colors"
+                            >
                                 <span className="text-sm text-foreground">
                                     Cambios pendientes
                                 </span>
                                 <Chip color="warning" variant="flat" size="sm">
                                     {stats.change_pending_bookings}
                                 </Chip>
-                            </div>
-                            <div className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3">
+                            </Link>
+                            <Link
+                                href="/admin/payments"
+                                className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 hover:bg-primary/10 transition-colors"
+                            >
                                 <span className="text-sm text-foreground">
                                     Pagos por revisar
                                 </span>
                                 <Chip color="primary" variant="flat" size="sm">
                                     {stats.payment_review_bookings}
                                 </Chip>
-                            </div>
-                            <div className="flex items-center justify-between rounded-2xl border border-success/30 bg-success/5 px-4 py-3">
+                            </Link>
+                            <Link
+                                href="/admin/bookings"
+                                className="flex items-center justify-between rounded-2xl border border-success/30 bg-success/5 px-4 py-3 hover:bg-success/10 transition-colors"
+                            >
                                 <span className="text-sm text-foreground">
                                     Shares activos
                                 </span>
                                 <Chip color="success" variant="flat" size="sm">
                                     {stats.share_enabled_bookings}
                                 </Chip>
-                            </div>
-                            <div className="flex items-center justify-between rounded-2xl border border-default-200 px-4 py-3">
+                            </Link>
+                            <Link
+                                href="/admin/bookings"
+                                className="flex items-center justify-between rounded-2xl border border-default-200 px-4 py-3 hover:bg-default-50 transition-colors"
+                            >
                                 <span className="text-sm text-foreground">
                                     Completadas / canceladas
                                 </span>
                                 <span className="text-sm font-semibold">
                                     {stats.completed_bookings} / {stats.cancelled_bookings}
                                 </span>
-                            </div>
+                            </Link>
                         </div>
                     </CardBody>
                 </Card>

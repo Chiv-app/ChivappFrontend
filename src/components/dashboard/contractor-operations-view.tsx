@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
@@ -264,6 +264,29 @@ export default function ContractorOperationsView() {
     const [query, setQuery] = useState("");
     const [selectedId, setSelectedId] = useState<string | null>(initialUrlId);
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+    const autoOpenedDeepLinkRef = useRef(false);
+
+    useEffect(() => {
+        if (
+            !autoOpenedDeepLinkRef.current &&
+            initialUrlId &&
+            !isLoading &&
+            summary.items.some((item) => item.id === initialUrlId)
+        ) {
+            autoOpenedDeepLinkRef.current = true;
+            let cancelled = false;
+            void Promise.resolve().then(() => {
+                if (cancelled) return;
+                setSelectedId(initialUrlId);
+                if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                    setIsMobileSheetOpen(true);
+                }
+            });
+            return () => {
+                cancelled = true;
+            };
+        }
+    }, [initialUrlId, isLoading, summary.items]);
 
     const load = useCallback(async () => {
         setIsLoading(true);
@@ -394,7 +417,7 @@ export default function ContractorOperationsView() {
     return (
         <div className="w-full flex flex-col gap-4">
             <DashboardModuleHeader
-                title="Operaciones"
+                title="Pagos y reembolsos"
                 actions={
                     <Button
                         as={Link}

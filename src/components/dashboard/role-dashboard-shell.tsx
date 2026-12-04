@@ -256,11 +256,30 @@ export default function RoleDashboardShell({
         "/musician/assistant",
     ];
     const hasOverflow = role === "musician" && visibleNavItems.length > 5;
-    const mobileBottomItems = hasOverflow
-        ? visibleNavItems.filter((item) =>
-              musicianPrimaryHrefs.includes(item.href),
-          )
-        : visibleNavItems.slice(0, 5);
+    const contractorMobileItems =
+        role === "contractor"
+            ? [
+                  ...visibleNavItems.filter(
+                      (item) =>
+                          item.href !== profilePath &&
+                          !item.href.endsWith("/notifications"),
+                  ),
+                  {
+                      href: "/musicians",
+                      label: "Explorar",
+                      icon: "material-symbols:search-rounded",
+                      active: pathname.startsWith("/musicians"),
+                      locked: false,
+                  },
+              ].slice(0, 5)
+            : null;
+    const mobileBottomItems = contractorMobileItems
+        ? contractorMobileItems
+        : hasOverflow
+          ? visibleNavItems.filter((item) =>
+                musicianPrimaryHrefs.includes(item.href),
+            )
+          : visibleNavItems.slice(0, 5);
     const mobileOverflowItems = hasOverflow
         ? visibleNavItems.filter(
               (item) =>
