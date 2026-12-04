@@ -189,6 +189,7 @@ export function sanitizeContractHtml(html: string): string {
         KEEP_CONTENT: true,
         RETURN_DOM_FRAGMENT: true,
     });
+    if (!fragment) return "";
 
     fragment.querySelectorAll("img:not([src])").forEach((img) => img.remove());
 
