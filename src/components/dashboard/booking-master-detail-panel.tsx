@@ -44,6 +44,7 @@ import RecommendContractorCard from "@/components/booking/recommend-contractor-c
 import LocationMapPreview from "@/components/ui/location-map-preview";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { useAuth } from "@/contexts/auth-context";
+import { useNotifications } from "@/contexts/notifications-context";
 import { createBookingLink } from "@/lib/booking-links";
 import {
     BOOKING_STATUS_COLORS,
@@ -365,6 +366,12 @@ export function BookingDetailPreviewContent({
     const [isLoadingMusicianRec, setIsLoadingMusicianRec] = useState(false);
 
     const isDirectBooking = isDirectExternalBooking(booking);
+    const { markReadForBooking } = useNotifications();
+
+    useEffect(() => {
+        if (!booking.id) return;
+        void markReadForBooking(booking.id);
+    }, [booking.id, markReadForBooking]);
     const isGuestContractor = Boolean(
         booking.contractor_is_guest ||
             isDirectBooking ||

@@ -1,20 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Card, CardBody } from "@heroui/react";
+import { useRouter } from "next/navigation";
+import { Button, Card, CardBody, Chip } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import DashboardModuleCard from "@/components/dashboard/dashboard-module-card";
 import {
     DashboardKpiStrip,
     DashboardModuleHeader,
 } from "@/components/dashboard/dashboard-module-header";
+import { useNotifications } from "@/contexts/notifications-context";
 import { formatCurrency } from "@/lib/booking-labels";
 import { CONTRACTOR_MODULES } from "@/lib/dashboard-nav";
+import {
+    getNotificationActionLabel,
+    getNotificationHref,
+    getNotificationIcon,
+} from "@/lib/notification-routes";
+import type { NotificationOut } from "@/types/api";
 
 type Props = {
     isVerified: boolean;
     activeBookings?: number;
     unreadNotifications?: number;
+    bookingNotifications?: NotificationOut[];
     pendingOperations?: number;
     netOut?: number;
     retainedExpenses?: number;
@@ -24,10 +33,21 @@ export default function ContractorDashboardOverview({
     isVerified,
     activeBookings = 0,
     unreadNotifications = 0,
+    bookingNotifications = [],
     pendingOperations = 0,
     netOut = 0,
     retainedExpenses = 0,
 }: Props) {
+    const router = useRouter();
+    const { markRead } = useNotifications();
+    const recentBookingAlerts = bookingNotifications
+        .filter((notification) => !notification.is_read)
+        .slice(0, 4);
+
+    async function handleOpenAlert(notificationId: string, href: string) {
+        await markRead(notificationId).catch(() => undefined);
+        router.push(href);
+    }
     return (
         <div className="w-full flex flex-col gap-5">
             <DashboardModuleHeader
@@ -117,6 +137,87 @@ export default function ContractorDashboardOverview({
                 summaryValue={formatCurrency(netOut)}
                 summaryHref="/contractor/operations"
             />
+
+            {recentBookingAlerts.length > 0 ? (
+                <section className="flex flex-col gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h2 className="text-xl font-bold text-foreground">
+                                Prioridad ahora
+                            </h2>
+                            <p className="text-sm text-default-500 mt-1">
+                                Alertas sin leer sobre tus cotizaciones, contratos y pagos.
+                            </p>
+                        </div>
+                        <Button
+                            as={Link}
+                            href="/contractor/notifications"
+                            variant="flat"
+                            radius="lg"
+                            size="sm"
+                            className="font-semibold"
+                        >
+                            Ver todas
+                        </Button>
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        {recentBookingAlerts.map((notification) => {
+                            const href = getNotificationHref(notification, "contractor");
+                            const body = (
+                                <CardBody className="flex flex-row items-start gap-4 p-5">
+                                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-text">
+                                        <Icon
+                                            icon={getNotificationIcon(notification.type)}
+                                            width={20}
+                                        />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-semibold text-foreground">
+                                            {notification.title}
+                                        </p>
+                                        <p className="text-sm text-default-600 mt-1 line-clamp-2">
+                                            {notification.message}
+                                        </p>
+                                        {href ? (
+                                            <p className="text-xs font-semibold text-primary mt-2">
+                                                {getNotificationActionLabel(
+                                                    notification.type,
+                                                    "contractor",
+                                                )}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                    <Chip size="sm" color="primary" variant="flat">
+                                        Nueva
+                                    </Chip>
+                                </CardBody>
+                            );
+
+                            if (href) {
+                                return (
+                                    <Card
+                                        key={notification.id}
+                                        isPressable
+                                        onPress={() => void handleOpenAlert(notification.id, href)}
+                                        className="border border-primary/30 bg-primary/5 shadow-soft text-left"
+                                    >
+                                        {body}
+                                    </Card>
+                                );
+                            }
+
+                            return (
+                                <Card
+                                    key={notification.id}
+                                    className="border border-primary/30 bg-primary/5 shadow-soft"
+                                >
+                                    {body}
+                                </Card>
+                            );
+                        })}
+                    </div>
+                </section>
+            ) : null}
 
             <div>
                 <h2 className="text-xl font-bold text-foreground mb-1">

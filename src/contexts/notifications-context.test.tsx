@@ -6,9 +6,10 @@ import {
     useNotifications,
 } from "@/contexts/notifications-context";
 
-const { useAuthMock, listNotificationsPageMock } = vi.hoisted(() => ({
+const { useAuthMock, listNotificationsPageMock, markBookingNotificationsReadMock } = vi.hoisted(() => ({
     useAuthMock: vi.fn(),
     listNotificationsPageMock: vi.fn(),
+    markBookingNotificationsReadMock: vi.fn().mockResolvedValue({ ok: true, updated: 1 }),
 }));
 
 vi.mock("@/contexts/auth-context", () => ({
@@ -16,8 +17,11 @@ vi.mock("@/contexts/auth-context", () => ({
 }));
 
 vi.mock("@/lib/notifications", () => ({
+    NOTIFICATIONS_REFRESH_EVENT: "chivapp:notifications-refresh",
     listNotificationsPage: (...args: unknown[]) =>
         listNotificationsPageMock(...args),
+    markBookingNotificationsRead: (...args: unknown[]) =>
+        markBookingNotificationsReadMock(...args),
     markAllNotificationsRead: vi.fn(),
     markNotificationRead: vi.fn(),
 }));

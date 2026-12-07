@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Card, CardBody, Chip, addToast } from "@heroui/react";
+import { Button, Card, CardBody, Chip, Tab, Tabs, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { DashboardModuleHeader } from "@/components/dashboard/dashboard-module-header";
 import { useAuth } from "@/contexts/auth-context";
@@ -39,6 +39,7 @@ export default function NotificationsListView() {
     } = useNotifications();
     const [actionId, setActionId] = useState<string | null>(null);
     const [isMarkingAll, setIsMarkingAll] = useState(false);
+    const [filter, setFilter] = useState<"unread" | "all">("unread");
 
     async function handleMarkAllRead() {
         setIsMarkingAll(true);
@@ -105,7 +106,9 @@ export default function NotificationsListView() {
     }
 
     const role = canManageNotifications(user?.role) ? user.role : null;
-    const bookingAlerts = notifications.filter((notification) =>
+    const unreadNotifications = notifications.filter((item) => !item.is_read);
+    const displayedNotifications = filter === "unread" ? unreadNotifications : notifications;
+    const bookingAlerts = unreadNotifications.filter((notification) =>
         isBookingNotification(notification.type),
     );
 
@@ -169,15 +172,64 @@ export default function NotificationsListView() {
                 </Card>
             ) : null}
 
-            {!error && notifications.length === 0 ? (
+            {!error ? (
+                <Tabs
+                    aria-label="Filtrar notificaciones"
+                    selectedKey={filter}
+                    onSelectionChange={(key) => setFilter(key === "all" ? "all" : "unread")}
+                    color="primary"
+                    variant="underlined"
+                    classNames={{ tabList: "gap-6" }}
+                >
+                    <Tab
+                        key="unread"
+                        title={
+                            <span className="inline-flex items-center gap-2 font-semibold">
+                                Sin leer
+                                {unreadCount > 0 ? (
+                                    <Chip size="sm" color="primary" variant="flat" className="h-5 text-xs">
+                                        {unreadCount}
+                                    </Chip>
+                                ) : null}
+                            </span>
+                        }
+                    />
+                    <Tab
+                        key="all"
+                        title={
+                            <span className="inline-flex items-center gap-2 font-semibold">
+                                Todas
+                                <span className="text-xs text-default-400">({notifications.length})</span>
+                            </span>
+                        }
+                    />
+                </Tabs>
+            ) : null}
+
+            {!error && displayedNotifications.length === 0 ? (
                 <Card className="border border-default-200/70 shadow-soft">
-                    <CardBody className="p-8 text-center text-default-500">
-                        No tienes notificaciones por ahora.
+                    <CardBody className="p-8 text-center flex flex-col items-center gap-2 text-default-500">
+                        <p className="font-medium text-foreground">
+                            {filter === "unread"
+                                ? "Estás al día, no tienes notificaciones sin leer."
+                                : "No tienes notificaciones por ahora."}
+                        </p>
+                        {filter === "unread" && notifications.length > 0 ? (
+                            <Button
+                                size="sm"
+                                variant="flat"
+                                color="primary"
+                                radius="lg"
+                                onPress={() => setFilter("all")}
+                            >
+                                Ver historial completo ({notifications.length})
+                            </Button>
+                        ) : null}
                     </CardBody>
                 </Card>
             ) : !error ? (
                 <div className="flex flex-col gap-3">
-                    {notifications.map((notification) => {
+                    {displayedNotifications.map((notification) => {
                         const href = role ? getNotificationHref(notification, role) : null;
                         const actionLabel = role
                             ? getNotificationActionLabel(notification.type, role)

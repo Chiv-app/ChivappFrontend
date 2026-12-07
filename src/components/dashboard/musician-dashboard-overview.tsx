@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Card, CardBody, Chip, Button } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import DashboardModuleCard from "@/components/dashboard/dashboard-module-card";
@@ -8,6 +9,7 @@ import {
     DashboardKpiStrip,
     DashboardModuleHeader,
 } from "@/components/dashboard/dashboard-module-header";
+import { useNotifications } from "@/contexts/notifications-context";
 import { MUSICIAN_MODULES } from "@/lib/dashboard-nav";
 import { formatCurrency } from "@/lib/booking-labels";
 import {
@@ -36,7 +38,16 @@ export default function MusicianDashboardOverview({
     releasedEarnings = 0,
     retainedEarnings = 0,
 }: Props) {
-    const recentBookingAlerts = bookingNotifications.slice(0, 4);
+    const router = useRouter();
+    const { markRead } = useNotifications();
+    const recentBookingAlerts = bookingNotifications
+        .filter((notification) => !notification.is_read)
+        .slice(0, 4);
+
+    async function handleOpenAlert(notificationId: string, href: string) {
+        await markRead(notificationId).catch(() => undefined);
+        router.push(href);
+    }
 
     return (
         <div className="w-full flex flex-col gap-5">
@@ -238,14 +249,9 @@ export default function MusicianDashboardOverview({
                                 return (
                                     <Card
                                         key={notification.id}
-                                        as={Link}
-                                        href={href}
                                         isPressable
-                                        className={`border shadow-soft ${
-                                            notification.is_read
-                                                ? "border-default-200"
-                                                : "border-primary/30 bg-primary/5"
-                                        }`}
+                                        onPress={() => void handleOpenAlert(notification.id, href)}
+                                        className="border border-primary/30 bg-primary/5 shadow-soft text-left"
                                     >
                                         {body}
                                     </Card>

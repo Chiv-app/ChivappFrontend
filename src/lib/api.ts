@@ -311,6 +311,23 @@ export async function apiFetchWithHeaders<T>(
         throw new ApiError(endpoint, res.status, message, fieldErrors, code);
     }
 
+    if (typeof window !== "undefined") {
+        const method = (options.method || "GET").toUpperCase();
+        if (
+            method !== "GET" &&
+            method !== "HEAD" &&
+            !endpoint.startsWith("/notifications") &&
+            (endpoint.startsWith("/bookings") ||
+                endpoint.startsWith("/payments") ||
+                endpoint.startsWith("/admin") ||
+                endpoint.startsWith("/profiles") ||
+                endpoint.startsWith("/support") ||
+                endpoint.startsWith("/booking-links"))
+        ) {
+            window.dispatchEvent(new CustomEvent("chivapp:notifications-refresh"));
+        }
+    }
+
     if (res.status === 204) {
         return { data: undefined as T, headers: res.headers };
     }

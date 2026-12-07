@@ -11,8 +11,10 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api";
 import {
+    NOTIFICATIONS_REFRESH_EVENT,
     listNotificationsPage,
     markAllNotificationsRead,
+    markBookingNotificationsRead,
     markNotificationRead,
 } from "@/lib/notifications";
 import type { NotificationOut } from "@/types/api";
@@ -30,6 +32,7 @@ type NotificationsContextValue = {
     refresh: () => Promise<void>;
     loadMore: () => Promise<void>;
     markRead: (id: string) => Promise<void>;
+    markReadForBooking: (bookingId: string) => Promise<void>;
     markAllRead: () => Promise<void>;
 };
 
@@ -141,17 +144,72 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
     }, [activeUserId, sessionExpired, isLoadingMore, hasMore, notifications.length, user]);
 
     const markRead = useCallback(async (id: string) => {
-        const updated = await markNotificationRead(id);
-        const wasUnread = notifications.some((item) => item.id === id && !item.is_read);
+        let wasUnread = false;
         setNotifications((current) =>
-            current.map((item) => (item.id === id ? updated : item)),
+            current.map((item) => {
+                if (item.id === id && !item.is_read) {
+                    wasUnread = true;
+                    return { ...item, is_read: true };
+                }
+                return item;
+            }),
         );
-        if (wasUnread && updated.is_read) {
+        if (wasUnread) {
             setServerUnreadCount((prev) =>
                 prev !== null ? Math.max(0, prev - 1) : null,
             );
         }
-    }, [notifications]);
+        try {
+            const updated = await markNotificationRead(id);
+            setNotifications((current) =>
+                current.map((item) => (item.id === id ? updated : item)),
+            );
+        } catch (err) {
+            if (wasUnread) {
+                setNotifications((current) =>
+                    current.map((item) =>
+                        item.id === id ? { ...item, is_read: false } : item,
+                    ),
+                );
+                setServerUnreadCount((prev) => (prev !== null ? prev + 1 : null));
+            }
+            throw err;
+        }
+    }, []);
+
+    const markReadForBooking = useCallback(
+        async (bookingId: string) => {
+            if (!activeUserId || sessionExpired || !bookingId) return;
+            let localMarked = 0;
+            setNotifications((current) =>
+                current.map((item) => {
+                    const metaBookingId =
+                        item.meta && typeof item.meta.booking_id === "string"
+                            ? item.meta.booking_id
+                            : null;
+                    if (!item.is_read && metaBookingId === bookingId) {
+                        localMarked += 1;
+                        return { ...item, is_read: true };
+                    }
+                    return item;
+                }),
+            );
+            if (localMarked > 0) {
+                setServerUnreadCount((prev) =>
+                    prev !== null ? Math.max(0, prev - localMarked) : null,
+                );
+            }
+            try {
+                const res = await markBookingNotificationsRead(bookingId);
+                if (res.updated > localMarked) {
+                    void refresh();
+                }
+            } catch {
+                // ignore network failures on auto-read; next poll will reconcile
+            }
+        },
+        [activeUserId, sessionExpired, refresh],
+    );
 
     const markAllRead = useCallback(async () => {
         await markAllNotificationsRead();
@@ -218,10 +276,32 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
             }
         }
 
+        let refreshTimer: number | null = null;
+        function handleNotificationsRefresh() {
+            if (refreshTimer !== null) {
+                window.clearTimeout(refreshTimer);
+            }
+            refreshTimer = window.setTimeout(() => {
+                refreshTimer = null;
+                void refresh();
+            }, 250);
+        }
+
+        function handleWindowFocus() {
+            void refresh();
+        }
+
         document.addEventListener("visibilitychange", handleVisibilityChange);
+        window.addEventListener("focus", handleWindowFocus);
+        window.addEventListener(NOTIFICATIONS_REFRESH_EVENT, handleNotificationsRefresh);
         return () => {
             window.clearInterval(interval);
+            if (refreshTimer !== null) {
+                window.clearTimeout(refreshTimer);
+            }
             document.removeEventListener("visibilitychange", handleVisibilityChange);
+            window.removeEventListener("focus", handleWindowFocus);
+            window.removeEventListener(NOTIFICATIONS_REFRESH_EVENT, handleNotificationsRefresh);
         };
     }, [refresh, activeUserId, sessionExpired]);
 
@@ -252,6 +332,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
             refresh,
             loadMore,
             markRead,
+            markReadForBooking,
             markAllRead,
         }),
         [
@@ -266,6 +347,7 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
             refresh,
             loadMore,
             markRead,
+            markReadForBooking,
             markAllRead,
         ],
     );

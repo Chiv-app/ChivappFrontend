@@ -32,8 +32,23 @@ export async function listNotificationsPage(params?: {
     };
 }
 
+export const NOTIFICATIONS_REFRESH_EVENT = "chivapp:notifications-refresh";
+
+export function notifyNotificationsChanged(): void {
+    if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent(NOTIFICATIONS_REFRESH_EVENT));
+    }
+}
+
 export function markNotificationRead(id: string) {
     return apiFetch<NotificationOut>(`/notifications/${id}/read`, { method: "POST" });
+}
+
+export function markBookingNotificationsRead(bookingId: string) {
+    return apiFetch<{ ok: boolean; updated: number }>("/notifications/read-by-reference", {
+        method: "POST",
+        body: JSON.stringify({ booking_id: bookingId }),
+    });
 }
 
 export function markAllNotificationsRead() {

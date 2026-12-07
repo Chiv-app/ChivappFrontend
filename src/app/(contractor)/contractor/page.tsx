@@ -7,6 +7,7 @@ import { useNotifications } from "@/contexts/notifications-context";
 import { useAuth } from "@/contexts/auth-context";
 import { useProfileVerification } from "@/hooks/use-profile-verification";
 import { listBookings } from "@/lib/bookings";
+import { isBookingNotification } from "@/lib/notification-routes";
 import { getContractorOperations } from "@/lib/payments";
 
 export default function ContractorDashboardPage() {
@@ -16,7 +17,7 @@ export default function ContractorDashboardPage() {
         !!user,
         user?.is_verified ?? false,
     );
-    const { unreadCount } = useNotifications();
+    const { notifications, unreadCount } = useNotifications();
     const [activeBookings, setActiveBookings] = useState(0);
     const [pendingOperations, setPendingOperations] = useState(0);
     const [netOut, setNetOut] = useState(0);
@@ -91,6 +92,9 @@ export default function ContractorDashboardPage() {
                 isVerified={isVerified}
                 activeBookings={activeBookings}
                 unreadNotifications={unreadCount}
+                bookingNotifications={notifications.filter((item) =>
+                    isBookingNotification(item.type),
+                )}
                 pendingOperations={pendingOperations}
                 netOut={netOut}
                 retainedExpenses={retainedExpenses}
