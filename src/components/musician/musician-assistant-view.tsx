@@ -20,6 +20,7 @@ import { Icon } from "@iconify/react";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import CoverageRadiusMap from "@/components/ui/coverage-radius-map";
 import BlockedContactsModal from "./assistant/blocked-contacts-modal";
+import { parseContactsFile, type ImportedContact } from "@/lib/contact-import";
 import {
   PROFILE_VERIFICATION_INVALIDATED_EVENT,
   listMyMusicianProfiles,
@@ -229,6 +230,12 @@ export default function MusicianAssistantView() {
   const [waIgnoreMembers, setWaIgnoreMembers] = useState(false);
   const [waIgnorePersonal, setWaIgnorePersonal] = useState(true);
   const [waIgnoredPhonesText, setWaIgnoredPhonesText] = useState("");
+  const [waIgnoredContactLabels, setWaIgnoredContactLabels] = useState<
+    Record<string, string>
+  >({});
+  const [importedCandidates, setImportedCandidates] = useState<
+    ImportedContact[]
+  >([]);
   const contactFileInputRef = useRef<HTMLInputElement | null>(null);
   const [blockingContactId, setBlockingContactId] = useState<string | null>(null);
 
@@ -294,6 +301,7 @@ export default function MusicianAssistantView() {
     setWaIgnoreMembers(ch.ignore_ensemble_members);
     setWaIgnorePersonal(ch.ignore_personal_chats);
     setWaIgnoredPhonesText((ch.ignored_phones || []).join(", "));
+    setWaIgnoredContactLabels(ch.ignored_contact_labels || {});
   }, []);
 
   const loadAll = useCallback(async () => {
@@ -817,21 +825,8 @@ export default function MusicianAssistantView() {
     if (!file) return;
     try {
       const text = await file.text();
-      const extracted = new Set<string>();
-      const vcfMatches = text.match(/TEL[^:\r\n]*:([^\r\n]+)/gi) || [];
-      for (const line of vcfMatches) {
-        const raw = line.split(":").slice(1).join(":");
-        const digits = raw.replace(/\D/g, "");
-        if (digits.length >= 7 && digits.length <= 15) extracted.add(digits);
-      }
-      if (extracted.size === 0) {
-        const genericMatches = text.match(/\+?\d[\d\s().-]{6,18}\d/g) || [];
-        for (const raw of genericMatches) {
-          const digits = raw.replace(/\D/g, "");
-          if (digits.length >= 7 && digits.length <= 15) extracted.add(digits);
-        }
-      }
-      if (extracted.size === 0) {
+      const parsed = parseContactsFile(text);
+      if (parsed.length === 0) {
         addToast({
           title: "No encontramos números válidos",
           description: "Sube un archivo .vcf (contactos) o .csv con teléfonos.",
@@ -839,24 +834,8 @@ export default function MusicianAssistantView() {
         });
         return;
       }
-      const existing = waIgnoredPhonesText
-        .split(/[,\n;]+/)
-        .map((s) => s.replace(/\D/g, "").trim())
-        .filter(Boolean);
-      const merged = Array.from(new Set([...existing, ...extracted])).slice(
-        0,
-        1000,
-      );
-      const addedCount = merged.length - existing.length;
-      setWaIgnoredPhonesText(merged.join(", "));
-      addToast({
-        title:
-          addedCount > 0
-            ? `Se cargaron ${addedCount} números nuevos`
-            : "Todos esos números ya estaban en tu lista",
-        description: "Pulsa «Guardar exclusiones» para aplicar los cambios.",
-        color: "success",
-      });
+      setImportedCandidates(parsed);
+      setIsBlockedModalOpen(true);
     } catch {
       addToast({
         title: "No se pudo leer el archivo",
@@ -880,6 +859,12 @@ export default function MusicianAssistantView() {
         setWaIgnorePersonal(updated.ignore_personal_chats);
       if (patch.ignored_phones !== undefined)
         setWaIgnoredPhonesText((updated.ignored_phones || []).join(", "));
+      if (
+        patch.ignored_contact_labels !== undefined ||
+        patch.ignored_phones !== undefined
+      ) {
+        setWaIgnoredContactLabels(updated.ignored_contact_labels || {});
+      }
       addToast({ title: "Ajuste de WhatsApp guardado", color: "success" });
     } catch (err: unknown) {
       addToast({
@@ -2032,11 +2017,18 @@ export default function MusicianAssistantView() {
           .split(/[,\n;]+/)
           .map((s) => s.trim())
           .filter(Boolean)}
+        ignoredContactLabels={waIgnoredContactLabels}
+        importedCandidates={importedCandidates}
+        onClearImportedCandidates={() => setImportedCandidates([])}
         conversations={conversations}
         saving={savingWa}
-        onSaveIgnoredPhones={async (nextPhones) => {
+        onSaveIgnoredContacts={async (nextPhones, nextLabels) => {
           setWaIgnoredPhonesText(nextPhones.join(", "));
-          await handleChannelChange({ ignored_phones: nextPhones });
+          setWaIgnoredContactLabels(nextLabels);
+          await handleChannelChange({
+            ignored_phones: nextPhones,
+            ignored_contact_labels: nextLabels,
+          });
         }}
         onUploadFileClick={() => contactFileInputRef.current?.click()}
         onReactivateConversation={async (conv) => {

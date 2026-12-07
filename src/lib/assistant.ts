@@ -107,6 +107,7 @@ export type MusicianWhatsAppChannelOut = {
   ignore_ensemble_members: boolean;
   ignore_personal_chats: boolean;
   ignored_phones: string[];
+  ignored_contact_labels?: Record<string, string>;
   /** App de Meta y configuración de Embedded Signup (para el botón "Conectar WhatsApp"). */
   meta_app_id?: string | null;
   embedded_signup_config_id?: string | null;
@@ -125,6 +126,7 @@ export type MusicianWhatsAppChannelUpdate = {
   ignore_ensemble_members?: boolean;
   ignore_personal_chats?: boolean;
   ignored_phones?: string[];
+  ignored_contact_labels?: Record<string, string>;
 };
 
 export type AssistantTraceKnowledge = {
@@ -210,6 +212,7 @@ type ServerWhatsAppChannel = {
   ignore_ensemble_members: boolean;
   ignore_personal_chats: boolean;
   ignored_phones: string[];
+  ignored_contact_labels?: Record<string, string>;
   webhook_url: string;
   verify_token?: string | null;
   meta_app_id?: string | null;
