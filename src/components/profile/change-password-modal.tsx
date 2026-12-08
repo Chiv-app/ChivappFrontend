@@ -2,8 +2,10 @@
 
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
     Button,
+    Divider,
     Modal,
     ModalBody,
     ModalContent,
@@ -17,7 +19,7 @@ import { PasswordInput } from "@/components/auth/password-input";
 import PasswordRequirementsChecklist from "@/components/auth/password-requirements-checklist";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api";
-import { changePassword } from "@/lib/auth";
+import { changePassword, logoutAllDevices } from "@/lib/auth";
 import { evaluatePasswordRules } from "@/lib/password-rules";
 import { UI } from "@/lib/ui-classes";
 
@@ -27,6 +29,7 @@ type Props = {
 };
 
 export default function ChangePasswordModal({ isOpen, onClose }: Props) {
+    const router = useRouter();
     const { user, refresh } = useAuth();
     const hasExistingPassword = user?.has_password ?? true;
 
@@ -34,6 +37,8 @@ export default function ChangePasswordModal({ isOpen, onClose }: Props) {
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isLoggingOutAll, setIsLoggingOutAll] = useState(false);
+    const [confirmLogoutAll, setConfirmLogoutAll] = useState(false);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
     const evaluation = evaluatePasswordRules(newPassword, confirmPassword);
@@ -46,7 +51,36 @@ export default function ChangePasswordModal({ isOpen, onClose }: Props) {
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
+        setConfirmLogoutAll(false);
         setErrorMsg(null);
+    };
+
+    const handleLogoutAllDevices = async () => {
+        setIsLoggingOutAll(true);
+        try {
+            await logoutAllDevices();
+            addToast({
+                title: "Sesiones cerradas",
+                description:
+                    "Se cerraron todas tus sesiones activas en otros dispositivos y en este navegador.",
+                color: "success",
+            });
+            await refresh();
+            handleClose();
+            router.push("/login");
+        } catch (err) {
+            const message =
+                err instanceof ApiError
+                    ? err.message
+                    : "No se pudieron cerrar las sesiones activas.";
+            addToast({
+                title: "Error de seguridad",
+                description: message,
+                color: "danger",
+            });
+        } finally {
+            setIsLoggingOutAll(false);
+        }
     };
 
     const handleClose = () => {
@@ -173,6 +207,60 @@ export default function ChangePasswordModal({ isOpen, onClose }: Props) {
                             showMatch={true}
                             showStrengthBar={true}
                         />
+
+                        <Divider className="my-1" />
+
+                        <div className="rounded-2xl border border-danger/25 bg-danger/5 p-3.5 flex flex-col gap-2.5">
+                            <div className="flex items-start gap-2.5">
+                                <Icon
+                                    icon="material-symbols:devices-off-outline"
+                                    width={20}
+                                    className="text-danger shrink-0 mt-0.5"
+                                />
+                                <div className="min-w-0">
+                                    <p className="text-xs font-semibold text-foreground">
+                                        Sesiones activas en todos los dispositivos
+                                    </p>
+                                    <p className="text-[11px] text-default-500 mt-0.5 leading-relaxed">
+                                        Si perdiste un teléfono o iniciaste sesión en otro equipo, puedes revocar todas las sesiones abiertas a la vez.
+                                    </p>
+                                </div>
+                            </div>
+                            {confirmLogoutAll ? (
+                                <div className="flex flex-wrap items-center justify-end gap-2">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="flat"
+                                        onPress={() => setConfirmLogoutAll(false)}
+                                        isDisabled={isLoggingOutAll}
+                                    >
+                                        Cancelar
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        color="danger"
+                                        isLoading={isLoggingOutAll}
+                                        onPress={() => void handleLogoutAllDevices()}
+                                    >
+                                        Confirmar cierre global
+                                    </Button>
+                                </div>
+                            ) : (
+                                <div className="flex justify-end">
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        color="danger"
+                                        variant="flat"
+                                        onPress={() => setConfirmLogoutAll(true)}
+                                    >
+                                        Cerrar sesión en todos los dispositivos
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
                     </ModalBody>
 
                     <ModalFooter className="flex justify-end gap-2">

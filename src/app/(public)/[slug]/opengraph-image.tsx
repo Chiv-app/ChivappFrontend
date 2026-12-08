@@ -10,16 +10,31 @@ export const alt = "Perfil de músico en Chivapp";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
+function isStaticAssetProbe(slug: string): boolean {
+    const lower = slug.toLowerCase();
+    return (
+        lower === "favicon.ico" ||
+        lower === "robots.txt" ||
+        lower === "sitemap.xml" ||
+        lower === "manifest.json" ||
+        lower === "sw.js" ||
+        /\.(png|jpg|jpeg|gif|svg|webp|ico|css|js|map|txt|xml|json)$/i.test(lower)
+    );
+}
+
 export default async function OpenGraphImage({
     params,
 }: {
-    params: Promise<{ id: string }>;
+    params: Promise<{ slug: string }>;
 }) {
-    const { id } = await params;
-    
+    const { slug } = await params;
+    if (isStaticAssetProbe(slug)) {
+        return new Response("Not found", { status: 404 });
+    }
+
     let musician;
     try {
-        musician = await getMusicianById(id);
+        musician = await getMusicianById(slug);
     } catch {
         return new Response("Not found", { status: 404 });
     }
@@ -85,7 +100,8 @@ export default async function OpenGraphImage({
                         left: 0,
                         right: 0,
                         bottom: 0,
-                        background: "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.1) 30%, rgba(0,0,0,0.95) 100%)",
+                        background:
+                            "linear-gradient(to bottom, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.1) 30%, rgba(0,0,0,0.95) 100%)",
                     }}
                 />
 
@@ -131,15 +147,42 @@ export default async function OpenGraphImage({
                             {musician.name}
                         </div>
                         {musician.verified && (
-                            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", width: 48, height: 48, backgroundColor: "#46C0D9", borderRadius: 24 }}>
-                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M9.55 18L3.85 12.3L5.275 10.875L9.55 15.15L18.725 5.975L20.15 7.4L9.55 18Z" fill="white"/>
+                            <div
+                                style={{
+                                    display: "flex",
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    width: 48,
+                                    height: 48,
+                                    backgroundColor: "#46C0D9",
+                                    borderRadius: 24,
+                                }}
+                            >
+                                <svg
+                                    width="28"
+                                    height="28"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    xmlns="http://www.w3.org/2000/svg"
+                                >
+                                    <path
+                                        d="M9.55 18L3.85 12.3L5.275 10.875L9.55 15.15L18.725 5.975L20.15 7.4L9.55 18Z"
+                                        fill="white"
+                                    />
                                 </svg>
                             </div>
                         )}
                     </div>
-                    
-                    <div style={{ fontSize: 36, color: "#94A3B8", fontWeight: 600, display: "flex", gap: 16 }}>
+
+                    <div
+                        style={{
+                            fontSize: 36,
+                            color: "#94A3B8",
+                            fontWeight: 600,
+                            display: "flex",
+                            gap: 16,
+                        }}
+                    >
                         {musician.genre && <span>{musician.genre}</span>}
                         {musician.genre && musician.city && <span>•</span>}
                         {musician.city && <span>{musician.city}</span>}
@@ -147,6 +190,6 @@ export default async function OpenGraphImage({
                 </div>
             </div>
         ),
-        { ...size }
+        { ...size },
     );
 }

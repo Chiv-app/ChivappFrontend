@@ -27,6 +27,7 @@ import { PaymentEvidenceViewer } from "@/components/booking/contract-pdf-viewer"
 import {
     approveAdminCancellationRefund,
     disableAdminBookingShare,
+    forceCompleteAdminBooking,
     getAdminBookingContractPdfBlob,
     getAdminBookingDetail,
     markAdminCancellationRefundSent,
@@ -101,6 +102,8 @@ export default function AdminBookingDetailPage({ params }: Props) {
     const [refundAmountInput, setRefundAmountInput] = useState("");
     const [isApprovingRefund, setIsApprovingRefund] = useState(false);
     const [isRejectRefundOpen, setIsRejectRefundOpen] = useState(false);
+    const [isForceCompleteOpen, setIsForceCompleteOpen] = useState(false);
+    const [isForcingComplete, setIsForcingComplete] = useState(false);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -249,6 +252,28 @@ export default function AdminBookingDetailPage({ params }: Props) {
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
+        }
+    }
+
+    async function handleForceComplete() {
+        setIsForcingComplete(true);
+        try {
+            await forceCompleteAdminBooking(id);
+            setIsForceCompleteOpen(false);
+            addToast({
+                title: "Reserva cerrada forzadamente",
+                description: "El estado pasó a completada y quedó registrado en auditoría.",
+                color: "success",
+            });
+            await load();
+        } catch (error) {
+            addToast({
+                title: "No se pudo forzar el cierre",
+                description: error instanceof Error ? error.message : "Intenta de nuevo.",
+                color: "danger",
+            });
+        } finally {
+            setIsForcingComplete(false);
         }
     }
 
@@ -556,6 +581,24 @@ export default function AdminBookingDetailPage({ params }: Props) {
                                     Cortar share
                                 </Button>
                             ) : null}
+                            {(booking.status === "payment_retained" ||
+                                booking.status === "in_progress" ||
+                                booking.status === "payment_released") ? (
+                                <Button
+                                    size="sm"
+                                    color="success"
+                                    variant="flat"
+                                    startContent={
+                                        <Icon
+                                            icon="material-symbols:task-alt"
+                                            width={16}
+                                        />
+                                    }
+                                    onPress={() => setIsForceCompleteOpen(true)}
+                                >
+                                    Forzar cierre
+                                </Button>
+                            ) : null}
                             {booking.status !== "cancelled" && booking.status !== "completed" ? (
                                 <Button
                                     size="sm"
@@ -723,6 +766,44 @@ export default function AdminBookingDetailPage({ params }: Props) {
                                     onPress={() => void submitRefundDecision(0)}
                                 >
                                     Sí, rechazar reembolso
+                                </Button>
+                            </ModalFooter>
+                        </>
+                    )}
+                </ModalContent>
+            </Modal>
+
+            <Modal
+                closeButton={<ModalCloseButton aria-label="Cerrar" />}
+                isOpen={isForceCompleteOpen}
+                onOpenChange={setIsForceCompleteOpen}
+                placement="center"
+            >
+                <ModalContent>
+                    {(onClose) => (
+                        <>
+                            <ModalHeader>¿Forzar cierre de la reserva?</ModalHeader>
+                            <ModalBody>
+                                <p className="text-sm text-default-600 leading-relaxed">
+                                    Esta acción marca la reserva como <strong>completada</strong>{" "}
+                                    cuando el evento ya finalizó hace al menos 48 horas y no existe
+                                    una queja abierta. Quedará registrada en la auditoría administrativa.
+                                </p>
+                            </ModalBody>
+                            <ModalFooter>
+                                <Button
+                                    variant="flat"
+                                    onPress={onClose}
+                                    isDisabled={isForcingComplete}
+                                >
+                                    Volver
+                                </Button>
+                                <Button
+                                    color="success"
+                                    isLoading={isForcingComplete}
+                                    onPress={() => void handleForceComplete()}
+                                >
+                                    Sí, forzar cierre
                                 </Button>
                             </ModalFooter>
                         </>

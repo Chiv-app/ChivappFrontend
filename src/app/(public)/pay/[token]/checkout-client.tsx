@@ -2722,7 +2722,14 @@ export default function CheckoutClient({
           isOpen={isShareAchievementOpen}
           onOpenChange={setIsShareAchievementOpen}
           role="contractor"
+          musicianId={linkData.musician.id}
           musicianName={linkData.musician.stage_name}
+          musicianImageUrl={
+            linkData.musician.profile_image_url ||
+            linkData.musician.gallery_images?.[0] ||
+            null
+          }
+          bookingStatus={booking.status}
           eventType={booking.event_type || eventType}
           eventDate={booking.event_date || eventDate}
           startTime={booking.start_time || startTime}

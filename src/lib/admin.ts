@@ -2,6 +2,7 @@ import { ApiError, apiFetch } from "@/lib/api";
 import type {
     AdminActivityItem,
     AdminApproveRefund,
+    AdminAuditLogOut,
     AdminBookingCancel,
     AdminBookingDetailOut,
     AdminBookingOut,
@@ -83,6 +84,28 @@ export function getPendingContractors() {
 
 export function getAdminActivity(limit = 30, skip = 0) {
     return apiFetch<AdminActivityItem[]>(`/admin/activity?limit=${limit}&skip=${skip}`);
+}
+
+export function listAdminAuditLogs(params: {
+    action?: string;
+    target_type?: string;
+    target_id?: string;
+    skip?: number;
+    limit?: number;
+} = {}) {
+    const search = new URLSearchParams();
+    if (params.action) search.set("action", params.action);
+    if (params.target_type) search.set("target_type", params.target_type);
+    if (params.target_id) search.set("target_id", params.target_id);
+    if (params.skip != null) search.set("skip", String(params.skip));
+    search.set("limit", String(params.limit ?? 50));
+    return apiFetch<AdminAuditLogOut[]>(`/admin/audit-logs?${search.toString()}`);
+}
+
+export function forceCompleteAdminBooking(bookingId: string) {
+    return apiFetch<AdminBookingOut>(`/admin/bookings/${bookingId}/force-complete`, {
+        method: "POST",
+    });
 }
 
 export function approveMusicianProfile(musicianId: string) {

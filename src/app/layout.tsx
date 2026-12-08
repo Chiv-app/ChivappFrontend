@@ -87,16 +87,10 @@ export const metadata: Metadata = {
         url: "/",
         images: [
             {
-                url: "/logo-chivappv2.png",
-                width: 865,
-                height: 289,
-                alt: `${SITE_NAME} - ${SITE_TAGLINE}`,
-            },
-            {
                 url: "/opengraph-image",
                 width: 1200,
                 height: 630,
-                alt: SITE_NAME,
+                alt: `${SITE_NAME} - ${SITE_TAGLINE}`,
             },
         ],
     },
@@ -104,7 +98,7 @@ export const metadata: Metadata = {
         card: "summary_large_image",
         title: SITE_TITLE,
         description: SITE_DESCRIPTION,
-        images: ["/logo-chivappv2.png"],
+        images: ["/opengraph-image"],
     },
     robots: {
         index: true,

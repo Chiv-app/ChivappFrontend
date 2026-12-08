@@ -67,6 +67,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
             title: musician.name,
             description,
             path: `/${musician.slug || slug}`,
+            useSegmentOgImage: true,
         });
     } catch {
         return buildPageMetadata({

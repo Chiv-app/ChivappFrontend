@@ -55,6 +55,10 @@ export async function logoutUser(): Promise<void> {
     await apiFetch("/auth/logout", { method: "POST" });
 }
 
+export async function logoutAllDevices(): Promise<{ message: string }> {
+    return apiFetch<{ message: string }>("/auth/logout-all", { method: "POST" });
+}
+
 export type VerifyEmailResponse = {
     message: string;
     email_verified: boolean;

@@ -80,6 +80,8 @@ type BuildPageMetadataInput = {
     description: string;
     path?: string;
     image?: string | null;
+    /** True cuando el segmento define su propio `opengraph-image.tsx` dinámico. */
+    useSegmentOgImage?: boolean;
     noIndex?: boolean;
 };
 
@@ -88,10 +90,15 @@ export function buildPageMetadata({
     description,
     path = "/",
     image,
+    useSegmentOgImage = false,
     noIndex = false,
 }: BuildPageMetadataInput): Metadata {
     const url = absoluteUrl(path);
-    const ogImage = image ? absoluteImageUrl(image) : undefined;
+    const ogImage = useSegmentOgImage
+        ? undefined
+        : image
+          ? absoluteImageUrl(image)
+          : absoluteUrl("/opengraph-image");
     const isRoot = title === SITE_NAME;
     // Palabras clave primero y marca al final: "Contratar Rock en Lima | Chivapp".
     const fullTitle = isRoot ? SITE_TITLE : `${title} | ${SITE_NAME}`;

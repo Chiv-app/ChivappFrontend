@@ -11,11 +11,16 @@ import {
     ModalHeader,
     ModalBody,
     ModalFooter,
+    Switch,
     addToast,
 } from "@heroui/react";
 import { quoteBooking, rejectBooking, updateBooking } from "@/lib/bookings";
 import CancelBookingModal from "@/components/booking/cancel-booking-modal";
-import { contractorPayableTotal, platformFeeAmount } from "@/lib/platform-fee";
+import {
+    contractorPayableTotal,
+    isDirectExternalBooking,
+    platformFeeAmount,
+} from "@/lib/platform-fee";
 import { getPlatformPaymentInstructions } from "@/lib/payments";
 
 const DRAFT_STORAGE_PREFIX = "chivapp_quote_draft_";
@@ -70,6 +75,9 @@ export default function BookingQuoteForm({
     });
     const [locationAddress, setLocationAddress] = useState(booking.location_address || "");
     const [locationCity, setLocationCity] = useState(booking.location_city || "");
+    const [isDirectMode, setIsDirectMode] = useState<boolean>(() =>
+        isDirectExternalBooking(booking),
+    );
     const [isCancelOpen, setIsCancelOpen] = useState(false);
     const [isRejectOpen, setIsRejectOpen] = useState(false);
     const [rejectionReason, setRejectionReason] = useState("");
@@ -95,15 +103,16 @@ export default function BookingQuoteForm({
     const isRejecting = isPendingReject;
 
     const priceNum = Number(priceAgreed) || 0;
+    const effectiveFeePercent = isDirectMode ? 0 : livePlatformFeePercent;
 
     const contractorTotalPreview = contractorPayableTotal({
         price_agreed: priceNum,
-        platform_fee_percent: livePlatformFeePercent
+        platform_fee_percent: effectiveFeePercent,
     });
 
     const feePreview = platformFeeAmount({
         price_agreed: priceNum,
-        platform_fee_percent: livePlatformFeePercent
+        platform_fee_percent: effectiveFeePercent,
     });
 
     const handleDraft = () => {
@@ -171,6 +180,7 @@ export default function BookingQuoteForm({
                     location_address: locationAddress || booking.location_address,
                     location_city: locationCity || booking.location_city || undefined,
                     location_reference: booking.location_reference ?? undefined,
+                    payment_mode: isDirectMode ? "direct" : "platform",
                 });
                 if (typeof window !== "undefined") {
                     window.localStorage.removeItem(`${DRAFT_STORAGE_PREFIX}${booking.id}`);
@@ -324,19 +334,40 @@ export default function BookingQuoteForm({
                         />
                     </div>
 
-                    <div className="rounded-xl border border-default-200 bg-default-50/50 px-5 py-4 flex flex-col gap-1 mt-2">
-                        <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
-                            <p className="text-sm font-medium text-default-600">
-                                El contratista pagará:{" "}
-                                <span className="text-foreground font-bold text-base tracking-wide">
-                                    S/ {contractorTotalPreview?.toFixed(2) || "0.00"}
-                                </span>
+                    <div className="rounded-xl border border-default-200 bg-default-50/50 px-5 py-4 flex flex-col gap-3 mt-2">
+                        <div className="flex items-start justify-between gap-4">
+                            <div className="min-w-0">
+                                <p className="text-sm font-semibold text-foreground">
+                                    Omitir pago en plataforma (ya pagó o acordó por otra vía)
+                                </p>
+                                <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
+                                    0% de comisión. El cliente no pasará por Mercado Pago: solo completará sus datos pendientes y firmará el contrato digital para confirmar la reserva.
+                                </p>
+                            </div>
+                            <Switch
+                                isSelected={isDirectMode}
+                                onValueChange={setIsDirectMode}
+                                color="success"
+                                size="sm"
+                                aria-label="Omitir pago en plataforma"
+                            />
+                        </div>
+
+                        <div className="border-t border-default-200/70 pt-3 flex flex-col gap-1">
+                            <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
+                                <p className="text-sm font-medium text-default-600">
+                                    {isDirectMode ? "Monto acordado por fuera:" : "El contratista pagará:"}{" "}
+                                    <span className="text-foreground font-bold text-base tracking-wide">
+                                        S/ {contractorTotalPreview?.toFixed(2) || "0.00"}
+                                    </span>
+                                </p>
+                            </div>
+                            <p className="text-xs text-default-500">
+                                {isDirectMode
+                                    ? "Sin cobro en Chivapp (0% comisión · pago acordado directamente con el cliente)."
+                                    : `Servicio (S/ ${priceNum.toFixed(2)})${feePreview > 0 ? ` + comisión plataforma y pasarela (S/ ${feePreview.toFixed(2)})` : " — sin comisiones adicionales"}`}
                             </p>
                         </div>
-                        <p className="text-xs text-default-500">
-                            Servicio (S/ {priceNum.toFixed(2)})
-                            {feePreview > 0 ? ` + comisión plataforma y pasarela (S/ ${feePreview.toFixed(2)})` : " — sin comisiones adicionales"}
-                        </p>
                     </div>
                 </div>
 

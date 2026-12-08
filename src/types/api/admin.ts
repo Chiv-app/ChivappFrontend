@@ -162,3 +162,16 @@ export type AdminListParams = {
     is_verified?: boolean;
     is_active?: boolean;
 };
+
+export type AdminAuditLogOut = {
+    id: string;
+    admin_user_id: string | null;
+    admin_email: string | null;
+    action: string;
+    target_type: string | null;
+    target_id: string | null;
+    before_state: Record<string, unknown> | null;
+    after_state: Record<string, unknown> | null;
+    ip_address: string | null;
+    created_at: string;
+};

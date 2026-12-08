@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Icon } from "@iconify/react";
+import { useAuth } from "@/contexts/auth-context";
 
 export type ModuleSubNavItem = {
     href: string;
@@ -94,6 +95,14 @@ export function DashboardModuleHeader({
     badge?: ReactNode;
 }) {
     const pathname = usePathname();
+    const { user } = useAuth();
+    const isEnsembleOnlyUnverified =
+        Boolean(user?.is_ensemble_member) && !user?.is_verified;
+    const visibleSubNav = subNav
+        ? isEnsembleOnlyUnverified
+            ? subNav.filter((item) => item.href !== "/musician/links")
+            : subNav
+        : undefined;
 
     return (
         <header className="flex flex-col gap-2.5">
@@ -103,12 +112,12 @@ export function DashboardModuleHeader({
                         {title}
                     </h1>
                     {badge}
-                    {subNav && subNav.length > 0 ? (
+                    {visibleSubNav && visibleSubNav.length > 0 ? (
                         <nav
                             aria-label={subNavAriaLabel}
                             className="hidden sm:inline-flex items-center gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs"
                         >
-                            {subNav.map((item) => {
+                            {visibleSubNav.map((item) => {
                                 const isActive =
                                     pathname === item.href ||
                                     pathname.startsWith(`${item.href}/`);
@@ -149,15 +158,15 @@ export function DashboardModuleHeader({
                 </p>
             ) : null}
 
-            {subNav && subNav.length > 0 ? (
+            {visibleSubNav && visibleSubNav.length > 0 ? (
                 <nav
                     aria-label={`${subNavAriaLabel} móvil`}
                     className="grid sm:hidden gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs"
                     style={{
-                        gridTemplateColumns: `repeat(${subNav.length}, minmax(0, 1fr))`,
+                        gridTemplateColumns: `repeat(${visibleSubNav.length}, minmax(0, 1fr))`,
                     }}
                 >
-                    {subNav.map((item) => {
+                    {visibleSubNav.map((item) => {
                         const isActive =
                             pathname === item.href ||
                             pathname.startsWith(`${item.href}/`);

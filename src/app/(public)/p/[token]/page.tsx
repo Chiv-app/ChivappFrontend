@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getBookingLinkPublic } from "@/lib/booking-links";
 import { ApiError } from "@/lib/api";
+import { buildPageMetadata } from "@/lib/seo";
 import CheckoutClient from "../../pay/[token]/checkout-client";
 import { Icon } from "@iconify/react";
 
@@ -14,16 +15,24 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const resolvedParams = await params;
     try {
         const data = await getBookingLinkPublic(resolvedParams.token);
-        return {
-            title: `Reserva con ${data.musician.stage_name} | Chivapp`,
-            description: `Completa y asegura tu reserva musical con ${data.musician.stage_name} de forma rápida y segura.`,
-            robots: { index: false, follow: false },
-        };
+        const image =
+            data.musician.profile_image_url ||
+            data.musician.gallery_images?.[0] ||
+            null;
+        return buildPageMetadata({
+            title: `Reserva con ${data.musician.stage_name}`,
+            description: `Completa y asegura tu reserva musical con ${data.musician.stage_name} de forma rápida y segura en Chivapp.`,
+            path: `/p/${resolvedParams.token}`,
+            image,
+            noIndex: true,
+        });
     } catch {
-        return {
-            title: "Enlace de pago | Chivapp",
-            robots: { index: false, follow: false },
-        };
+        return buildPageMetadata({
+            title: "Enlace de pago",
+            description: "Completa tu reserva musical de forma segura en Chivapp.",
+            path: `/p/${resolvedParams.token}`,
+            noIndex: true,
+        });
     }
 }
 

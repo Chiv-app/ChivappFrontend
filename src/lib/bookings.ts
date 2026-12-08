@@ -150,6 +150,46 @@ export function startBookingEvent(id: string) {
     return apiFetch<BookingOut>(`/bookings/${id}/start-event`, { method: "POST" });
 }
 
+export function switchBookingPaymentMode(
+    id: string,
+    paymentMode: "platform" | "direct",
+) {
+    return apiFetch<BookingOut>(`/bookings/${id}/switch-payment-mode`, {
+        method: "POST",
+        body: JSON.stringify({ payment_mode: paymentMode }),
+    });
+}
+
+export function confirmDirectBooking(
+    id: string,
+    payload: {
+        accept_terms: boolean;
+        signature_image_url?: string | null;
+        contract_body_sha256?: string | null;
+        location_address?: string | null;
+        location_city?: string | null;
+        location_reference?: string | null;
+        event_description?: string | null;
+    },
+) {
+    return apiFetch<BookingOut>(`/bookings/${id}/confirm-direct`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+export function reportBookingNoShow(id: string, reason?: string) {
+    return apiFetch<{ ok?: boolean; message?: string; booking?: BookingOut }>(
+        `/bookings/${id}/report-no-show`,
+        {
+            method: "POST",
+            body: JSON.stringify({
+                reason: reason?.trim() || "El músico no se presentó al evento.",
+            }),
+        },
+    );
+}
+
 export function listBookingReviews(id: string) {
     return apiFetch<BookingReviewOut[]>(`/bookings/${id}/reviews`);
 }

@@ -8,6 +8,8 @@ import {
     Checkbox,
     Chip,
     Divider,
+    Input,
+    Textarea,
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
@@ -21,11 +23,12 @@ import SignaturePad from "@/components/ui/signature-pad";
 import { formatCurrency } from "@/lib/booking-labels";
 import { formatClientCancellationRules } from "@/lib/cancellation-policy";
 import { useCancellationPolicy } from "@/hooks/use-cancellation-policy";
-import { getBooking } from "@/lib/bookings";
+import { confirmDirectBooking, getBooking } from "@/lib/bookings";
 import { useAuth } from "@/contexts/auth-context";
 import {
     contractorPayableTotal,
     estimateNormalServiceFee,
+    isDirectExternalBooking,
     platformAppFeeAmount,
     platformFeeAmount,
     platformGatewayFeeAmount,
@@ -67,6 +70,10 @@ export default function BookingContractConfirmCard({
     } | null>(null);
     const [isUpsellModalOpen, setIsUpsellModalOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const isDirectMode = isDirectExternalBooking(booking);
+    const [directAddress, setDirectAddress] = useState(booking.location_address || "");
+    const [directReference, setDirectReference] = useState(booking.location_reference || "");
+    const [directDescription, setDirectDescription] = useState(booking.event_description || "");
     const fee = platformFeeAmount(booking);
     const appFee = platformAppFeeAmount(booking);
     const gatewayFee = platformGatewayFeeAmount(booking);
@@ -74,19 +81,56 @@ export default function BookingContractConfirmCard({
     const payLabel = contractorTotal != null ? formatCurrency(contractorTotal) : "";
     const isAlreadySigned =
         booking.status === "contract_signed" || Boolean(contract?.contractor_signed);
+    const activeSteps = isDirectMode
+        ? ["Revisar contrato", "Completar datos y repertorio", "Firmar y confirmar"]
+        : STEPS;
+
+    async function completeDirectConfirmation(signatureUrl: string | null) {
+        const confirmed = await confirmDirectBooking(booking.id, {
+            accept_terms: true,
+            signature_image_url: signatureUrl,
+            contract_body_sha256: contract?.body_sha256 ?? null,
+            location_address: directAddress.trim() || undefined,
+            location_reference: directReference.trim() || undefined,
+            event_description: directDescription.trim() || undefined,
+        });
+        onUpdated(confirmed);
+        addToast({
+            title: "Reserva confirmada",
+            description: "Tu contrato quedó firmado y la reserva está confirmada sin cobro adicional.",
+            color: "success",
+        });
+    }
 
     async function handleConfirm(event: FormEvent) {
         event.preventDefault();
         setValidationError(null);
 
-        if (pendingPayment) {
+        if (!isDirectMode && pendingPayment) {
             setIsPaymentModalOpen(true);
             return;
         }
 
         if (isAlreadySigned) {
+            const existingSig =
+                uploadedSignatureUrl || contract?.contractor_signature_url || null;
             if (contract?.contractor_signature_url && !uploadedSignatureUrl) {
                 setUploadedSignatureUrl(contract.contractor_signature_url);
+            }
+            if (isDirectMode) {
+                setIsConfirming(true);
+                try {
+                    await completeDirectConfirmation(existingSig);
+                } catch (error) {
+                    addToast({
+                        title: "No pudimos confirmar la reserva",
+                        description: error instanceof Error ? error.message : "Intenta de nuevo.",
+                        color: "danger",
+                    });
+                } finally {
+                    setIsConfirming(false);
+                }
+                return;
             }
             if (user && user.has_password === false) {
                 setIsUpsellModalOpen(true);
@@ -125,14 +169,16 @@ export default function BookingContractConfirmCard({
                 "firma-contrato",
             );
             setUploadedSignatureUrl(signatureImageUrl);
-            if (user && user.has_password === false) {
+            if (isDirectMode) {
+                await completeDirectConfirmation(signatureImageUrl);
+            } else if (user && user.has_password === false) {
                 setIsUpsellModalOpen(true);
             } else {
                 setIsPaymentModalOpen(true);
             }
         } catch (error) {
             addToast({
-                title: "Error al registrar firma",
+                title: isDirectMode ? "No pudimos confirmar la reserva" : "Error al registrar firma",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -162,18 +208,20 @@ export default function BookingContractConfirmCard({
                     </Button>
                 </div>
                 <h2 className="text-2xl font-bold text-foreground">
-                    Contrato, repertorio y pago seguro
+                    {isDirectMode
+                        ? "Contrato, datos del evento y confirmación"
+                        : "Contrato, repertorio y pago seguro"}
                 </h2>
                 <p className="text-sm text-default-600 mt-2 max-w-2xl">
-                    Revisa el contrato, elige los temas que quieres del repertorio del
-                    músico y confirma tu reserva con Mercado Pago. Si cambias datos del evento,
-                    la reserva vuelve a cotización.
+                    {isDirectMode
+                        ? "El músico registró tu pago acordado por otra vía (sin cobro ni comisión aquí). Completa o verifica los detalles del evento, elige el repertorio y firma el contrato para confirmar tu reserva."
+                        : "Revisa el contrato, elige los temas que quieres del repertorio del músico y confirma tu reserva con Mercado Pago. Si cambias datos del evento, la reserva vuelve a cotización."}
                 </p>
             </div>
 
             <CardBody className="gap-6 p-6">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {STEPS.map((step, index) => (
+                    {activeSteps.map((step, index) => (
                         <div
                             key={step}
                             className="rounded-2xl border border-default-200 bg-content1 px-4 py-3"
@@ -186,7 +234,23 @@ export default function BookingContractConfirmCard({
                     ))}
                 </div>
 
-                {booking.first_booking_promo_applied ? (
+                {isDirectMode ? (
+                    <div className="rounded-2xl border border-success/30 bg-success/10 p-4 flex items-start gap-3">
+                        <Icon
+                            icon="material-symbols:check-circle-outline"
+                            width={22}
+                            className="text-success-text shrink-0 mt-0.5"
+                        />
+                        <div className="space-y-1">
+                            <p className="text-sm font-bold text-foreground">
+                                Pago acordado directamente con el músico (0% comisión)
+                            </p>
+                            <p className="text-xs text-default-600 leading-relaxed">
+                                No se te cobrará nada en esta pantalla. Solo completa cualquier dato pendiente de tu evento y firma el contrato digital para dejar todo confirmado.
+                            </p>
+                        </div>
+                    </div>
+                ) : booking.first_booking_promo_applied ? (
                     <FirstBookingPromoBanner
                         savedAmount={
                             booking.price_agreed != null
@@ -234,14 +298,20 @@ export default function BookingContractConfirmCard({
                         ) : null}
                     </div>
                     <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4">
-                        <p className="text-xs text-default-500">Total a pagar (pago único 100%)</p>
+                        <p className="text-xs text-default-500">
+                            {isDirectMode ? "Total a pagar aquí" : "Total a pagar (pago único 100%)"}
+                        </p>
                         <p className="text-xl font-bold text-primary mt-1">
-                            {contractorTotal != null
-                                ? formatCurrency(contractorTotal)
-                                : "—"}
+                            {isDirectMode
+                                ? "S/ 0.00"
+                                : contractorTotal != null
+                                  ? formatCurrency(contractorTotal)
+                                  : "—"}
                         </p>
                         <p className="text-xs text-default-500 mt-1">
-                            Protegido por Chivapp hasta finalizar tu evento
+                            {isDirectMode
+                                ? "Pago acordado por fuera · solo falta tu firma"
+                                : "Protegido por Chivapp hasta finalizar tu evento"}
                         </p>
                     </div>
                 </div>
@@ -259,6 +329,46 @@ export default function BookingContractConfirmCard({
                     canEdit
                     onUpdated={onUpdated}
                 />
+
+                {isDirectMode ? (
+                    <div className="rounded-2xl border border-default-200 bg-content1 p-4 space-y-3">
+                        <div>
+                            <p className="text-sm font-semibold text-foreground">
+                                Completa o verifica los datos pendientes del evento
+                            </p>
+                            <p className="text-xs text-default-500 mt-0.5">
+                                Ya conservamos los datos que registraste antes. Si falta algún detalle (dirección exacta, referencia o notas), complétalo aquí antes de firmar.
+                            </p>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <Input
+                                label="Dirección exacta del evento"
+                                placeholder="Ej. Av. Larco 450, piso 3"
+                                value={directAddress}
+                                onValueChange={setDirectAddress}
+                                variant="bordered"
+                                size="sm"
+                            />
+                            <Input
+                                label="Referencia de llegada (opcional)"
+                                placeholder="Ej. Portón negro frente al parque"
+                                value={directReference}
+                                onValueChange={setDirectReference}
+                                variant="bordered"
+                                size="sm"
+                            />
+                        </div>
+                        <Textarea
+                            label="Notas o indicaciones adicionales (opcional)"
+                            placeholder="Ej. Dedicatoria especial, hora exacta de ingreso, vestimenta..."
+                            value={directDescription}
+                            onValueChange={setDirectDescription}
+                            variant="bordered"
+                            minRows={2}
+                            size="sm"
+                        />
+                    </div>
+                ) : null}
 
                 {/* Resumen de política de cancelación y protección antes de firmar */}
                 <div className="rounded-2xl border border-default-200 bg-default-50/70 p-4 space-y-2">
@@ -337,31 +447,33 @@ export default function BookingContractConfirmCard({
                     )}
 
                     {/* Mercado Pago Security Banner */}
-                    <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
-                        <div className="flex items-start sm:items-center gap-3 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary-text shrink-0">
-                                <Icon icon="material-symbols:shield-lock" width={24} />
-                            </div>
-                            <div className="min-w-0">
-                                <div className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-1.5">
-                                    <span>Pago único 100% protegido con Mercado Pago</span>
-                                    <Chip size="sm" variant="flat" color="primary" className="text-xs h-5">
-                                        Oficial
-                                    </Chip>
+                    {!isDirectMode ? (
+                        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                            <div className="flex items-start sm:items-center gap-3 min-w-0">
+                                <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary-text shrink-0">
+                                    <Icon icon="material-symbols:shield-lock" width={24} />
                                 </div>
-                                <p className="text-xs text-default-500 mt-0.5">
-                                    Acepta tarjetas de crédito o débito y Yape sin cargos posteriores.
-                                </p>
+                                <div className="min-w-0">
+                                    <div className="text-sm font-semibold text-foreground flex flex-wrap items-center gap-1.5">
+                                        <span>Pago único 100% protegido con Mercado Pago</span>
+                                        <Chip size="sm" variant="flat" color="primary" className="text-xs h-5">
+                                            Oficial
+                                        </Chip>
+                                    </div>
+                                    <p className="text-xs text-default-500 mt-0.5">
+                                        Acepta tarjetas de crédito o débito y Yape sin cargos posteriores.
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-2 text-default-500 text-xs self-end sm:self-auto shrink-0">
+                                <Icon icon="logos:visa" width={28} />
+                                <Icon icon="logos:mastercard" width={24} />
+                                <span className="font-bold text-primary px-1">yape</span>
                             </div>
                         </div>
-                        <div className="flex items-center gap-2 text-default-500 text-xs self-end sm:self-auto shrink-0">
-                            <Icon icon="logos:visa" width={28} />
-                            <Icon icon="logos:mastercard" width={24} />
-                            <span className="font-bold text-primary px-1">yape</span>
-                        </div>
-                    </div>
+                    ) : null}
 
-                    {pendingPayment ? (
+                    {!isDirectMode && pendingPayment ? (
                         <div
                             role="status"
                             aria-live="polite"
@@ -380,22 +492,34 @@ export default function BookingContractConfirmCard({
 
                     <Button
                         type="submit"
-                        color={pendingPayment ? "warning" : "primary"}
+                        color={isDirectMode ? "success" : pendingPayment ? "warning" : "primary"}
                         radius="lg"
                         size="lg"
                         isLoading={isConfirming}
                         className="font-bold text-sm sm:text-base shadow-lg shadow-primary/20 py-5 sm:py-6 h-auto whitespace-normal leading-snug text-center px-4"
                         startContent={
-                            !isConfirming && <Icon icon="material-symbols:lock" width={22} className="shrink-0" />
+                            !isConfirming && (
+                                <Icon
+                                    icon={isDirectMode ? "material-symbols:verified" : "material-symbols:lock"}
+                                    width={22}
+                                    className="shrink-0"
+                                />
+                            )
                         }
                     >
-                        {isConfirming
-                            ? "Conectando con Mercado Pago..."
-                            : pendingPayment
-                              ? "Ver estado del pago en proceso"
-                              : isAlreadySigned
-                                ? `Pagar ${payLabel} con Mercado Pago`
-                                : `Firmar contrato y pagar ${payLabel} con Mercado Pago`}
+                        {isDirectMode
+                            ? isConfirming
+                                ? "Confirmando reserva..."
+                                : isAlreadySigned
+                                  ? "Confirmar reserva ahora (sin cobro aquí)"
+                                  : "Firmar contrato y confirmar reserva (sin cobro aquí)"
+                            : isConfirming
+                              ? "Conectando con Mercado Pago..."
+                              : pendingPayment
+                                ? "Ver estado del pago en proceso"
+                                : isAlreadySigned
+                                  ? `Pagar ${payLabel} con Mercado Pago`
+                                  : `Firmar contrato y pagar ${payLabel} con Mercado Pago`}
                     </Button>
                 </form>
             </CardBody>

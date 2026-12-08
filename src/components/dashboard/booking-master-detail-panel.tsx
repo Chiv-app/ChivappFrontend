@@ -66,7 +66,9 @@ import {
     listBookingMessages,
     listBookingReviews,
     postBookingMessage,
+    reportBookingNoShow,
     startBookingEvent,
+    switchBookingPaymentMode,
 } from "@/lib/bookings";
 import { formatDateTime } from "@/lib/date-utils";
 import {
@@ -342,6 +344,9 @@ export function BookingDetailPreviewContent({
     const [isStartingShow, setIsStartingShow] = useState(false);
     const [isCompletingShow, setIsCompletingShow] = useState(false);
     const [isWithdrawingChange, setIsWithdrawingChange] = useState(false);
+    const [isSwitchingPaymentMode, setIsSwitchingPaymentMode] = useState(false);
+    const [isNoShowModalOpen, setIsNoShowModalOpen] = useState(false);
+    const [isReportingNoShow, setIsReportingNoShow] = useState(false);
     const [isCreatingClientLink, setIsCreatingClientLink] = useState(false);
     const [generatedClientLink, setGeneratedClientLink] = useState<
         string | null
@@ -648,6 +653,19 @@ export function BookingDetailPreviewContent({
         booking.status === "payment_retained" &&
         totalService != null &&
         totalService >= 10;
+    const canSwitchPaymentMode =
+        !isMemberView &&
+        role === "musician" &&
+        (booking.status === "accepted" ||
+            booking.status === "contract_pending" ||
+            booking.status === "contract_signed");
+    const canReportNoShow =
+        !isMemberView &&
+        role === "contractor" &&
+        !upcoming &&
+        (booking.status === "payment_retained" ||
+            booking.status === "in_progress" ||
+            booking.status === "change_pending");
     const canShareAchievement =
         booking.status === "payment_retained" ||
         booking.status === "in_progress" ||
@@ -660,6 +678,68 @@ export function BookingDetailPreviewContent({
             onBookingUpdated?.(fresh);
         } catch {
             // Ignore background refresh error
+        }
+    }
+
+    async function handleSwitchPaymentMode() {
+        const nextMode = isDirectBooking ? "platform" : "direct";
+        setIsSwitchingPaymentMode(true);
+        try {
+            const updated = await switchBookingPaymentMode(booking.id, nextMode);
+            onBookingUpdated?.(updated);
+            addToast({
+                title:
+                    nextMode === "direct"
+                        ? "Pago en plataforma omitido (0% comisión)"
+                        : "Pago por Mercado Pago reactivado",
+                description:
+                    nextMode === "direct"
+                        ? "El cliente solo tendrá que completar sus datos pendientes y firmar el contrato digital para confirmar."
+                        : "El cliente volverá a ver el flujo de pago protegido con Mercado Pago.",
+                color: "success",
+            });
+        } catch (error) {
+            addToast({
+                title: "No se pudo cambiar la modalidad de pago",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Inténtalo nuevamente.",
+                color: "danger",
+            });
+        } finally {
+            setIsSwitchingPaymentMode(false);
+        }
+    }
+
+    async function handleConfirmReportNoShow() {
+        setIsReportingNoShow(true);
+        try {
+            const res = await reportBookingNoShow(booking.id);
+            setIsNoShowModalOpen(false);
+            if (res.booking) {
+                onBookingUpdated?.(res.booking);
+            } else {
+                await refreshBookingFromServer();
+            }
+            addToast({
+                title: "Inasistencia reportada",
+                description:
+                    res.message ||
+                    "Se registró el reporte de inasistencia del músico y el caso fue derivado para revisión y reembolso.",
+                color: "warning",
+            });
+        } catch (error) {
+            addToast({
+                title: "No se pudo reportar la inasistencia",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Inténtalo nuevamente.",
+                color: "danger",
+            });
+        } finally {
+            setIsReportingNoShow(false);
         }
     }
 
@@ -1372,6 +1452,8 @@ export function BookingDetailPreviewContent({
                 {(!isMemberView &&
                     role === "musician" &&
                     booking.status === "contract_pending") ||
+                canSwitchPaymentMode ||
+                canReportNoShow ||
                 booking.complaint_status ? (
                     <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-default-200/60">
                         {!isMemberView &&
@@ -1389,6 +1471,51 @@ export function BookingDetailPreviewContent({
                                 }
                             >
                                 Copiar link de pago
+                            </Button>
+                        ) : null}
+                        {canSwitchPaymentMode ? (
+                            <Button
+                                size="sm"
+                                color={isDirectBooking ? "default" : "success"}
+                                variant="flat"
+                                radius="full"
+                                isLoading={isSwitchingPaymentMode}
+                                className="h-8 text-xs font-semibold"
+                                onPress={() => void handleSwitchPaymentMode()}
+                                startContent={
+                                    !isSwitchingPaymentMode ? (
+                                        <Icon
+                                            icon={
+                                                isDirectBooking
+                                                    ? "material-symbols:credit-card-outline"
+                                                    : "material-symbols:check-circle-outline"
+                                            }
+                                            width={15}
+                                        />
+                                    ) : null
+                                }
+                            >
+                                {isDirectBooking
+                                    ? "Volver a cobrar por plataforma"
+                                    : "Omitir pago (ya pagó por otra vía · 0%)"}
+                            </Button>
+                        ) : null}
+                        {canReportNoShow ? (
+                            <Button
+                                size="sm"
+                                color="danger"
+                                variant="flat"
+                                radius="full"
+                                className="h-8 text-xs font-semibold"
+                                onPress={() => setIsNoShowModalOpen(true)}
+                                startContent={
+                                    <Icon
+                                        icon="material-symbols:person-off-outline"
+                                        width={15}
+                                    />
+                                }
+                            >
+                                Reportar inasistencia del músico
                             </Button>
                         ) : null}
                         {booking.complaint_status ? (
@@ -2204,6 +2331,50 @@ export function BookingDetailPreviewContent({
                                     onPress={onClose}
                                 >
                                     Cerrar
+                                </Button>
+                            </ModalFooter>
+                        </>
+                    )}
+                </ModalContent>
+            </Modal>
+
+            <Modal
+                closeButton={<ModalCloseButton aria-label="Cerrar" />}
+                isOpen={isNoShowModalOpen}
+                onOpenChange={setIsNoShowModalOpen}
+                placement="center"
+            >
+                <ModalContent>
+                    {(onClose) => (
+                        <>
+                            <ModalHeader className="flex items-center gap-2 text-danger">
+                                <Icon
+                                    icon="material-symbols:person-off-outline"
+                                    width={22}
+                                />
+                                <span>Reportar inasistencia del músico</span>
+                            </ModalHeader>
+                            <ModalBody>
+                                <p className="text-sm text-default-600 leading-relaxed">
+                                    Usa esta opción únicamente si el músico o agrupación no se presentó al evento acordado. La reserva se marcará como cancelada por inasistencia y el equipo de Chivapp revisará tu caso para el reembolso correspondiente.
+                                </p>
+                            </ModalBody>
+                            <ModalFooter>
+                                <Button
+                                    variant="flat"
+                                    radius="full"
+                                    onPress={onClose}
+                                    isDisabled={isReportingNoShow}
+                                >
+                                    Volver
+                                </Button>
+                                <Button
+                                    color="danger"
+                                    radius="full"
+                                    isLoading={isReportingNoShow}
+                                    onPress={() => void handleConfirmReportNoShow()}
+                                >
+                                    Confirmar inasistencia
                                 </Button>
                             </ModalFooter>
                         </>

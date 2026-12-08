@@ -81,6 +81,32 @@ describe("SEO", () => {
         expect(formatGenreName("rock", { inSentence: true })).toBe("rock");
         expect(formatGenreName("dj", { inSentence: true })).toBe("DJ");
     });
+
+    it("buildPageMetadata incluye /opengraph-image por defecto y lo omite si useSegmentOgImage es true", () => {
+        const defaultMeta = buildPageMetadata({
+            title: "Músicos en Perú",
+            description: "Explora músicos verificados",
+            path: "/musicians",
+        });
+        expect(defaultMeta.openGraph?.images).toEqual([
+            {
+                url: absoluteUrl("/opengraph-image"),
+                width: 1200,
+                height: 630,
+                alt: "Músicos en Perú | Chivapp",
+            },
+        ]);
+        expect(defaultMeta.twitter?.images).toEqual([absoluteUrl("/opengraph-image")]);
+
+        const segmentMeta = buildPageMetadata({
+            title: "Mariachi Los Reyes",
+            description: "Mariachi en Lima",
+            path: "/mariachi-los-reyes",
+            useSegmentOgImage: true,
+        });
+        expect(segmentMeta.openGraph?.images).toBeUndefined();
+        expect(segmentMeta.twitter?.images).toBeUndefined();
+    });
 });
 
 describe("WP-20 a WP-23 Utilidades de producto", () => {

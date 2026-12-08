@@ -86,6 +86,7 @@ export type BookingQuote = {
     location_address?: string | null;
     location_city?: string | null;
     location_reference?: string | null;
+    payment_mode?: "platform" | "direct";
 };
 
 export type BookingReject = {
