@@ -21,6 +21,7 @@ const AuthModal = dynamic(() => import("@/components/auth/auth-modal"), {
 type OpenAuthOptions = {
     redirect?: string | null;
     oauthError?: string | null;
+    defaultRole?: UserRole;
 };
 
 type OpenRegisterOptions = OpenAuthOptions & {
@@ -117,7 +118,7 @@ export function AuthModalProvider({ children }: { children: React.ReactNode }) {
         setMode("login");
         setRedirect(options?.redirect ?? null);
         setOauthError(options?.oauthError ?? null);
-        setDefaultRole(undefined);
+        setDefaultRole(options?.defaultRole);
         setIsOpen(true);
     }, []);
 

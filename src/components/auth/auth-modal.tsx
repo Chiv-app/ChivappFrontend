@@ -61,7 +61,7 @@ export default function AuthModal({
                     <ModalBody className="p-0">
                         <div className="flex flex-col md:flex-row w-full md:min-h-[540px] bg-content1">
                             {/* Left Column (Brand/Info — Desktop) */}
-                            <div className="hidden md:flex flex-col justify-between md:w-[320px] lg:w-[390px] shrink-0 bg-[#0B1221] text-white p-8 lg:p-10 relative overflow-hidden">
+                            <div className="hidden md:flex flex-col justify-between md:w-[320px] lg:w-[380px] shrink-0 bg-[#0B1221] text-white p-7 lg:p-8 relative overflow-hidden">
                                 <div className="absolute inset-0 bg-gradient-to-br from-[#0e2240] via-[#0B1221] to-[#070c17] opacity-80 pointer-events-none" />
 
                                 <div className="relative z-10 flex-1 flex flex-col justify-center">
@@ -98,29 +98,26 @@ export default function AuthModal({
                             </div>
 
                             {/* Right Column (Login Form) */}
-                            <div className="flex-1 flex flex-col justify-center px-5 pt-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-9 bg-content1">
-                                <div className="w-full max-w-[380px] mx-auto">
-                                    {/* Cabecera sin superposición: título a la izquierda y botón cerrar en su propia columna */}
-                                    <div className="flex items-start justify-between gap-3 mb-6">
-                                        <div className="min-w-0">
-                                            <div className="md:hidden mb-3">
-                                                <AppLogo height={24} />
-                                            </div>
-                                            <h3 className="text-2xl font-extrabold tracking-tight text-foreground leading-tight">
-                                                Iniciar sesión
-                                            </h3>
-                                            <p className="text-sm text-default-500 mt-1">
-                                                Accede a tu cuenta de Chivapp
-                                            </p>
+                            <div className="relative flex-1 flex flex-col justify-center px-5 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8 sm:py-7 bg-content1">
+                                <button
+                                    type="button"
+                                    aria-label="Cerrar"
+                                    onClick={onClose}
+                                    className="absolute top-3.5 right-3.5 size-9 flex items-center justify-center text-default-500 hover:text-foreground hover:bg-default-100 rounded-full transition-colors z-10"
+                                >
+                                    <Icon icon="lucide:x" width={20} />
+                                </button>
+                                <div className="w-full">
+                                    <div className="mb-5 pr-8">
+                                        <div className="md:hidden mb-3">
+                                            <AppLogo height={24} />
                                         </div>
-                                        <button
-                                            type="button"
-                                            aria-label="Cerrar"
-                                            onClick={onClose}
-                                            className="size-10 -mr-1 -mt-1 shrink-0 flex items-center justify-center text-default-500 hover:text-foreground hover:bg-default-100 rounded-full transition-colors"
-                                        >
-                                            <Icon icon="lucide:x" width={20} />
-                                        </button>
+                                        <h3 className="text-2xl font-extrabold tracking-tight text-foreground leading-tight">
+                                            Iniciar sesión
+                                        </h3>
+                                        <p className="text-sm text-default-500 mt-1">
+                                            Accede a tu cuenta de Chivapp
+                                        </p>
                                     </div>
 
                                     <LoginForm

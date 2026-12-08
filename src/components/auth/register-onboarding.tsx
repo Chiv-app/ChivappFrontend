@@ -71,11 +71,12 @@ export default function RegisterOnboarding() {
 
     const initialRole = parseInitialRole(searchParams.get("role"));
     const redirectParam = searchParams.get("redirect");
+    const prefillEmail = searchParams.get("email") || "";
     const oauthError = searchParams.get("oauth_error") || searchParams.get("error");
 
     const [role, setRole] = useState<OnboardingRole | null>(initialRole);
     const [step, setStep] = useState<OnboardingStep>(initialRole ? "account" : "role");
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState(prefillEmail);
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
     const [acceptedTerms, setAcceptedTerms] = useState(false);

@@ -293,3 +293,48 @@ export function recommendContractor(
 export function completeBooking(id: string) {
     return apiFetch<BookingOut>(`/bookings/${id}/complete`, { method: "POST" });
 }
+
+export type ContractorBookingAccessLinkOut = {
+    token: string;
+    path: string;
+    contractor_name: string | null;
+    contractor_phone: string | null;
+};
+
+export type ContractorBookingAccessPreviewOut = {
+    booking_id: string;
+    event_type: string;
+    event_date: string | null;
+    start_time: string | null;
+    musician_name: string;
+    status: string;
+    has_account: boolean;
+    prefill_email: string | null;
+    prefill_name: string | null;
+};
+
+export type ContractorBookingAccessClaimOut = {
+    booking_id: string;
+    claimed: boolean;
+    needs_onboarding: boolean;
+};
+
+export function createContractorBookingAccessLink(bookingId: string) {
+    return apiFetch<ContractorBookingAccessLinkOut>(
+        `/bookings/${bookingId}/contractor-access-link`,
+        { method: "POST" },
+    );
+}
+
+export function previewContractorBookingAccess(token: string) {
+    return apiFetch<ContractorBookingAccessPreviewOut>(
+        `/bookings/contractor-access/${encodeURIComponent(token)}/preview`,
+    );
+}
+
+export function claimContractorBookingAccess(token: string) {
+    return apiFetch<ContractorBookingAccessClaimOut>(
+        `/bookings/contractor-access/${encodeURIComponent(token)}/claim`,
+        { method: "POST" },
+    );
+}

@@ -221,7 +221,7 @@ export default function BookingQuoteForm({
     };
 
     return (
-        <div className="w-full h-full flex flex-col rounded-2xl border border-default-200/60 bg-content1 p-6 sm:p-8">
+        <div className="w-full h-full flex flex-col rounded-2xl border border-default-200/60 bg-content1 p-4 sm:p-5">
             <CancelBookingModal
                 bookingId={booking.id}
                 isOpen={isCancelOpen}

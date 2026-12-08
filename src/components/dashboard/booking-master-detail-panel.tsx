@@ -61,6 +61,7 @@ import { buildBookingTimeline, getBookingStage } from "@/lib/booking-timeline";
 import {
     cancelBookingChange,
     completeBooking,
+    createContractorBookingAccessLink,
     getBooking,
     getContractorRecommendation,
     listBookingMessages,
@@ -347,6 +348,11 @@ export function BookingDetailPreviewContent({
     const [isSwitchingPaymentMode, setIsSwitchingPaymentMode] = useState(false);
     const [isNoShowModalOpen, setIsNoShowModalOpen] = useState(false);
     const [isReportingNoShow, setIsReportingNoShow] = useState(false);
+    const [isCreatingContractorAccessLink, setIsCreatingContractorAccessLink] =
+        useState(false);
+    const [contractorAccessLink, setContractorAccessLink] = useState<
+        string | null
+    >(null);
     const [isCreatingClientLink, setIsCreatingClientLink] = useState(false);
     const [generatedClientLink, setGeneratedClientLink] = useState<
         string | null
@@ -659,6 +665,10 @@ export function BookingDetailPreviewContent({
         (booking.status === "accepted" ||
             booking.status === "contract_pending" ||
             booking.status === "contract_signed");
+    const canShareBookingToContractor =
+        !isMemberView &&
+        role === "musician" &&
+        booking.status !== "cancelled";
     const canReportNoShow =
         !isMemberView &&
         role === "contractor" &&
@@ -709,6 +719,33 @@ export function BookingDetailPreviewContent({
             });
         } finally {
             setIsSwitchingPaymentMode(false);
+        }
+    }
+
+    async function handleShareBookingToContractor() {
+        setIsCreatingContractorAccessLink(true);
+        try {
+            const res = await createContractorBookingAccessLink(booking.id);
+            const url = `${window.location.origin}${res.path}`;
+            setContractorAccessLink(url);
+            await navigator.clipboard.writeText(url);
+            addToast({
+                title: "Enlace para el contratista copiado",
+                description:
+                    "Compártelo con tu cliente: al ingresar iniciará sesión o creará su cuenta de contratista y entrará directo a esta reserva.",
+                color: "success",
+            });
+        } catch (error) {
+            addToast({
+                title: "No se pudo generar el enlace",
+                description:
+                    error instanceof Error
+                        ? error.message
+                        : "Inténtalo nuevamente.",
+                color: "danger",
+            });
+        } finally {
+            setIsCreatingContractorAccessLink(false);
         }
     }
 
@@ -1452,10 +1489,61 @@ export function BookingDetailPreviewContent({
                 {(!isMemberView &&
                     role === "musician" &&
                     booking.status === "contract_pending") ||
+                canShareBookingToContractor ||
                 canSwitchPaymentMode ||
                 canReportNoShow ||
                 booking.complaint_status ? (
                     <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-default-200/60">
+                        {canShareBookingToContractor ? (
+                            <>
+                                <Button
+                                    size="sm"
+                                    color="secondary"
+                                    variant="flat"
+                                    radius="full"
+                                    isLoading={isCreatingContractorAccessLink}
+                                    className="h-8 text-xs font-semibold"
+                                    onPress={() =>
+                                        void handleShareBookingToContractor()
+                                    }
+                                    startContent={
+                                        !isCreatingContractorAccessLink ? (
+                                            <Icon
+                                                icon="material-symbols:share-outline"
+                                                width={15}
+                                            />
+                                        ) : null
+                                    }
+                                >
+                                    {contractorAccessLink
+                                        ? "Copiar enlace al contratista"
+                                        : "Compartir reserva al contratista"}
+                                </Button>
+                                {contractorAccessLink && phoneInfo.waDigits ? (
+                                    <Button
+                                        as="a"
+                                        href={`https://wa.me/${phoneInfo.waDigits}?text=${encodeURIComponent(
+                                            `¡Hola! Te comparto el acceso directo a tu reserva de ${booking.event_type} en Chivapp para que puedas revisarla y completarla: ${contractorAccessLink}`,
+                                        )}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        size="sm"
+                                        color="success"
+                                        variant="flat"
+                                        radius="full"
+                                        className="h-8 text-xs font-semibold"
+                                        startContent={
+                                            <Icon
+                                                icon="ic:baseline-whatsapp"
+                                                width={15}
+                                            />
+                                        }
+                                    >
+                                        Enviar por WhatsApp
+                                    </Button>
+                                ) : null}
+                            </>
+                        ) : null}
                         {!isMemberView &&
                         role === "musician" &&
                         booking.status === "contract_pending" ? (
