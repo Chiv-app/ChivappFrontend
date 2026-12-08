@@ -831,7 +831,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         />
                     </section>
 
-                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-default-200/70">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-default-200/70">
                         <Button
                             variant="light"
                             radius="full"
@@ -1086,7 +1086,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                         </>
                     ) : null}
 
-                    <div className="flex items-center justify-between gap-2 pt-3 border-t border-default-200/70">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-default-200/70">
                         <Button
                             variant="light"
                             radius="full"

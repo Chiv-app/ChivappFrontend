@@ -70,9 +70,9 @@ export default function BookingQuoteReviewCard({
                         </p>
                     </div>
                     {contractorTotal != null ? (
-                        <div className="w-full sm:w-auto rounded-3xl border border-primary/20 bg-content1/80 px-5 py-4 text-left sm:text-right shadow-soft">
+                        <div className="w-full sm:w-auto rounded-3xl border border-primary/20 bg-content1/80 px-5 py-4 text-left sm:text-right shadow-soft shrink-0">
                             <p className="text-xs text-default-500">Total a pagar</p>
-                            <p className="text-3xl font-bold text-primary">
+                            <p className="text-3xl font-bold text-primary whitespace-nowrap tabular-nums">
                                 {formatCurrency(contractorTotal)}
                             </p>
                         </div>
@@ -88,50 +88,50 @@ export default function BookingQuoteReviewCard({
                 <div className="rounded-2xl border border-default-200 bg-default-50/50 p-5">
                     <p className="font-semibold text-foreground mb-4">Desglose del pago único</p>
                     <div className="flex flex-col gap-3 text-sm">
-                        <div className="flex justify-between items-center">
-                            <span className="text-default-600">Tarifa del artista</span>
-                            <span className="font-medium text-foreground">{total != null ? formatCurrency(total) : "—"}</span>
+                        <div className="flex justify-between items-center gap-3">
+                            <span className="text-default-600 min-w-0">Tarifa del artista</span>
+                            <span className="font-medium text-foreground whitespace-nowrap shrink-0 tabular-nums">{total != null ? formatCurrency(total) : "—"}</span>
                         </div>
                         {isFirstBookingPromo ? (
-                            <div className="flex justify-between items-center gap-2">
-                                <span className="text-default-600">Comisión y pasarela (1ra contrata)</span>
-                                <span className="inline-flex items-center gap-2">
+                            <div className="flex justify-between items-center gap-3">
+                                <span className="text-default-600 min-w-0">Comisión y pasarela (1ra contrata)</span>
+                                <span className="inline-flex items-center gap-2 shrink-0 whitespace-nowrap tabular-nums">
                                     {savedAmount > 0 ? (
-                                        <span className="text-xs text-default-400 line-through">
+                                        <span className="text-xs text-default-400 line-through whitespace-nowrap">
                                             {formatCurrency(savedAmount)}
                                         </span>
                                     ) : null}
-                                    <span className="font-bold text-success-text">S/ 0.00</span>
+                                    <span className="font-bold text-success-text whitespace-nowrap">S/ 0.00</span>
                                 </span>
                             </div>
                         ) : null}
                         {appFee > 0 && (
-                            <div className="flex justify-between items-center">
-                                <span className="text-default-600">
+                            <div className="flex justify-between items-center gap-3">
+                                <span className="text-default-600 min-w-0">
                                     Comisión de servicio
                                     {booking.platform_fee_percent != null && Number(booking.platform_fee_percent) > 0
                                         ? ` (${Number(booking.platform_fee_percent)} %)`
                                         : ""}
                                 </span>
-                                <span className="font-medium text-foreground">{formatCurrency(appFee)}</span>
+                                <span className="font-medium text-foreground whitespace-nowrap shrink-0 tabular-nums">{formatCurrency(appFee)}</span>
                             </div>
                         )}
                         {gatewayFee > 0 && (
-                            <div className="flex justify-between items-center">
-                                <span className="text-default-600">Costo de pasarela</span>
-                                <span className="font-medium text-foreground">{formatCurrency(gatewayFee)}</span>
+                            <div className="flex justify-between items-center gap-3">
+                                <span className="text-default-600 min-w-0">Costo de pasarela</span>
+                                <span className="font-medium text-foreground whitespace-nowrap shrink-0 tabular-nums">{formatCurrency(gatewayFee)}</span>
                             </div>
                         )}
                         {fee > 0 && appFee === 0 && gatewayFee === 0 && (
-                            <div className="flex justify-between items-center">
-                                <span className="text-default-600">Tarifa de servicio</span>
-                                <span className="font-medium text-foreground">{formatCurrency(fee)}</span>
+                            <div className="flex justify-between items-center gap-3">
+                                <span className="text-default-600 min-w-0">Tarifa de servicio</span>
+                                <span className="font-medium text-foreground whitespace-nowrap shrink-0 tabular-nums">{formatCurrency(fee)}</span>
                             </div>
                         )}
                         <Divider className="my-1" />
-                        <div className="flex justify-between items-center text-base">
-                            <span className="font-bold text-foreground">Total a pagar</span>
-                            <span className="font-bold text-primary">{contractorTotal != null ? formatCurrency(contractorTotal) : "—"}</span>
+                        <div className="flex justify-between items-baseline gap-3 text-base">
+                            <span className="font-bold text-foreground min-w-0">Total a pagar</span>
+                            <span className="text-lg font-extrabold text-primary whitespace-nowrap shrink-0 tabular-nums">{contractorTotal != null ? formatCurrency(contractorTotal) : "—"}</span>
                         </div>
                     </div>
                 </div>

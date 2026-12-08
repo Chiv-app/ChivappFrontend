@@ -495,9 +495,9 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
             </div>
             {/* Bloque de Autocompletado por Voz o Texto (para llamadas / WhatsApp) */}
             <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5 flex flex-col gap-2.5">
-                <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                        <Icon icon="material-symbols:mic-rounded" className="text-primary" width={20} />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <Icon icon="material-symbols:mic-rounded" className="text-primary shrink-0" width={20} />
                         <span className="text-xs font-bold uppercase tracking-wider text-primary">
                             Autocompletar con Voz o Texto (Llamadas / WhatsApp)
                         </span>
@@ -506,6 +506,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                         size="sm"
                         color={isRecording ? "danger" : "primary"}
                         variant={isRecording ? "solid" : "flat"}
+                        className="shrink-0 whitespace-nowrap"
                         onPress={handleToggleVoiceRecording}
                         isDisabled={isExtracting}
                         startContent={
@@ -533,14 +534,15 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                         }
                     }}
                 />
-                <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] text-default-500">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-default-500 min-w-0">
                         Pega el mensaje del cliente o dicta lo que acordaron por teléfono.
                     </span>
                     <Button
                         size="sm"
                         color="primary"
                         variant="solid"
+                        className="shrink-0 whitespace-nowrap"
                         isLoading={isExtracting}
                         onPress={handleExtractFromText}
                         startContent={!isExtracting ? <Icon icon="lucide:sparkles" width={14} /> : undefined}
@@ -557,6 +559,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
             >
                 <Input
                     label="Precio acordado (obligatorio)"
+                    labelPlacement="outside"
                     type="number"
                     min={10}
                     max={50000}
@@ -572,6 +575,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                 {paymentMode === "direct" && (
                     <Input
                         label="Adelanto ya recibido (opcional)"
+                        labelPlacement="outside"
                         type="number"
                         min={0}
                         max={parsedPrice || 50000}
@@ -588,18 +592,18 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
             
             {parsedPrice > 0 && paymentMode === "platform" && (
                 <div className="bg-default-50 border border-default-200 rounded-xl p-3 flex flex-col gap-2">
-                    <div className="flex justify-between items-center text-sm">
-                        <span className="text-default-500">Tu ganancia (Precio base)</span>
-                        <span className="font-semibold">{formatCurrency(parsedPrice)}</span>
+                    <div className="flex justify-between items-center gap-3 text-sm">
+                        <span className="text-default-500 min-w-0">Tu ganancia (Precio base)</span>
+                        <span className="font-semibold whitespace-nowrap shrink-0 tabular-nums">{formatCurrency(parsedPrice)}</span>
                     </div>
-                    <div className="flex justify-between items-center text-sm">
-                        <span className="text-default-500">Tarifa de servicio</span>
-                        <span className="font-semibold">{formatCurrency(feeToPay)}</span>
+                    <div className="flex justify-between items-center gap-3 text-sm">
+                        <span className="text-default-500 min-w-0">Tarifa de servicio</span>
+                        <span className="font-semibold whitespace-nowrap shrink-0 tabular-nums">{formatCurrency(feeToPay)}</span>
                     </div>
                     <div className="h-px w-full bg-default-200 my-1"></div>
-                    <div className="flex justify-between items-center">
-                        <span className="font-bold">Total a pagar por el cliente</span>
-                        <span className="font-bold text-primary">{formatCurrency(totalToPay)}</span>
+                    <div className="flex justify-between items-center gap-3">
+                        <span className="font-bold min-w-0">Total a pagar por el cliente</span>
+                        <span className="font-bold text-primary whitespace-nowrap shrink-0 tabular-nums">{formatCurrency(totalToPay)}</span>
                     </div>
                     <p className="text-xs text-default-500 mt-1 leading-tight">
                         * El cliente pagará esta cantidad. Incluye la comisión de la plataforma y los cargos de procesamiento bancario.
@@ -725,7 +729,8 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                             </Button>
                         </div>
                         <Input
-                            label="Dirección exacta o link de WhatsApp / Google Maps"
+                            label="Dirección exacta o link de Maps"
+                            labelPlacement="outside"
                             placeholder="Ej. Av. Mariscal Cáceres 820 o pega https://maps.app.goo.gl/..."
                             value={locationAddress}
                             onPaste={(e) => {
@@ -768,6 +773,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <Input
                             label="Nombre del cliente"
+                            labelPlacement="outside"
                             placeholder="Ej. Carlos Pérez"
                             value={clientFullname}
                             onValueChange={setClientFullname}
@@ -777,6 +783,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                         />
                         <Input
                             label="Celular / WhatsApp del cliente"
+                            labelPlacement="outside"
                             type="tel"
                             inputMode="tel"
                             placeholder="Ej. 987654321"
@@ -789,6 +796,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                     </div>
                     <Textarea
                         label="Notas o repertorio acordado (opcional)"
+                        labelPlacement="outside"
                         placeholder="Ej. 7 integrantes, traje blanco, incluir Las Mañanitas y El Rey"
                         minRows={2}
                         value={eventDescription}
@@ -801,6 +809,7 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
 
             <Input
                 label="Correo del cliente (opcional)"
+                labelPlacement="outside"
                 type="email"
                 inputMode="email"
                 autoComplete="email"

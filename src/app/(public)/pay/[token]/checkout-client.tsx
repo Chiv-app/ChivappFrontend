@@ -244,6 +244,36 @@ export default function CheckoutClient({
   const [step2Attempted, setStep2Attempted] = useState(false);
   const [step3Attempted, setStep3Attempted] = useState(false);
   const [isContractPreviewOpen, setIsContractPreviewOpen] = useState(false);
+  const [isLocationReminderOpen, setIsLocationReminderOpen] = useState(false);
+  const [hasConfirmedExactLocation, setHasConfirmedExactLocation] = useState(
+    () => {
+      const addr = initialAddress.trim().toLowerCase();
+      const cityRef = (
+        linkData.location_city ||
+        linkData.musician.location_city ||
+        ""
+      )
+        .trim()
+        .toLowerCase();
+      if (!addr || addr === "ubicación por confirmar") return false;
+      if (cityRef && addr === cityRef) return false;
+      return true;
+    },
+  );
+
+  const genericCityName = (
+    location?.city ||
+    linkData.location_city ||
+    linkData.musician.location_city ||
+    ""
+  ).trim();
+  const normalizedAddr = (location?.address || "").trim().toLowerCase();
+  const needsExactLocation =
+    !hasConfirmedExactLocation &&
+    (!normalizedAddr ||
+      normalizedAddr === "ubicación por confirmar" ||
+      (Boolean(genericCityName) &&
+        normalizedAddr === genericCityName.toLowerCase()));
 
   const isStep1Prefilled = Boolean(
     linkData.event_date &&
@@ -642,8 +672,11 @@ export default function CheckoutClient({
     }
   }, [paymentCompleted]);
 
-  const goToStep = async (step: number) => {
-    if ((pendingPayment || paymentCompleted) && step < 3) {
+  const goToStep = async (
+    step: number,
+    options?: { skipLocationReminder?: boolean },
+  ) => {
+    if ((pendingPayment || paymentCompleted) && step < 2) {
       addToast({
         title: "Operación en curso",
         description:
@@ -684,6 +717,10 @@ export default function CheckoutClient({
           color: "danger",
         });
         focusElementById("checkout-location-section");
+        return;
+      }
+      if (needsExactLocation && !options?.skipLocationReminder) {
+        setIsLocationReminderOpen(true);
         return;
       }
       setCompletedSteps((prev) => new Set(prev).add(1));
@@ -1094,7 +1131,7 @@ export default function CheckoutClient({
               id="checkout-media-tabpanel"
               role="tabpanel"
               aria-labelledby={`checkout-tab-${activeMediaTab}`}
-              className="relative rounded-2xl overflow-hidden aspect-[21/9] bg-default-100 shadow-inner group flex items-center justify-center"
+              className="relative rounded-2xl overflow-hidden aspect-video bg-default-100 shadow-inner group flex items-center justify-center"
             >
               {activeMediaTab === "videos" && videoList.length > 0 ? (
                 <>
@@ -1395,7 +1432,7 @@ export default function CheckoutClient({
                   </div>
                 </div>
                 {activeStep === 1 && (
-                  <span className="text-primary-text text-xs font-bold px-2.5 py-1 bg-primary/10 rounded-full border border-primary/25">
+                  <span className="text-primary-text text-xs font-bold px-3 py-1 bg-primary/10 rounded-full border border-primary/25 whitespace-nowrap shrink-0">
                     Paso actual
                   </span>
                 )}
@@ -1570,16 +1607,31 @@ export default function CheckoutClient({
                       <span className="text-primary">*</span>
                     </legend>
                     <div
-                      className={`bg-content1 border ${
+                      className={
                         step1Attempted &&
                         (!location?.address || location.address.trim().length < 5)
-                          ? "border-danger"
-                          : "border-default-300"
-                      } rounded-2xl p-3`}
+                          ? "rounded-2xl ring-2 ring-danger"
+                          : ""
+                      }
                     >
                       <LocationMapPickerField
                         value={location}
-                        onChange={setLocation}
+                        onChange={(nextLoc) => {
+                          setLocation(nextLoc);
+                          const nextAddr = (nextLoc.address || "").trim().toLowerCase();
+                          const nextCity = (nextLoc.city || genericCityName).trim().toLowerCase();
+                          if (
+                            nextAddr.length >= 5 &&
+                            nextAddr !== "ubicación por confirmar" &&
+                            (!nextCity || nextAddr !== nextCity)
+                          ) {
+                            setHasConfirmedExactLocation(true);
+                          }
+                        }}
+                        needsExactLocation={needsExactLocation}
+                        onUserConfirmedLocation={() =>
+                          setHasConfirmedExactLocation(true)
+                        }
                         fallbackQuery={
                           [
                             linkData.location_address,
@@ -2181,20 +2233,20 @@ export default function CheckoutClient({
                   <>
                   <div className="p-4 sm:p-5 rounded-2xl bg-default-50 border border-divider text-xs text-default-600 space-y-4">
                     <div className="space-y-2.5">
-                      <div className="font-extrabold text-foreground flex items-center justify-between gap-2 text-sm">
-                        <span className="flex items-center gap-2">
+                      <div className="font-extrabold text-foreground flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span className="flex items-center gap-2 min-w-0">
                           <Icon
                             icon="lucide:file-text"
-                            className="w-4 h-4 text-primary"
-                          />{" "}
-                          Acuerdo de servicio (PDF automático)
+                            className="w-4 h-4 text-primary shrink-0"
+                          />
+                          <span>Acuerdo de servicio (PDF automático)</span>
                         </span>
                         <Button
                           size="sm"
                           variant="light"
                           color="primary"
                           onPress={() => setIsContractPreviewOpen(true)}
-                          className="font-semibold text-xs"
+                          className="font-semibold text-xs shrink-0 whitespace-nowrap px-2"
                         >
                           Ver acuerdo completo
                         </Button>
@@ -2462,39 +2514,39 @@ export default function CheckoutClient({
               </div>
 
               <div className="bg-default-50 border border-divider rounded-2xl p-4 space-y-3 mb-4">
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-default-500">
+                <div className="flex justify-between items-center gap-3 text-sm">
+                  <span className="text-default-500 min-w-0">
                     Honorarios del músico
                   </span>
-                  <span className="font-semibold text-foreground">
+                  <span className="font-semibold text-foreground whitespace-nowrap shrink-0 tabular-nums">
                     {formatCurrency(linkData.price)}
                   </span>
                 </div>
                 {isDirectMode ? (
                   <>
-                    <div className="flex justify-between items-center text-sm">
-                      <span className="text-default-500">
+                    <div className="flex justify-between items-center gap-3 text-sm">
+                      <span className="text-default-500 min-w-0">
                         Comisión Chivapp (Pago directo)
                       </span>
-                      <span className="font-semibold text-success-text">
+                      <span className="font-semibold text-success-text whitespace-nowrap shrink-0 tabular-nums">
                         S/ 0.00
                       </span>
                     </div>
                     {directAdvanceAmount != null && (
                       <>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-default-500">
+                        <div className="flex justify-between items-center gap-3 text-sm">
+                          <span className="text-default-500 min-w-0">
                             Adelanto registrado
                           </span>
-                          <span className="font-semibold text-success-text">
+                          <span className="font-semibold text-success-text whitespace-nowrap shrink-0 tabular-nums">
                             {formatCurrency(directAdvanceAmount)}
                           </span>
                         </div>
-                        <div className="flex justify-between items-center text-sm">
-                          <span className="text-default-500">
+                        <div className="flex justify-between items-center gap-3 text-sm">
+                          <span className="text-default-500 min-w-0">
                             Saldo en el evento
                           </span>
-                          <span className="font-semibold text-foreground">
+                          <span className="font-semibold text-foreground whitespace-nowrap shrink-0 tabular-nums">
                             {formatCurrency(directRemainingBalance)}
                           </span>
                         </div>
@@ -2502,37 +2554,39 @@ export default function CheckoutClient({
                     )}
                   </>
                 ) : isFirstBookingPromo ? (
-                  <div className="flex justify-between items-center text-sm gap-2">
-                    <span className="text-default-500">
+                  <div className="flex justify-between items-center gap-3 text-sm">
+                    <span className="text-default-500 min-w-0">
                       Comisión y pasarela (1ra contrata)
                     </span>
-                    <span className="inline-flex items-center gap-2">
+                    <span className="inline-flex items-center gap-2 shrink-0 whitespace-nowrap tabular-nums">
                       {normalServiceFee > 0 ? (
-                        <span className="text-xs text-default-400 line-through">
+                        <span className="text-xs text-default-400 line-through whitespace-nowrap">
                           {formatCurrency(normalServiceFee)}
                         </span>
                       ) : null}
-                      <span className="font-bold text-success-text">S/ 0.00</span>
+                      <span className="font-bold text-success-text whitespace-nowrap">
+                        S/ 0.00
+                      </span>
                     </span>
                   </div>
                 ) : (
                   serviceFee > 0.01 && (
-                    <div className="flex justify-between items-center text-sm">
-                      <span className="text-default-500">
+                    <div className="flex justify-between items-center gap-3 text-sm">
+                      <span className="text-default-500 min-w-0">
                         Tarifa de servicio (incluye comisión y procesamiento)
                       </span>
-                      <span className="font-semibold text-foreground">
+                      <span className="font-semibold text-foreground whitespace-nowrap shrink-0 tabular-nums">
                         {formatCurrency(serviceFee)}
                       </span>
                     </div>
                   )
                 )}
                 <div className="h-px w-full bg-divider my-1"></div>
-                <div className="flex justify-between items-center text-sm">
-                  <span className="text-foreground font-bold">
+                <div className="flex justify-between items-baseline gap-3 pt-0.5">
+                  <span className="text-sm sm:text-base text-foreground font-extrabold min-w-0">
                     {isDirectMode ? "Tarifa total acordada" : "Total a pagar"}
                   </span>
-                  <span className="font-bold text-foreground">
+                  <span className="text-lg sm:text-xl font-extrabold text-primary whitespace-nowrap shrink-0 tabular-nums">
                     {formatCurrency(totalPayable)}
                   </span>
                 </div>
@@ -2639,6 +2693,61 @@ export default function CheckoutClient({
               <ModalFooter>
                 <Button color="primary" onPress={onClose}>
                   Entendido
+                </Button>
+              </ModalFooter>
+            </>
+          )}
+        </ModalContent>
+      </Modal>
+
+      <Modal
+        closeButton={<ModalCloseButton aria-label="Cerrar" />}
+        isOpen={isLocationReminderOpen}
+        onOpenChange={setIsLocationReminderOpen}
+        placement="center"
+      >
+        <ModalContent>
+          {(onClose) => (
+            <>
+              <ModalHeader className="flex items-center gap-2 text-warning-text">
+                <Icon icon="lucide:map-pin" className="w-5 h-5 shrink-0" />
+                <span>¿Falta la dirección exacta de tu evento?</span>
+              </ModalHeader>
+              <ModalBody className="text-sm text-default-600 space-y-2">
+                <p>
+                  Actualmente solo figura{" "}
+                  <strong className="text-foreground">
+                    {location?.address || genericCityName || "sin dirección exacta"}
+                  </strong>
+                  . Sin la calle, número o el pin exacto en el mapa, el músico podría demorar al llegar.
+                </p>
+                <p className="text-xs text-default-500">
+                  Puedes pegar tu ubicación de WhatsApp / Google Maps, buscar la calle o mover el pin directamente en el mapa.
+                </p>
+              </ModalBody>
+              <ModalFooter className="flex flex-wrap gap-2">
+                <Button
+                  variant="flat"
+                  radius="full"
+                  onPress={() => {
+                    onClose();
+                    void goToStep(2, { skipLocationReminder: true });
+                  }}
+                >
+                  Aún no tengo dirección, continuar
+                </Button>
+                <Button
+                  color="primary"
+                  radius="full"
+                  className="font-bold"
+                  onPress={() => {
+                    onClose();
+                    const el = document.getElementById("checkout-location-section");
+                    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                    focusElementById("checkout-location-section");
+                  }}
+                >
+                  Completar ubicación ahora
                 </Button>
               </ModalFooter>
             </>

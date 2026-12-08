@@ -71,7 +71,7 @@ export default function BookingContractorRequestedCard({
             <CardBody className="gap-6 p-6">
                 {/* Musician preview */}
                 {booking.musician_name && (
-                    <div className="flex items-center justify-between p-4 rounded-2xl border border-default-200 bg-content1">
+                    <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl border border-default-200 bg-content1">
                         <User
                             name={booking.musician_name}
                             description="Músico / Agrupación seleccionada"
@@ -80,7 +80,7 @@ export default function BookingContractorRequestedCard({
                                 size: "md",
                             }}
                         />
-                        <Chip size="sm" variant="flat" color="default">
+                        <Chip size="sm" variant="flat" color="default" className="shrink-0 whitespace-nowrap">
                             Destinatario
                         </Chip>
                     </div>

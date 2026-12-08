@@ -449,6 +449,7 @@ export default function MultiQuoteForm() {
 
                 <Input
                     label="Dirección exacta del evento (opcional)"
+                    labelPlacement="outside"
                     value={address}
                     onValueChange={setAddress}
                     variant="bordered"
@@ -460,6 +461,7 @@ export default function MultiQuoteForm() {
                         type="number"
                         min="1"
                         label="Invitados (opcional)"
+                        labelPlacement="outside"
                         value={guests}
                         onValueChange={setGuests}
                         variant="bordered"
@@ -470,6 +472,7 @@ export default function MultiQuoteForm() {
                         min="0.5"
                         step="0.5"
                         label="Horas de música (opcional)"
+                        labelPlacement="outside"
                         value={duration}
                         onValueChange={setDuration}
                         variant="bordered"
@@ -479,6 +482,7 @@ export default function MultiQuoteForm() {
                         type="number"
                         min="1"
                         label="Presupuesto S/ (opcional)"
+                        labelPlacement="outside"
                         value={budget}
                         onValueChange={setBudget}
                         variant="bordered"
@@ -488,6 +492,7 @@ export default function MultiQuoteForm() {
 
                 <Textarea
                     label="Detalles del evento (opcional)"
+                    labelPlacement="outside"
                     placeholder="Estilo de música, repertorio que te gustaría, tipo de lugar…"
                     value={description}
                     onValueChange={setDescription}

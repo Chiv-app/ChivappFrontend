@@ -246,7 +246,7 @@ export default function BookingContractConfirmCard({
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="rounded-2xl border border-default-200 p-4">
                         <p className="text-xs text-default-500">Tarifa del artista</p>
-                        <p className="text-xl font-bold text-foreground mt-1">
+                        <p className="text-xl font-bold text-foreground mt-1 whitespace-nowrap tabular-nums">
                             {booking.price_agreed != null
                                 ? formatCurrency(Number(booking.price_agreed))
                                 : "—"}
@@ -260,7 +260,7 @@ export default function BookingContractConfirmCard({
                                 ? ` (${Number(booking.platform_fee_percent)} %)`
                                 : ""}
                         </p>
-                        <p className={`text-xl font-bold mt-1 ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
+                        <p className={`text-xl font-bold mt-1 whitespace-nowrap tabular-nums ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
                             {appFee > 0 ? formatCurrency(appFee) : "S/ 0.00"}
                         </p>
                         {booking.first_booking_promo_applied ? (
@@ -271,7 +271,7 @@ export default function BookingContractConfirmCard({
                     </div>
                     <div className="rounded-2xl border border-default-200 p-4">
                         <p className="text-xs text-default-500">Costo de pasarela</p>
-                        <p className={`text-xl font-bold mt-1 ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
+                        <p className={`text-xl font-bold mt-1 whitespace-nowrap tabular-nums ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
                             {gatewayFee > 0 ? formatCurrency(gatewayFee) : (fee > 0 && appFee === 0 ? formatCurrency(fee) : "S/ 0.00")}
                         </p>
                         {booking.first_booking_promo_applied ? (
@@ -284,7 +284,7 @@ export default function BookingContractConfirmCard({
                         <p className="text-xs text-default-500">
                             {isDirectMode ? "Total a pagar aquí" : "Total a pagar (pago único 100%)"}
                         </p>
-                        <p className="text-xl font-bold text-primary mt-1">
+                        <p className="text-xl font-bold text-primary mt-1 whitespace-nowrap tabular-nums">
                             {isDirectMode
                                 ? "S/ 0.00"
                                 : contractorTotal != null
@@ -344,6 +344,7 @@ export default function BookingContractConfirmCard({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <Input
                                 label="Dirección exacta del evento"
+                                labelPlacement="outside"
                                 placeholder="Ej. Av. Larco 450, piso 3"
                                 value={directAddress}
                                 onValueChange={setDirectAddress}
@@ -352,6 +353,7 @@ export default function BookingContractConfirmCard({
                             />
                             <Input
                                 label="Referencia de llegada (opcional)"
+                                labelPlacement="outside"
                                 placeholder="Ej. Portón negro frente al parque"
                                 value={directReference}
                                 onValueChange={setDirectReference}
@@ -361,6 +363,7 @@ export default function BookingContractConfirmCard({
                         </div>
                         <Textarea
                             label="Notas o indicaciones adicionales (opcional)"
+                            labelPlacement="outside"
                             placeholder="Ej. Dedicatoria especial, hora exacta de ingreso, vestimenta..."
                             value={directDescription}
                             onValueChange={setDirectDescription}
@@ -402,15 +405,15 @@ export default function BookingContractConfirmCard({
 
                 <form onSubmit={handleConfirm} className="flex flex-col gap-5">
                     {isAlreadySigned ? (
-                        <div className="rounded-2xl border border-success/30 bg-success/5 p-4 flex items-center justify-between">
-                            <div className="flex items-center gap-2.5 text-success font-medium">
+                        <div className="rounded-2xl border border-success/30 bg-success/5 p-4 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex items-center gap-2.5 text-success font-medium min-w-0">
                                 <Icon icon="material-symbols:check-circle" width={22} className="shrink-0" />
-                                <div>
-                                    <p className="text-sm font-semibold text-foreground">Contrato firmado electrónicamente</p>
-                                    <p className="text-xs text-default-500">Tu firma ya fue registrada. Continúa con el pago en Mercado Pago.</p>
+                                <div className="min-w-0">
+                                    <p className="text-sm font-semibold text-foreground">Acuerdo aceptado electrónicamente</p>
+                                    <p className="text-xs text-default-500">Tu aceptación ya fue registrada. Continúa para confirmar.</p>
                                 </div>
                             </div>
-                            <Chip size="sm" color="success" variant="flat">Firmado</Chip>
+                            <Chip size="sm" color="success" variant="flat" className="shrink-0 whitespace-nowrap">Aceptado</Chip>
                         </div>
                     ) : (
                         <>

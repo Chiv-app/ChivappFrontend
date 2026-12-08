@@ -51,15 +51,16 @@ export default function BookingCommitmentCard({
             <CardBody className="p-6 sm:p-8 flex flex-col gap-8">
                 {/* Cabecera */}
                 <div className="flex flex-col gap-1">
-                    <div className="flex items-center justify-between gap-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-bold tracking-widest text-primary uppercase">
                             RESUMEN DEL EVENTO
                         </p>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                             {onEdit ? (
                                 <Button
                                     size="sm"
                                     variant="flat"
+                                    className="shrink-0 whitespace-nowrap"
                                     onPress={onEdit}
                                     startContent={<Icon icon="lucide:pencil" width={14} />}
                                 >
@@ -70,7 +71,7 @@ export default function BookingCommitmentCard({
                                 size="sm"
                                 variant="flat"
                                 color="primary"
-                                className="bg-primary/20 text-primary-text"
+                                className="bg-primary/20 text-primary-text shrink-0 whitespace-nowrap"
                             >
                                 <span className="flex items-center gap-1.5">
                                     <span className="size-1.5 rounded-full bg-primary" />

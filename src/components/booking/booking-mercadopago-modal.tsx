@@ -814,6 +814,7 @@ export default function BookingMercadoPagoModal({
                                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                             <Input
                                                 label="Celular registrado en Yape"
+                                                labelPlacement="outside"
                                                 placeholder="Ej. 987 654 321"
                                                 type="tel"
                                                 inputMode="numeric"
@@ -833,7 +834,8 @@ export default function BookingMercadoPagoModal({
                                                 isDisabled={isProcessing}
                                             />
                                             <Input
-                                                label="DNI del titular de Yape (opcional)"
+                                                label="DNI del titular (opcional)"
+                                                labelPlacement="outside"
                                                 placeholder="Ej. 71234567"
                                                 type="text"
                                                 inputMode="numeric"
@@ -848,6 +850,7 @@ export default function BookingMercadoPagoModal({
                                         <div className="grid grid-cols-1 gap-4">
                                             <Input
                                                 label="Código de aprobación (6 dígitos)"
+                                                labelPlacement="outside"
                                                 placeholder="Ej. 123456"
                                                 type="text"
                                                 inputMode="numeric"

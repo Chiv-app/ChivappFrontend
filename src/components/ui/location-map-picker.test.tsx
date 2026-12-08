@@ -183,7 +183,7 @@ describe("LocationMapPicker", () => {
 
         render(<LocationMapPicker value={initial} onChange={onChange} />);
 
-        const input = screen.getByLabelText(/Buscar lugar/i);
+        const input = screen.getByLabelText(/Dirección exacta o link de Maps/i);
         await user.clear(input);
         await user.type(input, "Av. Arequipa 1200, Dpto 402");
 
@@ -215,7 +215,7 @@ describe("LocationMapPicker", () => {
 
         render(<LocationMapPicker value={initial} onChange={onChange} />);
 
-        const input = screen.getByLabelText(/Buscar lugar/i);
+        const input = screen.getByLabelText(/Dirección exacta o link de Maps/i);
         await user.clear(input);
         await user.type(input, "Plaza de Armas Arequipa{Enter}");
 

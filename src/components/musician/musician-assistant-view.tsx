@@ -2114,8 +2114,8 @@ export default function MusicianAssistantView() {
 
                 {waChannel?.phone_number_id ? (
                   <>
-                    <div className="rounded-2xl border border-success-200 bg-success-50 p-3.5 flex items-center justify-between gap-3">
-                      <div className="text-sm">
+                    <div className="rounded-2xl border border-success-200 bg-success-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="text-sm min-w-0 flex-1">
                         <p className="font-bold text-foreground">
                           {waChannel.display_phone || "Número conectado"}
                         </p>
@@ -2129,6 +2129,7 @@ export default function MusicianAssistantView() {
                         color="danger"
                         variant="flat"
                         radius="full"
+                        className="shrink-0 whitespace-nowrap"
                         isLoading={connectingWa}
                         onPress={handleDisconnectWhatsApp}
                       >

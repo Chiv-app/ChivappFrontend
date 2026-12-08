@@ -634,9 +634,9 @@ function VerticalTimeline({
                                                 : "border-default-200 bg-content1 opacity-75"
                                     }`}
                                 >
-                                    <div className="flex items-start justify-between gap-2">
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
                                         <p
-                                            className={`text-sm font-semibold leading-snug ${
+                                            className={`text-sm font-semibold leading-snug min-w-0 flex-1 ${
                                                 step.state === "done"
                                                     ? "text-success"
                                                     : step.state === "current"
@@ -647,11 +647,11 @@ function VerticalTimeline({
                                             {index + 1}. {step.title}
                                         </p>
                                         {step.state === "done" ? (
-                                            <Chip size="sm" color="success" variant="flat">
+                                            <Chip size="sm" color="success" variant="flat" className="shrink-0 whitespace-nowrap">
                                                 Hecho
                                             </Chip>
                                         ) : step.state === "current" ? (
-                                            <Chip size="sm" color="primary" variant="solid">
+                                            <Chip size="sm" color="primary" variant="solid" className="shrink-0 whitespace-nowrap">
                                                 Ahora
                                             </Chip>
                                         ) : null}

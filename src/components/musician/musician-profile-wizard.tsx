@@ -1043,6 +1043,7 @@ export default function MusicianProfileWizard() {
                                         />
                                         <Input
                                             label="Número de cuenta bancaria"
+                                            labelPlacement="outside"
                                             placeholder="Ej. 193-xxxxxxxx-x-xx"
                                             value={payoutAccountNumber}
                                             onValueChange={setPayoutAccountNumber}
@@ -1051,6 +1052,7 @@ export default function MusicianProfileWizard() {
                                     </div>
                                     <Input
                                         label="Código de Cuenta Interbancario (CCI)"
+                                        labelPlacement="outside"
                                         placeholder="20 dígitos (ej. 002193xxxxxxxxxxxxxx)"
                                         value={payoutCci}
                                         onValueChange={setPayoutCci}
@@ -1060,13 +1062,15 @@ export default function MusicianProfileWizard() {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <Input
                                             label="Nombre del titular de la cuenta"
+                                            labelPlacement="outside"
                                             placeholder="Nombre completo o razón social"
                                             value={payoutBeneficiaryName}
                                             onValueChange={setPayoutBeneficiaryName}
                                             variant="bordered"
                                         />
                                         <Input
-                                            label="DNI o RUC del titular"
+                                            label="Documento / ID del titular"
+                                            labelPlacement="outside"
                                             placeholder="Ej. 72345678 o 20601234567"
                                             value={payoutBeneficiaryDocument}
                                             onValueChange={setPayoutBeneficiaryDocument}
@@ -1079,7 +1083,8 @@ export default function MusicianProfileWizard() {
                             {payoutMethod === "yape_plin" && (
                                 <div className="flex flex-col gap-4 p-4 rounded-2xl bg-default-50/50 border border-default-200">
                                     <Input
-                                        label="Número de celular registrado en Yape / Plin"
+                                        label="Celular registrado en Yape / Plin"
+                                        labelPlacement="outside"
                                         placeholder="Ej. 987 654 321"
                                         value={payoutPhone}
                                         onValueChange={setPayoutPhone}
@@ -1091,13 +1096,15 @@ export default function MusicianProfileWizard() {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <Input
                                             label="Nombre del titular en Yape / Plin"
+                                            labelPlacement="outside"
                                             placeholder="Ej. Juan Pérez (tal como aparece registrado)"
                                             value={payoutBeneficiaryName}
                                             onValueChange={setPayoutBeneficiaryName}
                                             variant="bordered"
                                         />
                                         <Input
-                                            label="DNI del titular"
+                                            label="Documento / ID del titular"
+                                            labelPlacement="outside"
                                             placeholder="Ej. 72345678"
                                             value={payoutBeneficiaryDocument}
                                             onValueChange={setPayoutBeneficiaryDocument}
@@ -1111,6 +1118,7 @@ export default function MusicianProfileWizard() {
                                 <div className="flex flex-col gap-4 p-4 rounded-2xl bg-default-50/50 border border-default-200">
                                     <Input
                                         label="Correo electrónico de Mercado Pago"
+                                        labelPlacement="outside"
                                         placeholder="Ej. usuario@correo.com"
                                         value={payoutMpEmail}
                                         onValueChange={setPayoutMpEmail}
@@ -1119,6 +1127,7 @@ export default function MusicianProfileWizard() {
                                     />
                                     <Input
                                         label="Nombre del titular de la cuenta"
+                                        labelPlacement="outside"
                                         placeholder="Ej. Juan Pérez (registrado en Mercado Pago)"
                                         value={payoutBeneficiaryName}
                                         onValueChange={setPayoutBeneficiaryName}

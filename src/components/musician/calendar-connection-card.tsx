@@ -74,13 +74,13 @@ export default function CalendarConnectionCard() {
                 </p>
             </CardHeader>
             <CardBody className="gap-3 px-6 pb-6">
-                <div className="flex items-center justify-between gap-3 rounded-2xl border border-default-200 px-4 py-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-default-200 px-4 py-3">
                     <div className="flex items-center gap-3 min-w-0">
-                        <Icon icon="logos:google-calendar" width={22} />
-                        <div className="min-w-0 flex items-center gap-2">
+                        <Icon icon="logos:google-calendar" width={22} className="shrink-0" />
+                        <div className="min-w-0 flex flex-wrap items-center gap-2">
                             <p className="font-semibold text-foreground">Google Calendar</p>
                             {isConnected && (
-                                <Chip size="sm" color="success" variant="flat">
+                                <Chip size="sm" color="success" variant="flat" className="shrink-0 whitespace-nowrap">
                                     Conectado
                                 </Chip>
                             )}
@@ -93,6 +93,7 @@ export default function CalendarConnectionCard() {
                             color="primary"
                             variant="flat"
                             radius="lg"
+                            className="shrink-0 whitespace-nowrap"
                             isLoading={loading}
                             onPress={handleConnect}
                         >
@@ -105,6 +106,7 @@ export default function CalendarConnectionCard() {
                             color="danger"
                             variant="light"
                             radius="lg"
+                            className="shrink-0 whitespace-nowrap"
                             isLoading={disconnecting}
                             onPress={handleDisconnect}
                         >

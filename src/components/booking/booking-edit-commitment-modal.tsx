@@ -198,7 +198,8 @@ export default function BookingEditCommitmentModal({
                                 className="flex flex-col gap-4"
                             >
                                 <Input
-                                    label="Dirección exacta o enlace de WhatsApp / Maps"
+                                    label="Dirección exacta o link de Maps"
+                                    labelPlacement="outside"
                                     value={address}
                                     onPaste={(e) => {
                                         const pasted = e.clipboardData?.getData("text") ?? "";

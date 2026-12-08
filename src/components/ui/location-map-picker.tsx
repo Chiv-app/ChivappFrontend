@@ -20,6 +20,10 @@ type Props = {
   value: MapLocation | null;
   onChange: (location: MapLocation) => void;
   fallbackQuery?: string;
+  /** Si es true, destaca en ámbar que falta confirmar una dirección exacta (calle o pin movido). */
+  needsExactLocation?: boolean;
+  /** Se dispara cuando el usuario confirma activamente una ubicación (toca/arrastra el mapa, elige sugerencia, pega link, usa GPS o escribe dirección). */
+  onUserConfirmedLocation?: () => void;
 };
 
 function normalizeCoord(coord: number): number {
@@ -50,6 +54,8 @@ export default function LocationMapPicker({
   value,
   onChange,
   fallbackQuery,
+  needsExactLocation = false,
+  onUserConfirmedLocation,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState(
     () => value?.address ?? fallbackQuery ?? "",
@@ -153,6 +159,7 @@ export default function LocationMapPicker({
 
   async function resolvePoint(lat: number, lng: number) {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    onUserConfirmedLocation?.();
     const normLat = normalizeCoord(lat);
     const normLng = normalizeCoord(lng);
 
@@ -257,6 +264,7 @@ export default function LocationMapPicker({
         };
         setSearchQuery(normalized.address);
         onChange(normalized);
+        onUserConfirmedLocation?.();
         addToast({
           title: "Ubicación detectada en el mapa",
           description: `${normalized.address}${
@@ -520,8 +528,42 @@ export default function LocationMapPicker({
     });
   }
 
+  const isLocationConfirmed = hasValidCoords && !needsExactLocation;
+
   return (
-    <div className="flex flex-col gap-3">
+    <div
+      className={`flex flex-col gap-3 rounded-2xl p-3 sm:p-4 border-2 transition-colors ${
+        needsExactLocation
+          ? "border-warning/70 bg-warning/5"
+          : isLocationConfirmed
+            ? "border-success/50 bg-success/5"
+            : "border-default-200/80 bg-transparent"
+      }`}
+    >
+      {needsExactLocation ? (
+        <div
+          role="status"
+          className="rounded-xl border border-warning/40 bg-warning/15 px-3 py-2.5 flex items-start gap-2.5 text-xs text-warning-text"
+        >
+          <Icon
+            icon="lucide:map-pin-off"
+            className="w-4 h-4 shrink-0 mt-0.5 text-warning"
+          />
+          <p className="leading-relaxed">
+            <strong className="font-bold">Falta confirmar tu dirección exacta:</strong>{" "}
+            escribe la calle y número, pega tu ubicación de WhatsApp o mueve el pin en el mapa para cambiar a verde.
+          </p>
+        </div>
+      ) : isLocationConfirmed ? (
+        <div
+          role="status"
+          className="rounded-xl border border-success/35 bg-success/10 px-3 py-2 flex items-center gap-2 text-xs font-semibold text-success-text"
+        >
+          <Icon icon="lucide:check-circle-2" className="w-4 h-4 shrink-0" />
+          <span>Ubicación exacta confirmada en el mapa</span>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-default-500 flex items-center gap-1.5">
           <Icon
@@ -529,7 +571,7 @@ export default function LocationMapPicker({
             className="text-success shrink-0"
             width={15}
           />
-          Puedes pegar un link o mensaje de ubicación de WhatsApp / Google Maps
+          Puedes pegar un link de WhatsApp / Google Maps
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
@@ -537,12 +579,12 @@ export default function LocationMapPicker({
             variant="flat"
             color="success"
             radius="full"
-            className="h-7 text-xs font-semibold px-3"
+            className="h-8 text-xs font-semibold px-3 whitespace-nowrap shrink-0"
             isLoading={isResolving}
             onPress={() => void handlePasteFromClipboardButton()}
             startContent={
               !isResolving ? (
-                <Icon icon="lucide:clipboard-paste" className="w-3.5 h-3.5" />
+                <Icon icon="lucide:clipboard-paste" className="w-3.5 h-3.5 shrink-0" />
               ) : undefined
             }
           >
@@ -553,12 +595,12 @@ export default function LocationMapPicker({
             variant="flat"
             color="primary"
             radius="full"
-            className="h-7 text-xs font-semibold px-3"
+            className="h-8 text-xs font-semibold px-3 whitespace-nowrap shrink-0"
             isLoading={isResolving}
             onPress={requestCurrentLocation}
             startContent={
               !isResolving ? (
-                <Icon icon="lucide:locate-fixed" className="w-3.5 h-3.5" />
+                <Icon icon="lucide:locate-fixed" className="w-3.5 h-3.5 shrink-0" />
               ) : undefined
             }
           >
@@ -568,10 +610,11 @@ export default function LocationMapPicker({
       </div>
 
       <div className="relative z-30 flex gap-2 items-start">
-        <div className="flex-1 relative">
+        <div className="flex-1 min-w-0 relative">
           <Input
-            label="Buscar lugar o pegar link de WhatsApp / Maps"
-            placeholder="Ej. Av. Mariscal Cáceres 820, Ayacucho o pega https://maps.app.goo.gl/..."
+            label="Dirección exacta o link de Maps"
+            labelPlacement="outside"
+            placeholder="Ej. Av. Mariscal Cáceres 820, Ayacucho o pega link de Maps"
             description="Escribe la calle, pega la ubicación compartida de WhatsApp o toca el mapa para fijar el pin."
             value={searchQuery}
             onPaste={(e) => {
@@ -606,7 +649,9 @@ export default function LocationMapPicker({
                 e.preventDefault();
                 if (suggestions.length > 0) {
                   handleSuggestionSelect(suggestions[0]);
+                  onUserConfirmedLocation?.();
                 } else {
+                  onUserConfirmedLocation?.();
                   void applyManualSearchQuery(searchQuery);
                 }
               }
@@ -624,6 +669,7 @@ export default function LocationMapPicker({
                     size="sm"
                     isIconOnly
                     onPress={() => {
+                      onUserConfirmedLocation?.();
                       void applyManualSearchQuery(searchQuery);
                     }}
                     aria-label="Buscar dirección en el mapa"
@@ -642,7 +688,10 @@ export default function LocationMapPicker({
                   <button
                     type="button"
                     className="w-full px-4 py-3 text-left text-sm hover:bg-default-100 transition-colors flex items-start gap-2"
-                    onClick={() => handleSuggestionSelect(suggestion)}
+                    onClick={() => {
+                      onUserConfirmedLocation?.();
+                      handleSuggestionSelect(suggestion);
+                    }}
                   >
                     <Icon
                       icon="lucide:map-pin"
@@ -674,6 +723,7 @@ export default function LocationMapPicker({
           color="secondary"
           className="self-start text-xs font-medium max-w-full text-left whitespace-normal h-auto py-1.5"
           onPress={() => {
+            onUserConfirmedLocation?.();
             void applyManualSearchQuery(searchQuery);
           }}
         >
@@ -719,7 +769,11 @@ export default function LocationMapPicker({
                     }
                   }}
                 >
-                  <Pin background="#0E7490" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
+                  <Pin
+                    background={needsExactLocation ? "#D97706" : "#059669"}
+                    borderColor="#FFFFFF"
+                    glyphColor="#FFFFFF"
+                  />
                 </AdvancedMarker>
               ) : null}
             </Map>
@@ -727,16 +781,31 @@ export default function LocationMapPicker({
         </GoogleMapsShell>
 
         {hasValidCoords && value ? (
-          <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border border-primary/25 bg-background/95 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2">
+          <div
+            className={`pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border bg-background/95 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2 ${
+              needsExactLocation ? "border-warning/50" : "border-success/40"
+            }`}
+          >
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 mb-0.5">
-                <p className="text-xs font-bold text-primary uppercase tracking-wider">
+              <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
+                <p
+                  className={`text-xs font-bold uppercase tracking-wider whitespace-nowrap ${
+                    needsExactLocation ? "text-warning-text" : "text-success-text"
+                  }`}
+                >
                   {isResolving
                     ? "Actualizando dirección..."
-                    : "Pin GPS confirmado"}
+                    : needsExactLocation
+                      ? "Ubicación pendiente"
+                      : "Ubicación confirmada"}
                 </p>
                 {value.city ? (
-                  <Chip size="sm" variant="flat" color="primary" className="h-4 text-[10px]">
+                  <Chip
+                    size="sm"
+                    variant="flat"
+                    color={needsExactLocation ? "warning" : "success"}
+                    className="h-4 text-[10px]"
+                  >
                     {value.city}
                   </Chip>
                 ) : null}
