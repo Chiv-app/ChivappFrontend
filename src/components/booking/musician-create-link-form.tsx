@@ -297,9 +297,9 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                 numericAdvance > numericPrice)
         ) {
             addToast({
-                title: "Adelanto inválido",
+                title: "Monto abonado inválido",
                 description:
-                    "El adelanto recibido no puede ser negativo ni mayor que el precio acordado.",
+                    "El monto abonado no puede ser negativo ni mayor que el precio acordado.",
                 color: "danger",
             });
             return;
@@ -340,8 +340,8 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                 title: "Link creado",
                 description:
                     paymentMode === "direct"
-                        ? "Enlace generado en modo Pago Directo (solo datos, ubicación GPS y firma, 0 % comisión)."
-                        : "El link de contrato pre-llenado ha sido generado.",
+                        ? "Enlace generado en modo Pago Directo (datos, ubicación GPS y confirmación, 0 % comisión)."
+                        : "El link de reserva pre-llenado ha sido generado.",
                 color: "success"
             });
         } catch (error: unknown) {

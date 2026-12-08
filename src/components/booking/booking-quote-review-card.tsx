@@ -72,7 +72,11 @@ export default function BookingQuoteReviewCard({
                     </div>
                     {contractorTotal != null ? (
                         <div className="w-full sm:w-auto rounded-3xl border border-primary/20 bg-content1/80 px-5 py-4 text-left sm:text-right shadow-soft shrink-0">
-                            <p className="text-xs text-default-500">Total a pagar</p>
+                            <p className="text-xs text-default-500">
+                                {isDirectExternalBooking(booking)
+                                    ? "Tarifa acordada"
+                                    : "Total a pagar"}
+                            </p>
                             <p className="text-3xl font-bold text-primary whitespace-nowrap tabular-nums">
                                 {formatCurrency(contractorTotal)}
                             </p>
@@ -87,7 +91,11 @@ export default function BookingQuoteReviewCard({
                 ) : null}
 
                 <div className="rounded-2xl border border-default-200 bg-default-50/50 p-5">
-                    <p className="font-semibold text-foreground mb-4">Desglose del pago único</p>
+                    <p className="font-semibold text-foreground mb-4">
+                        {isDirectExternalBooking(booking)
+                            ? "Resumen del acuerdo directo (0 % comisión)"
+                            : "Desglose del pago único"}
+                    </p>
                     <div className="flex flex-col gap-3 text-sm">
                         <div className="flex justify-between items-center gap-3">
                             <span className="text-default-600 min-w-0">Tarifa del artista</span>
@@ -131,7 +139,11 @@ export default function BookingQuoteReviewCard({
                         )}
                         <Divider className="my-1" />
                         <div className="flex justify-between items-baseline gap-3 text-base">
-                            <span className="font-bold text-foreground min-w-0">Total a pagar</span>
+                            <span className="font-bold text-foreground min-w-0">
+                                {isDirectExternalBooking(booking)
+                                    ? "Monto acordado (pago directo)"
+                                    : "Total a pagar"}
+                            </span>
                             <span className="text-lg font-extrabold text-primary whitespace-nowrap shrink-0 tabular-nums">{contractorTotal != null ? formatCurrency(contractorTotal) : "—"}</span>
                         </div>
                     </div>

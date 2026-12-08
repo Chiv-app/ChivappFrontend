@@ -6,7 +6,6 @@ import { useRouter } from "next/navigation";
 import {
   addToast,
   Button,
-  Chip,
   Modal,
   ModalBody,
   ModalContent,
@@ -28,7 +27,6 @@ import {
 import LocationMapPickerField, {
   type MapLocation,
 } from "@/components/ui/location-map-picker-field";
-import CircularStepper from "@/components/ui/circular-stepper";
 import {
   formatLocationReference,
   parseLocationReference,
@@ -142,11 +140,20 @@ export default function CheckoutClient({
     draft.location_reference || linkData.location_reference,
   );
 
+  const normalizedInitialAddr = initialAddress.trim().toLowerCase();
+  const normalizedInitialCity = (initialCity || "").trim().toLowerCase();
+  const isGenericInitialAddress =
+    !normalizedInitialAddr ||
+    normalizedInitialAddr === "ubicación por confirmar" ||
+    (Boolean(normalizedInitialCity) &&
+      normalizedInitialAddr === normalizedInitialCity);
+
   const [eventDate, setEventDate] = useState(initialEventDate);
   const [startTime, setStartTime] = useState(initialStartTime);
   const [eventType, setEventType] = useState(initialEventType);
   const [location, setLocation] = useState<MapLocation | null>(() => {
-    if (!initialAddress && !initialCoords) return null;
+    if (isGenericInitialAddress && !initialCoords) return null;
+    if (isGenericInitialAddress) return null;
     return {
       address:
         initialAddress ||
@@ -160,6 +167,7 @@ export default function CheckoutClient({
   });
 
   useEffect(() => {
+    if (isGenericInitialAddress) return;
     const addr = (linkData.location_address || draft.location_address || "").trim();
     const city = (
       linkData.location_city ||
@@ -193,6 +201,7 @@ export default function CheckoutClient({
       cancelled = true;
     };
   }, [
+    isGenericInitialAddress,
     draft.location_address,
     draft.location_city,
     linkData.location_address,
@@ -279,10 +288,15 @@ export default function CheckoutClient({
     linkData.event_date &&
       linkData.start_time &&
       linkData.event_type &&
-      linkData.location_address,
+      linkData.location_address &&
+      !isGenericInitialAddress,
   );
   const isStep1DraftComplete = Boolean(
-    initialEventDate && initialStartTime && initialEventType && initialAddress,
+    initialEventDate &&
+      initialStartTime &&
+      initialEventType &&
+      initialAddress &&
+      !isGenericInitialAddress,
   );
 
   // Identity Flow State
@@ -291,7 +305,7 @@ export default function CheckoutClient({
   >("idle");
   const [identityMessage, setIdentityMessage] = useState<string | null>(null);
   const [isCheckingIdentity, setIsCheckingIdentity] = useState(false);
-  const [lastOtpSentEmail, setLastOtpSentEmail] = useState<string | null>(null);
+  const [, setLastOtpSentEmail] = useState<string | null>(null);
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
 
@@ -341,7 +355,7 @@ export default function CheckoutClient({
   } | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
-  const [signature, setSignature] = useState<string | null>(null);
+  const [signature] = useState<string | null>(null);
   const [uploadedSignatureUrl, setUploadedSignatureUrl] = useState<
     string | null
   >(null);
@@ -351,7 +365,7 @@ export default function CheckoutClient({
   const [saveState, setSaveState] = useState<
     "idle" | "saving" | "saved" | "error"
   >(draft.updated_at ? "saved" : "idle");
-  const [lastSavedAt, setLastSavedAt] = useState<string | null>(
+  const [, setLastSavedAt] = useState<string | null>(
     draft.updated_at ?? null,
   );
   const openRecordedRef = useRef(false);
@@ -1618,28 +1632,21 @@ export default function CheckoutClient({
                         value={location}
                         onChange={(nextLoc) => {
                           setLocation(nextLoc);
-                          const nextAddr = (nextLoc.address || "").trim().toLowerCase();
-                          const nextCity = (nextLoc.city || genericCityName).trim().toLowerCase();
-                          if (
-                            nextAddr.length >= 5 &&
-                            nextAddr !== "ubicación por confirmar" &&
-                            (!nextCity || nextAddr !== nextCity)
-                          ) {
-                            setHasConfirmedExactLocation(true);
-                          }
                         }}
                         needsExactLocation={needsExactLocation}
                         onUserConfirmedLocation={() =>
                           setHasConfirmedExactLocation(true)
                         }
                         fallbackQuery={
-                          [
-                            linkData.location_address,
-                            linkData.location_city ||
-                              linkData.musician.location_city,
-                          ]
-                            .filter(Boolean)
-                            .join(", ") || undefined
+                          needsExactLocation
+                            ? undefined
+                            : [
+                                linkData.location_address,
+                                linkData.location_city ||
+                                  linkData.musician.location_city,
+                              ]
+                                .filter(Boolean)
+                                .join(", ") || undefined
                         }
                       />
                     </div>

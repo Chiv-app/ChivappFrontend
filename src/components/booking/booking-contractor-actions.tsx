@@ -124,6 +124,7 @@ export default function BookingContractorActions({
     ) {
         return (
             <BookingContractConfirmCard
+                key={booking.id}
                 booking={booking}
                 contract={contract}
                 isLoadingContract={isLoadingContract}

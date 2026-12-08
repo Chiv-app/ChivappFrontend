@@ -617,7 +617,7 @@ export default function ContractorGuidedOnboarding() {
                                 ) : null}
                                 <span className="inline-flex items-center gap-1.5 text-sm text-default-600" aria-live="polite">
                                     {inFlow && chapter ? <Icon icon={chapter.icon} width={18} className="text-primary-text" aria-hidden="true" /> : null}
-                                    {inFlow ? `${chapter?.title} · ${chapterPosition} de ${chapterSteps.length}` : "Enviado"}
+                                    {inFlow ? `${chapter?.title} · ${chapterPosition} de ${chapterSteps.length}` : "Activo"}
                                 </span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -672,7 +672,7 @@ export default function ContractorGuidedOnboarding() {
                             isLoading={busy || uploading}
                             endContent={busy || uploading ? null : <Icon icon={step === "revision" ? "material-symbols:send-outline" : "material-symbols:arrow-forward"} width={22} aria-hidden="true" />}
                         >
-                            {uploading ? "Subiendo…" : busy && step === "revision" ? "Enviando…" : ctaLabel}
+                            {uploading ? "Subiendo…" : busy && step === "revision" ? "Activando…" : ctaLabel}
                         </Button>
                     </div>
                 </form>

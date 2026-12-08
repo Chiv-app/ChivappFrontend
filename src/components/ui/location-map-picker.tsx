@@ -58,7 +58,7 @@ export default function LocationMapPicker({
   onUserConfirmedLocation,
 }: Props) {
   const [searchQuery, setSearchQuery] = useState(
-    () => value?.address ?? fallbackQuery ?? "",
+    () => (needsExactLocation ? "" : value?.address ?? fallbackQuery ?? ""),
   );
   const [suggestions, setSuggestions] = useState<MapLocation[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -86,7 +86,7 @@ export default function LocationMapPicker({
   );
 
   const autoGeocodeTarget = useMemo(() => {
-    if (hasValidCoords) return "";
+    if (hasValidCoords || needsExactLocation) return "";
     const fromVal = [value?.address, value?.city]
       .filter((item): item is string => Boolean(item && item.trim()))
       .join(", ")
@@ -94,7 +94,7 @@ export default function LocationMapPicker({
     if (fromVal.length >= 3) return fromVal;
     const fromFallback = (fallbackQuery ?? "").trim();
     return fromFallback.length >= 3 ? fromFallback : "";
-  }, [hasValidCoords, value?.address, value?.city, fallbackQuery]);
+  }, [hasValidCoords, needsExactLocation, value?.address, value?.city, fallbackQuery]);
 
   useEffect(() => {
     if (!autoGeocodeTarget || isUserTypingRef.current) return;
@@ -753,7 +753,7 @@ export default function LocationMapPicker({
               <MapRecenter
                 lat={center[0]}
                 lng={center[1]}
-                hasSelection={hasValidCoords}
+                hasSelection={isLocationConfirmed}
               />
               {hasValidCoords && value && !needsExactLocation ? (
                 <AdvancedMarker

@@ -419,14 +419,8 @@ export default function MusicianLinksView() {
                             link.client_fullname || draft.client_fullname || null;
                         const mergedPhone = link.client_phone || draft.client_phone || null;
                         const mergedEmail = link.client_email || draft.client_email || null;
-                        const mergedDoc =
-                            link.client_document_number ||
-                            draft.client_document_number ||
-                            null;
-                        const hasSignature = Boolean(
-                            draft.has_signature ||
-                                link.booking_id ||
-                                link.status === "completed",
+                        const isConfirmedLink = Boolean(
+                            link.booking_id || link.status === "completed",
                         );
 
                         const fieldChecklist = [
@@ -461,14 +455,9 @@ export default function MusicianLinksView() {
                                 done: Boolean(mergedEmail),
                             },
                             {
-                                key: "doc",
-                                label: "DNI",
-                                done: Boolean(mergedDoc),
-                            },
-                            {
-                                key: "sig",
-                                label: "Firma",
-                                done: hasSignature,
+                                key: "confirm",
+                                label: "Confirmación",
+                                done: isConfirmedLink,
                             },
                         ];
                         const completedFieldsCount = fieldChecklist.filter(
@@ -508,7 +497,7 @@ export default function MusicianLinksView() {
                                                         variant="flat"
                                                     >
                                                         {isDirectMode
-                                                            ? "Pago directo · Solo firma (0 %)"
+                                                            ? "Pago directo · Sin pasarela (0 %)"
                                                             : "Con pasarela Chivapp"}
                                                     </Chip>
                                                     {(link.source === "whatsapp_ai" ||

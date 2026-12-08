@@ -137,11 +137,11 @@ export function parseDirectBookingAdvance(
 export function contractorPayableTotal(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "platform_fee_amount" | "status" | "first_booking_promo_applied">>): number | null {
+> & Partial<Pick<BookingOut, "platform_fee_amount" | "status" | "first_booking_promo_applied" | "payment_mode">>): number | null {
     if (booking.price_agreed == null) return null;
     const M = Number(booking.price_agreed);
     if (!Number.isFinite(M)) return null;
-    if (booking.first_booking_promo_applied) {
+    if (booking.payment_mode === "direct" || booking.first_booking_promo_applied) {
         return roundCurrency(M);
     }
     if (booking.platform_fee_amount != null) {
@@ -170,8 +170,8 @@ export function contractorPayableTotal(booking: Pick<
 export function platformFeeAmount(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "platform_fee_amount" | "status" | "first_booking_promo_applied">>): number {
-    if (booking.first_booking_promo_applied) return 0;
+> & Partial<Pick<BookingOut, "platform_fee_amount" | "status" | "first_booking_promo_applied" | "payment_mode">>): number {
+    if (booking.payment_mode === "direct" || booking.first_booking_promo_applied) return 0;
     if (booking.platform_fee_amount != null) {
         const fee = Number(booking.platform_fee_amount);
         if (
@@ -193,8 +193,8 @@ export function platformFeeAmount(booking: Pick<
 export function platformAppFeeAmount(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "first_booking_promo_applied">>): number {
-    if (booking.first_booking_promo_applied) return 0;
+> & Partial<Pick<BookingOut, "first_booking_promo_applied" | "payment_mode">>): number {
+    if (booking.payment_mode === "direct" || booking.first_booking_promo_applied) return 0;
     const price = booking.price_agreed != null ? Number(booking.price_agreed) : 0;
     const g_percent = booking.platform_fee_percent != null ? Number(booking.platform_fee_percent) : 0;
     const g = g_percent / 100;
@@ -204,8 +204,8 @@ export function platformAppFeeAmount(booking: Pick<
 export function platformGatewayFeeAmount(booking: Pick<
     BookingOut,
     "price_agreed" | "platform_fee_percent"
-> & Partial<Pick<BookingOut, "platform_fee_amount" | "first_booking_promo_applied">>): number {
-    if (booking.first_booking_promo_applied) return 0;
+> & Partial<Pick<BookingOut, "platform_fee_amount" | "first_booking_promo_applied" | "payment_mode">>): number {
+    if (booking.payment_mode === "direct" || booking.first_booking_promo_applied) return 0;
     const total = contractorPayableTotal(booking);
     const appFee = platformAppFeeAmount(booking);
     const price = booking.price_agreed != null ? Number(booking.price_agreed) : 0;

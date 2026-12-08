@@ -2031,9 +2031,13 @@ export function BookingDetailPreviewContent({
                             {booking.status === "accepted"
                                 ? "Revisar cotización"
                                 : booking.status === "contract_pending"
-                                  ? "Firmar contrato y pagar"
+                                  ? isDirectBooking
+                                      ? "Confirmar acuerdo"
+                                      : "Confirmar contrato y pagar"
                                   : booking.status === "contract_signed"
-                                    ? "Completar pago"
+                                    ? isDirectBooking
+                                        ? "Confirmar acuerdo"
+                                        : "Completar pago"
                                     : "Ver solicitud"}
                         </Button>
                     ) : null}
@@ -2209,7 +2213,9 @@ export function BookingDetailPreviewContent({
                                                       : "Enviar cotización"
                                                   : activeModal ===
                                                       "contractor_act"
-                                                    ? "Revisión, firma y pago de reserva"
+                                                    ? isDirectBooking
+                                                        ? "Revisión y confirmación de acuerdo"
+                                                        : "Revisión y pago de reserva"
                                                     : activeModal === "complaint"
                                                       ? "Estado de reclamo y liquidación"
                                                       : activeModal ===

@@ -374,32 +374,34 @@ export default function BookingContractConfirmCard({
                     </div>
                 ) : null}
 
-                {/* Resumen de política de cancelación y protección antes de firmar */}
-                <div className="rounded-2xl border border-default-200 bg-default-50/70 p-4 space-y-2">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                        <Icon icon="material-symbols:verified-user-outline" width={18} className="text-primary-text shrink-0" />
-                        <span>Política de cancelación y garantía Chivapp</span>
+                {/* Resumen de política de cancelación y protección (solo modalidad plataforma) */}
+                {!isDirectMode ? (
+                    <div className="rounded-2xl border border-default-200 bg-default-50/70 p-4 space-y-2">
+                        <div className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                            <Icon icon="material-symbols:verified-user-outline" width={18} className="text-primary-text shrink-0" />
+                            <span>Política de cancelación y garantía Chivapp</span>
+                        </div>
+                        <ul className="text-xs text-default-600 space-y-1 list-disc list-inside leading-relaxed">
+                            <li>
+                                <strong>Cancelación del músico:</strong> recibes el {cancellationPolicy.musician_fault_refund_percent} % de la tarifa del artista (la comisión de servicio y la pasarela no se reembolsan).
+                            </li>
+                            <li>
+                                <strong>Cancelación del cliente:</strong> {formatClientCancellationRules(cancellationPolicy)}{" "}
+                                <a
+                                    href="/legal/reembolsos"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="font-semibold text-primary-text underline underline-offset-2"
+                                >
+                                    Ver política completa
+                                </a>
+                            </li>
+                            <li>
+                                <strong>Pago protegido:</strong> el monto se libera al músico únicamente después de realizado el evento.
+                            </li>
+                        </ul>
                     </div>
-                    <ul className="text-xs text-default-600 space-y-1 list-disc list-inside leading-relaxed">
-                        <li>
-                            <strong>Cancelación del músico:</strong> recibes el {cancellationPolicy.musician_fault_refund_percent} % de la tarifa del artista (la comisión de servicio y la pasarela no se reembolsan).
-                        </li>
-                        <li>
-                            <strong>Cancelación del cliente:</strong> {formatClientCancellationRules(cancellationPolicy)}{" "}
-                            <a
-                                href="/legal/reembolsos"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="font-semibold text-primary-text underline underline-offset-2"
-                            >
-                                Ver política completa
-                            </a>
-                        </li>
-                        <li>
-                            <strong>Pago protegido:</strong> el monto se libera al músico únicamente después de realizado el evento.
-                        </li>
-                    </ul>
-                </div>
+                ) : null}
 
                 <Divider />
 

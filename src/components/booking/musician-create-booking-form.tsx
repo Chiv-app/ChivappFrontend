@@ -427,16 +427,16 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
             (Number.isNaN(advanceNum) || advanceNum < 0 || advanceNum > price)
         ) {
             addToast({
-                title: "Adelanto inválido",
+                title: "Monto abonado inválido",
                 description:
-                    "El adelanto recibido no puede ser negativo ni mayor al monto total acordado.",
+                    "El monto abonado no puede ser negativo ni mayor al monto total acordado.",
                 color: "warning",
             });
             return;
         }
         const combinedQuoteNotes =
             advanceNum > 0
-                ? `Adelanto recibido: S/ ${advanceNum.toFixed(2)}${
+                ? `Monto abonado: S/ ${advanceNum.toFixed(2)}${
                       quoteNotes.trim() ? ` · ${quoteNotes.trim()}` : ""
                   }`
                 : quoteNotes.trim() || null;
