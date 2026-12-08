@@ -22,11 +22,11 @@ export const CONTRACTOR_WIZARD_STEPS: ContractorWizardStepDef[] = [
     },
     {
         key: "documents",
-        title: "Documento de identidad",
-        shortTitle: "DNI",
-        description: "Sube una foto clara de tu DNI, CE o pasaporte.",
+        title: "Documento de identidad (opcional)",
+        shortTitle: "Documento",
+        description: "Opcional: agrega tu documento si deseas emitir comprobantes o mayor respaldo.",
         icon: "material-symbols:badge",
-        required: true,
+        required: false,
     },
 ];
 

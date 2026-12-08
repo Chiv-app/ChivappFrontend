@@ -2310,7 +2310,7 @@ export default function CheckoutClient({
                           El pago de los honorarios ({formatCurrency(linkData.price)}) se gestiona directamente con{" "}
                           <strong>{linkData.musician.stage_name}</strong>
                           {directAdvanceAmount != null
-                            ? ` (adelanto registrado: ${formatCurrency(directAdvanceAmount)} · saldo en el evento: ${formatCurrency(directRemainingBalance)})`
+                            ? ` (monto abonado: ${formatCurrency(directAdvanceAmount)} · pendiente en el evento: ${formatCurrency(directRemainingBalance)})`
                             : ""}
                           . Al firmar este contrato digital, tu reserva queda confirmada de inmediato sin cobros en línea adicionales.
                         </p>
@@ -2453,7 +2453,7 @@ export default function CheckoutClient({
                       </span>
                       {isDirectMode && directAdvanceAmount != null && (
                         <span className="text-xs text-success-text font-semibold block mt-0.5">
-                          Adelanto abonado: {formatCurrency(directAdvanceAmount)} · Saldo en el evento: {formatCurrency(directRemainingBalance)}
+                          Monto abonado: {formatCurrency(directAdvanceAmount)} · Pendiente en el evento: {formatCurrency(directRemainingBalance)}
                         </span>
                       )}
                     </div>
@@ -2536,7 +2536,7 @@ export default function CheckoutClient({
                       <>
                         <div className="flex justify-between items-center gap-3 text-sm">
                           <span className="text-default-500 min-w-0">
-                            Adelanto registrado
+                            Monto abonado
                           </span>
                           <span className="font-semibold text-success-text whitespace-nowrap shrink-0 tabular-nums">
                             {formatCurrency(directAdvanceAmount)}
@@ -2544,7 +2544,7 @@ export default function CheckoutClient({
                         </div>
                         <div className="flex justify-between items-center gap-3 text-sm">
                           <span className="text-default-500 min-w-0">
-                            Saldo en el evento
+                            Pendiente en el evento
                           </span>
                           <span className="font-semibold text-foreground whitespace-nowrap shrink-0 tabular-nums">
                             {formatCurrency(directRemainingBalance)}

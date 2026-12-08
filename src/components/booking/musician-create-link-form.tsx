@@ -574,13 +574,13 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                 />
                 {paymentMode === "direct" && (
                     <Input
-                        label="Adelanto ya recibido (opcional)"
+                        label="Monto ya abonado (opcional)"
                         labelPlacement="outside"
                         type="number"
                         min={0}
                         max={parsedPrice || 50000}
                         step="0.01"
-                        description="Monto que el cliente ya te abonó por fuera"
+                        description="Si el cliente ya te pagó una parte o el total por fuera"
                         value={advanceAmount}
                         onValueChange={setAdvanceAmount}
                         variant="bordered"
@@ -625,13 +625,13 @@ export default function MusicianCreateLinkForm({ onSuccess }: Props) {
                             </p>
                         </div>
                         <div>
-                            <p className="text-[11px] text-default-500">Adelanto recibido</p>
+                            <p className="text-[11px] text-default-500">Monto abonado</p>
                             <p className="text-sm font-bold text-success-text tabular-nums">
                                 {formatCurrency(parsedAdvance)}
                             </p>
                         </div>
                         <div>
-                            <p className="text-[11px] text-default-500">Saldo en el show</p>
+                            <p className="text-[11px] text-default-500">Pendiente al evento</p>
                             <p className="text-sm font-bold text-foreground tabular-nums">
                                 {formatCurrency(directRemaining)}
                             </p>

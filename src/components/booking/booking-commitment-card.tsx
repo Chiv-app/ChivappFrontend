@@ -139,12 +139,23 @@ export default function BookingCommitmentCard({
                                 <p className="text-sm text-default-400 mt-1">
                                     Ref: {booking.location_reference}
                                 </p>
-                            ) : coords ? (
+                            ) : coords &&
+                              booking.location_address?.trim() &&
+                              booking.location_address.trim().toLowerCase() !==
+                                  "ubicación por confirmar" &&
+                              (!booking.location_city?.trim() ||
+                                  booking.location_address.trim().toLowerCase() !==
+                                      booking.location_city.trim().toLowerCase()) ? (
                                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-success-text mt-1">
                                     <Icon icon="material-symbols:my-location" width={14} />
                                     Punto GPS exacto confirmado
                                 </span>
-                            ) : null}
+                            ) : (
+                                <span className="inline-flex items-center gap-1 text-xs font-semibold text-warning-text mt-1">
+                                    <Icon icon="lucide:map-pin-off" width={14} />
+                                    Dirección exacta por confirmar
+                                </span>
+                            )}
                             {(booking.location_address || coords) ? (
                                 <div className="mt-3">
                                     <LocationMapPreview

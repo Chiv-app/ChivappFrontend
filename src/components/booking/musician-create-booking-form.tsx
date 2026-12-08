@@ -451,7 +451,13 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                     ? { lat: location.lat, lng: location.lng }
                     : null;
 
-            if (!resolvedCoords && effectiveAddress.length >= 3) {
+            const isGenericCityOnly =
+                !effectiveAddress ||
+                effectiveAddress.toLowerCase() === "ubicación por confirmar" ||
+                (effectiveCity != null &&
+                    effectiveAddress.toLowerCase() === effectiveCity.toLowerCase());
+
+            if (!resolvedCoords && effectiveAddress.length >= 3 && !isGenericCityOnly) {
                 const query = [effectiveAddress, effectiveCity]
                     .filter(Boolean)
                     .join(", ");
@@ -941,7 +947,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                     <section className="flex flex-col gap-3">
                         <div className="flex items-center gap-2">
                             <Icon icon="material-symbols:payments" width={20} className="text-primary" />
-                            <h3 className="font-semibold text-foreground">Precio acordado y adelanto</h3>
+                            <h3 className="font-semibold text-foreground">Tarifa y pago directo</h3>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                             <Input
@@ -961,7 +967,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                                 description="Sin comisión Chivapp (0 %)."
                             />
                             <Input
-                                label="Adelanto recibido (opcional)"
+                                label="Monto ya abonado (opcional)"
                                 labelPlacement="outside"
                                 type="number"
                                 min={0}
@@ -973,12 +979,12 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                                 variant="bordered"
                                 radius="lg"
                                 startContent={<span className="text-default-400 text-sm">S/</span>}
-                                description="Lo que ya te abonó el cliente."
+                                description="Si el cliente ya te pagó una parte o el total por fuera."
                             />
                             <Input
                                 label="Nota o medio de pago (opcional)"
                                 labelPlacement="outside"
-                                placeholder="Ej. Por Yape, saldo en efectivo"
+                                placeholder="Ej. Por Yape, efectivo o transferencia"
                                 value={quoteNotes}
                                 onValueChange={setQuoteNotes}
                                 variant="bordered"
@@ -994,13 +1000,13 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-default-500">Adelanto recibido</p>
+                                    <p className="text-default-500">Monto abonado</p>
                                     <p className="font-bold text-success-text text-sm tabular-nums mt-0.5">
                                         S/ {Math.min(Number(priceAgreed), Math.max(0, Number(advanceReceived) || 0)).toFixed(2)}
                                     </p>
                                 </div>
                                 <div>
-                                    <p className="text-default-500">Saldo al finalizar</p>
+                                    <p className="text-default-500">Pendiente al evento</p>
                                     <p className="font-bold text-foreground text-sm tabular-nums mt-0.5">
                                         S/ {Math.max(0, Number(priceAgreed) - (Number(advanceReceived) || 0)).toFixed(2)}
                                     </p>

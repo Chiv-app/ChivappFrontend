@@ -755,7 +755,7 @@ export default function LocationMapPicker({
                 lng={center[1]}
                 hasSelection={hasValidCoords}
               />
-              {hasValidCoords && value ? (
+              {hasValidCoords && value && !needsExactLocation ? (
                 <AdvancedMarker
                   position={{ lat: value.lat, lng: value.lng }}
                   draggable
@@ -770,7 +770,7 @@ export default function LocationMapPicker({
                   }}
                 >
                   <Pin
-                    background={needsExactLocation ? "#D97706" : "#059669"}
+                    background="#059669"
                     borderColor="#FFFFFF"
                     glyphColor="#FFFFFF"
                   />
@@ -780,30 +780,20 @@ export default function LocationMapPicker({
           )}
         </GoogleMapsShell>
 
-        {hasValidCoords && value ? (
-          <div
-            className={`pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border bg-background/95 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2 ${
-              needsExactLocation ? "border-warning/50" : "border-success/40"
-            }`}
-          >
+        {hasValidCoords && value && !needsExactLocation ? (
+          <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border border-success/40 bg-background/95 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-1.5 mb-0.5">
-                <p
-                  className={`text-xs font-bold uppercase tracking-wider whitespace-nowrap ${
-                    needsExactLocation ? "text-warning-text" : "text-success-text"
-                  }`}
-                >
+                <p className="text-xs font-bold uppercase tracking-wider whitespace-nowrap text-success-text">
                   {isResolving
                     ? "Actualizando dirección..."
-                    : needsExactLocation
-                      ? "Ubicación pendiente"
-                      : "Ubicación confirmada"}
+                    : "Ubicación confirmada"}
                 </p>
                 {value.city ? (
                   <Chip
                     size="sm"
                     variant="flat"
-                    color={needsExactLocation ? "warning" : "success"}
+                    color="success"
                     className="h-4 text-[10px]"
                   >
                     {value.city}
@@ -817,11 +807,11 @@ export default function LocationMapPicker({
             {isResolving ? <Spinner size="sm" color="primary" /> : null}
           </div>
         ) : (
-          <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border border-warning/20 bg-warning-50/90 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2">
-            <p className="text-xs font-medium text-warning-700">
+          <div className="pointer-events-none absolute bottom-2 left-2 right-2 z-[400] rounded-xl border border-warning/40 bg-background/95 backdrop-blur-sm px-3 py-2 shadow-sm flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-warning-text">
               {isResolving
                 ? "Obteniendo ubicación..."
-                : "Toca el mapa para fijar el pin o pega la ubicación de WhatsApp."}
+                : "Busca tu dirección arriba, toca un punto en el mapa o activa tu ubicación GPS."}
             </p>
             {isResolving ? <Spinner size="sm" color="warning" /> : null}
           </div>

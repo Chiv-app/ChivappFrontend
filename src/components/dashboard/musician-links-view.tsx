@@ -33,9 +33,7 @@ import { formatDateTime } from "@/lib/date-utils";
 
 const FUNNEL_STEPS = [
     { step: 1, short: "Evento", label: "Datos del evento" },
-    { step: 2, short: "Datos", label: "Datos del cliente" },
-    { step: 3, short: "Firma", label: "Firma de contrato" },
-    { step: 4, short: "Pago", label: "Pasarela de pago" },
+    { step: 2, short: "Confirmación", label: "Datos y confirmación" },
 ] as const;
 
 function getEffectiveStepInfo(link: BookingLinkOut): {
@@ -48,11 +46,11 @@ function getEffectiveStepInfo(link: BookingLinkOut): {
     const isDirect = draft.payment_mode === "direct";
     if (link.status === "completed") {
         return {
-            step: 4,
-            maxStep: 4,
+            step: 2,
+            maxStep: 2,
             headline: isDirect
-                ? "Completado: ubicación GPS, datos y contrato firmados (Pago directo)"
-                : "Completado: contrato firmado y pago acreditado",
+                ? "Completado: ubicación, datos y acuerdo confirmados (Pago directo)"
+                : "Completado: acuerdo confirmado y pago acreditado",
             tone: "success",
         };
     }
@@ -62,7 +60,7 @@ function getEffectiveStepInfo(link: BookingLinkOut): {
     const maxStep = Math.max(
         Number(link.max_step_reached ?? 0),
         currentStep,
-        draft.payment_modal_opened || link.booking_id ? 4 : 0,
+        draft.payment_modal_opened || link.booking_id ? 2 : 0,
     );
 
     if (openCount === 0 && maxStep === 0) {
@@ -75,40 +73,22 @@ function getEffectiveStepInfo(link: BookingLinkOut): {
     }
 
     const active = currentStep || maxStep || 1;
-    if (active >= 4 || draft.payment_modal_opened) {
-        return {
-            step: 4,
-            maxStep: 4,
-            headline: isDirect
-                ? "En Paso 3: revisando y firmando el contrato directo"
-                : "Se quedó en Paso 4: firmó el contrato y abrió la pasarela de pago",
-            tone: "primary",
-        };
-    }
-    if (active === 3) {
-        return {
-            step: 3,
-            maxStep,
-            headline: draft.has_signature
-                ? isDirect
-                    ? "En Paso 3: ya dibujó su firma, falta pulsar Confirmar reserva"
-                    : "En Paso 3: ya dibujó su firma, falta confirmar y pasar al pago"
-                : "Se quedó en Paso 3: revisando y firmando el contrato",
-            tone: "warning",
-        };
-    }
-    if (active === 2) {
+    if (active >= 2 || draft.payment_modal_opened) {
         return {
             step: 2,
-            maxStep,
-            headline: "Se quedó en Paso 2: completando sus datos personales",
-            tone: "warning",
+            maxStep: 2,
+            headline: draft.payment_modal_opened
+                ? "En Paso 2: abrió la pasarela de pago para completar la reserva"
+                : isDirect
+                  ? "En Paso 2: completando sus datos y confirmando el acuerdo directo"
+                  : "En Paso 2: completando sus datos para confirmar y pagar",
+            tone: draft.payment_modal_opened ? "primary" : "warning",
         };
     }
     return {
         step: 1,
         maxStep: Math.max(1, maxStep),
-        headline: "Se quedó en Paso 1: revisando detalles de fecha y ubicación",
+        headline: "En Paso 1: revisando fecha y ubicación del evento",
         tone: "warning",
     };
 }
@@ -124,13 +104,11 @@ function buildWhatsAppFollowupUrl(
     const intlPhone = digits.length === 9 ? `51${digits}` : digits;
     const greeting = clientName ? `Hola ${clientName.split(" ")[0]}` : "Hola";
     const stepHint =
-        step >= 4
-            ? "vi que ya firmaste el contrato y solo quedó pendiente completar el pago"
-            : step === 3
-              ? "vi que avanzaste hasta la revisión del contrato"
-              : step >= 1
-                ? "vi que abriste el enlace de reserva y tus datos quedaron guardados automáticamente"
-                : "te comparto nuevamente el enlace seguro de reserva";
+        step >= 2
+            ? "vi que avanzaste hasta el último paso de la reserva y solo falta confirmar"
+            : step >= 1
+              ? "vi que abriste el enlace de reserva y tus datos quedaron guardados automáticamente"
+              : "te comparto nuevamente el enlace seguro de reserva";
     const msg = `${greeting}, ${stepHint}. ¿Tienes alguna duda para ayudarte a finalizar la reserva? Aquí puedes retomarla donde te quedaste: ${linkUrl}`;
     return `https://wa.me/${intlPhone}?text=${encodeURIComponent(msg)}`;
 }
@@ -622,7 +600,7 @@ export default function MusicianLinksView() {
                                                 </span>
                                             </div>
 
-                                            {/* Stepper circular de 4 pasos del embudo */}
+                                            {/* Stepper circular de 2 pasos del embudo */}
                                             <CircularStepper
                                                 compact
                                                 ariaLabel="Avance del cliente en el enlace de pago"

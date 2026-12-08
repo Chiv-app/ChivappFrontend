@@ -32,8 +32,10 @@ export function setPlatformGatewayConfig(config: {
 
 export function isDirectExternalBooking(
     booking: Pick<BookingOut, "platform_fee_amount" | "platform_fee_percent" | "status"> &
-        Partial<Pick<BookingOut, "first_booking_promo_applied">>,
+        Partial<Pick<BookingOut, "first_booking_promo_applied" | "payment_mode">>,
 ): boolean {
+    if (booking.payment_mode === "direct") return true;
+    if (booking.payment_mode === "platform") return false;
     if (booking.first_booking_promo_applied) return false;
     if (booking.status === "requested") return false;
     const hasZeroFeeAmount =
@@ -89,9 +91,9 @@ export function parseDirectBookingAdvance(
         }
     }
 
-    // Caso 2: "Adelanto recibido: S/ 150.00 · ..." o "Adelantó S/ 150..."
+    // Caso 2: "Monto abonado: S/ 150.00 · ..." o legacy "Adelanto recibido: S/ 150.00 · ..."
     const prefixMatch = raw.match(
-        /^Adelanto recibido:\s*S\/\.?\s*(\d+(?:[.,]\d{1,2})?)(?:\s*·\s*(.*))?$/i,
+        /^(?:Monto abonado|Adelanto recibido):\s*S\/\.?\s*(\d+(?:[.,]\d{1,2})?)(?:\s*·\s*(.*))?$/i,
     );
     if (prefixMatch) {
         const val = Number(prefixMatch[1].replace(",", "."));

@@ -283,7 +283,7 @@ function resolvePaymentStatusSummary(
         }
         if (advanceAmount != null && advanceAmount > 0) {
             return {
-                label: `Adelanto directo: ${formatCurrency(advanceAmount)}`,
+                label: `Monto abonado: ${formatCurrency(advanceAmount)}`,
                 toneClass: "text-success-text",
             };
         }
@@ -541,7 +541,7 @@ export function BookingDetailPreviewContent({
                 : step.id === "quote"
                   ? "Acuerdo"
                   : step.id === "payment"
-                    ? "Adelanto"
+                    ? "Pago directo"
                     : step.id === "event"
                       ? "Show y cierre"
                       : step.title
@@ -1272,7 +1272,13 @@ export function BookingDetailPreviewContent({
                                     Editar
                                 </button>
                             ) : null}
-                            {coords ? (
+                            {coords &&
+                            booking.location_address?.trim() &&
+                            booking.location_address.trim().toLowerCase() !==
+                                "ubicación por confirmar" &&
+                            (!cityLine ||
+                                booking.location_address.trim().toLowerCase() !==
+                                    cityLine.toLowerCase()) ? (
                                 <span className="inline-flex items-center gap-1 text-[11px] font-medium text-success-text">
                                     <Icon
                                         icon="material-symbols:my-location"
@@ -1280,7 +1286,15 @@ export function BookingDetailPreviewContent({
                                     />
                                     GPS
                                 </span>
-                            ) : null}
+                            ) : (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-medium text-warning-text">
+                                    <Icon
+                                        icon="lucide:map-pin-off"
+                                        width={12}
+                                    />
+                                    Dirección pendiente
+                                </span>
+                            )}
                         </div>
                     </div>
 
@@ -1447,7 +1461,9 @@ export function BookingDetailPreviewContent({
                         </div>
                         <div>
                             <p className="text-[11px] text-default-500">
-                                Adelanto recibido
+                                {directAdvanceInfo.advanceAmount != null
+                                    ? "Monto abonado"
+                                    : "Modalidad de pago"}
                             </p>
                             <p className="text-sm sm:text-base font-bold text-success-text tabular-nums mt-0.5">
                                 {directAdvanceInfo.advanceAmount != null
@@ -1460,7 +1476,7 @@ export function BookingDetailPreviewContent({
                         <div>
                             <p className="text-[11px] text-default-500">
                                 {directAdvanceInfo.advanceAmount != null
-                                    ? "Saldo al finalizar"
+                                    ? "Pendiente al evento"
                                     : "Comisión Chivapp"}
                             </p>
                             <p className="text-sm sm:text-base font-bold text-foreground tabular-nums mt-0.5">
@@ -1662,10 +1678,10 @@ export function BookingDetailPreviewContent({
                                 width={16}
                                 className="text-secondary"
                             />
-                            ¿Falta ubicación GPS exacta, DNI o firma del cliente?
+                            ¿Falta la dirección exacta o confirmar el acuerdo con el cliente?
                         </p>
                         <p className="text-[11px] text-default-600 mt-0.5">
-                            Comparte un link sin pasarela de pago para que tu cliente marque el mapa GPS y firme el contrato sobre esta misma reserva.
+                            Comparte un link sin pasarela de pago para que tu cliente marque el mapa GPS y confirme el acuerdo digital sobre esta misma reserva.
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">

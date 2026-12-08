@@ -271,8 +271,6 @@ export default function HelpWidget() {
         pathname.startsWith("/contractor/onboarding") ||
         pathname.startsWith("/musician/profile") ||
         pathname.startsWith("/contractor/profile") ||
-        pathname.startsWith("/musician/bookings") ||
-        pathname.startsWith("/contractor/bookings") ||
         pathname.startsWith("/musician/earnings") ||
         pathname.startsWith("/musician/reports") ||
         pathname.startsWith("/p/") ||
