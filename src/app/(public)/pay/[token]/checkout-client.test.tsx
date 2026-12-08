@@ -225,9 +225,6 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
             screen.getByLabelText(/Celular \/ WhatsApp/i),
             "987654321",
         );
-        await user.click(
-            screen.getByRole("button", { name: /Continuar al paso 3/i }),
-        );
 
         expect(screen.getByLabelText("Cargando contrato")).toHaveAttribute(
             "aria-busy",
@@ -284,11 +281,7 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
             screen.getByLabelText(/Celular \/ WhatsApp/i),
             "999888777",
         );
-        await user.click(
-            screen.getByRole("button", { name: /Continuar al paso 3/i }),
-        );
-
-        // Step 3: verify all 34 placeholders were substituted (no "{{" remains) and contract-doc-page is used (UX6-03)
+        // Step 2 (merged): verify all 34 placeholders were substituted (no "{{" remains) and contract-doc-page is used (UX6-03)
         const contractDoc = container.querySelector(".contract-doc.contract-doc-page");
         expect(contractDoc).not.toBeNull();
         expect(contractDoc?.textContent).toContain("Mariachi Imperial");
@@ -317,7 +310,7 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
         );
         expect(checkoutBookingLinkMock).toHaveBeenCalledTimes(1);
 
-        // Close modal, go back to Step 1, change eventType, return to Step 3 -> MUST call checkout a 2nd time
+        // Close modal, go back to Step 1, change eventType, return to Step 2 -> MUST call checkout a 2nd time
         await user.click(
             screen.getByRole("button", { name: /Cerrar modal de pago/i }),
         );
@@ -327,7 +320,7 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
         const eventTypeInput = screen.getByLabelText(/Tipo de evento/i);
         await user.selectOptions(eventTypeInput, "Boda");
         await user.click(
-            screen.getByRole("button", { name: /3\. Confirmación y pago/i }),
+            screen.getByRole("button", { name: /2\. Tus datos y pago/i }),
         );
         await user.click(
             screen.getByRole("button", { name: /Pagar y confirmar/i }),
@@ -353,8 +346,8 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
         await user.type(screen.getByLabelText(/Ubicación del evento/i), "Av. Brasil 500");
         await user.click(screen.getByRole("button", { name: /Continuar al paso 2/i }));
 
-        // Attempt to continue with empty Step 2 fields
-        await user.click(screen.getByRole("button", { name: /Continuar al paso 3/i }));
+        // Attempt to pay/confirm with empty Step 2 fields
+        await user.click(screen.getByRole("button", { name: /Pagar y confirmar/i }));
 
         const nameInput = screen.getByLabelText(/Nombre y apellidos completos/i);
         expect(nameInput).toHaveAttribute("aria-invalid", "true");

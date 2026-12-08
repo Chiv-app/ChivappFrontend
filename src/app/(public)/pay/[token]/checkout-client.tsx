@@ -267,7 +267,7 @@ export default function CheckoutClient({
 
   const initialStep = useMemo(() => {
     const savedStep = Number(linkData.current_step ?? 0);
-    if (savedStep >= 1 && savedStep <= 3) return savedStep;
+    if (savedStep >= 1 && savedStep <= 3) return Math.min(savedStep, 2);
     return isStep1Prefilled || isStep1DraftComplete ? 2 : 1;
   }, [isStep1DraftComplete, isStep1Prefilled, linkData.current_step]);
 
@@ -690,103 +690,106 @@ export default function CheckoutClient({
       if (isEmailLocked && identityStatus === "idle") {
         void handleEmailBlur();
       }
-    } else if (step === 3) {
-      setStep2Attempted(true);
-      if (!fullname.trim() || !email.trim() || !phone.trim()) {
-        addToast({
-          title: "Datos incompletos",
-          description: "El nombre, correo y celular son obligatorios.",
-          color: "danger",
-        });
-        if (!fullname.trim()) focusElementById("checkout-fullname");
-        else if (!email.trim()) focusElementById("checkout-email");
-        else if (!phone.trim()) focusElementById("checkout-phone");
-        return;
-      }
-      if (fullname.trim().length < 2) {
-        addToast({
-          title: "Nombre muy corto",
-          description: "Ingresa tu nombre completo (mínimo 2 caracteres).",
-          color: "danger",
-        });
-        focusElementById("checkout-fullname");
-        return;
-      }
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-        addToast({
-          title: "Correo inválido",
-          description: "Ingresa un correo electrónico válido.",
-          color: "danger",
-        });
-        focusElementById("checkout-email");
-        return;
-      }
-      if (phone.trim().length < 6) {
-        addToast({
-          title: "Teléfono inválido",
-          description:
-            "Ingresa un teléfono de contacto válido (mínimo 6 caracteres).",
-          color: "danger",
-        });
-        focusElementById("checkout-phone");
-        return;
-      }
-      if (isCheckingIdentity) {
-        addToast({
-          title: "Verificando correo",
-          description:
-            "Espera un momento mientras validamos tu correo electrónico.",
-          color: "warning",
-        });
-        return;
-      }
-      let resolvedStatus = identityStatus;
-      if (resolvedStatus === "idle") {
-        resolvedStatus = await handleEmailBlur();
-      }
-      if (resolvedStatus === "self") {
-        addToast({
-          title: "Acción no permitida",
-          description:
-            "No puedes contratarte a ti mismo con tu cuenta de músico.",
-          color: "danger",
-        });
-        focusElementById("checkout-email");
-        return;
-      }
-      if (resolvedStatus === "exists_verified" && !otp.trim()) {
-        addToast({
-          title: "Falta código",
-          description: "Ingresa el código OTP enviado a tu correo.",
-          color: "danger",
-        });
-        focusElementById("checkout-otp");
-        return;
-      }
-      if (resolvedStatus === "exists_unverified" && !password) {
-        addToast({
-          title: "Falta contraseña",
-          description: "Ingresa tu contraseña para continuar.",
-          color: "danger",
-        });
-        focusElementById("checkout-password");
-        return;
-      }
-      const cleanDoc = documentNumber.trim();
-      if (cleanDoc && (cleanDoc.length < 8 || cleanDoc.length > 20)) {
-        addToast({
-          title: "Documento inválido",
-          description:
-            "El documento de identidad debe tener entre 8 y 20 caracteres, o déjalo vacío si es opcional.",
-          color: "danger",
-        });
-        focusElementById("checkout-doc");
-        return;
-      }
-      setCompletedSteps((prev) => new Set(prev).add(2));
     }
     setActiveStep(step);
     focusElementById(`checkout-step-${step}-heading`);
+  };
+
+  const validateStep2Fields = async (): Promise<boolean> => {
+    setStep2Attempted(true);
+    if (!fullname.trim() || !email.trim() || !phone.trim()) {
+      addToast({
+        title: "Datos incompletos",
+        description: "El nombre, correo y celular son obligatorios.",
+        color: "danger",
+      });
+      if (!fullname.trim()) focusElementById("checkout-fullname");
+      else if (!email.trim()) focusElementById("checkout-email");
+      else if (!phone.trim()) focusElementById("checkout-phone");
+      return false;
+    }
+    if (fullname.trim().length < 2) {
+      addToast({
+        title: "Nombre muy corto",
+        description: "Ingresa tu nombre completo (mínimo 2 caracteres).",
+        color: "danger",
+      });
+      focusElementById("checkout-fullname");
+      return false;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      addToast({
+        title: "Correo inválido",
+        description: "Ingresa un correo electrónico válido.",
+        color: "danger",
+      });
+      focusElementById("checkout-email");
+      return false;
+    }
+    if (phone.trim().length < 6) {
+      addToast({
+        title: "Teléfono inválido",
+        description:
+          "Ingresa un teléfono de contacto válido (mínimo 6 caracteres).",
+        color: "danger",
+      });
+      focusElementById("checkout-phone");
+      return false;
+    }
+    if (isCheckingIdentity) {
+      addToast({
+        title: "Verificando correo",
+        description:
+          "Espera un momento mientras validamos tu correo electrónico.",
+        color: "warning",
+      });
+      return false;
+    }
+    let resolvedStatus = identityStatus;
+    if (resolvedStatus === "idle") {
+      resolvedStatus = await handleEmailBlur();
+    }
+    if (resolvedStatus === "self") {
+      addToast({
+        title: "Acción no permitida",
+        description:
+          "No puedes contratarte a ti mismo con tu cuenta de músico.",
+        color: "danger",
+      });
+      focusElementById("checkout-email");
+      return false;
+    }
+    if (resolvedStatus === "exists_verified" && !otp.trim()) {
+      addToast({
+        title: "Falta código",
+        description: "Ingresa el código OTP enviado a tu correo.",
+        color: "danger",
+      });
+      focusElementById("checkout-otp");
+      return false;
+    }
+    if (resolvedStatus === "exists_unverified" && !password) {
+      addToast({
+        title: "Falta contraseña",
+        description: "Ingresa tu contraseña para continuar.",
+        color: "danger",
+      });
+      focusElementById("checkout-password");
+      return false;
+    }
+    const cleanDoc = documentNumber.trim();
+    if (cleanDoc && (cleanDoc.length < 4 || cleanDoc.length > 30)) {
+      addToast({
+        title: "Documento inválido",
+        description:
+          "El documento de identidad debe tener entre 4 y 30 caracteres, o déjalo vacío si es opcional.",
+        color: "danger",
+      });
+      focusElementById("checkout-doc");
+      return false;
+    }
+    setCompletedSteps((prev) => new Set(prev).add(2));
+    return true;
   };
 
   const handlePayAndConfirm = async () => {
@@ -794,6 +797,9 @@ export default function CheckoutClient({
       setIsPaymentModalOpen(true);
       return;
     }
+    const step2Valid = await validateStep2Fields();
+    if (!step2Valid) return;
+
     setStep3Attempted(true);
     if (!termsAccepted) {
       addToast({
@@ -804,17 +810,8 @@ export default function CheckoutClient({
       focusElementById("checkout-terms");
       return;
     }
-    const cleanDoc = documentNumber.trim();
-    if (cleanDoc && (cleanDoc.length < 4 || cleanDoc.length > 30)) {
-      addToast({
-        title: "Documento inválido",
-        description:
-          "El documento de identidad debe tener entre 4 y 30 caracteres, o déjalo vacío.",
-        color: "warning",
-      });
-      return;
-    }
 
+    const cleanDoc = documentNumber.trim();
     const locationReference =
       location &&
       Number.isFinite(location.lat) &&
@@ -1615,7 +1612,11 @@ export default function CheckoutClient({
                       onClick={() => goToStep(2)}
                       type="button"
                     >
-                      <span>Continuar al paso 2: Datos personales</span>
+                      <span>
+                        {isDirectMode
+                          ? "Continuar al paso 2: Tus datos y confirmación"
+                          : "Continuar al paso 2: Tus datos y pago"}
+                      </span>
                       <Icon
                         icon="lucide:arrow-right"
                         className="w-4 h-4 stroke-[3]"
@@ -1644,33 +1645,37 @@ export default function CheckoutClient({
                 className="w-full text-left p-5 sm:p-6 flex items-center justify-between cursor-pointer hover:bg-default-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <div className="flex items-center space-x-3.5">
-                  <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center border font-bold text-sm ${
-                      completedSteps.has(2) && activeStep !== 2
-                        ? "bg-success text-success-foreground border-success"
-                        : activeStep === 2
-                          ? "bg-primary text-primary-foreground border-primary shadow-glow ring-4 ring-primary/20"
-                          : "bg-default-100 text-default-600 border-divider"
-                    }`}
-                  >
-                    {completedSteps.has(2) && activeStep !== 2 ? (
-                      <Icon icon="lucide:check" className="w-4 h-4 stroke-[3]" />
-                    ) : (
-                      2
-                    )}
-                  </div>
-                  <div>
-                    <h2
-                      id="checkout-step-2-heading"
-                      tabIndex={-1}
-                      className="text-base font-bold text-foreground flex items-center gap-2 outline-none"
+                    <div
+                      className={`w-9 h-9 rounded-full flex items-center justify-center border font-bold text-sm ${
+                        paymentCompleted
+                          ? "bg-success text-success-foreground border-success"
+                          : activeStep === 2
+                            ? "bg-primary text-primary-foreground border-primary shadow-glow ring-4 ring-primary/20"
+                            : "bg-default-100 text-default-600 border-divider"
+                      }`}
                     >
-                      2. Tus datos personales
-                    </h2>
-                    <p className="text-xs text-default-500">
-                      Información de contacto del contratista
-                    </p>
-                  </div>
+                      {paymentCompleted ? (
+                        <Icon icon="lucide:check" className="w-4 h-4 stroke-[3]" />
+                      ) : (
+                        2
+                      )}
+                    </div>
+                    <div>
+                      <h2
+                        id="checkout-step-2-heading"
+                        tabIndex={-1}
+                        className="text-base font-bold text-foreground flex items-center gap-2 outline-none"
+                      >
+                        {isDirectMode
+                          ? "2. Tus datos y confirmación"
+                          : "2. Tus datos y pago"}
+                      </h2>
+                      <p className="text-xs text-default-500">
+                        {isDirectMode
+                          ? "Completa tu contacto y confirma tu reserva"
+                          : "Completa tu contacto, acepta el acuerdo y paga seguro"}
+                      </p>
+                    </div>
                 </div>
               </button>
 
@@ -2041,88 +2046,6 @@ export default function CheckoutClient({
                     </div>
                   )}
 
-                  <div className="pt-3 flex justify-between items-center gap-3">
-                    <button
-                      className="text-xs text-default-500 hover:text-foreground px-3 py-2 min-h-11 font-semibold transition-colors"
-                      onClick={() => goToStep(1)}
-                      type="button"
-                    >
-                      ← Volver al paso 1
-                    </button>
-                    <button
-                      className="px-7 py-3 min-h-11 rounded-2xl bg-primary text-primary-foreground font-extrabold text-sm flex items-center gap-2 shadow-md transition-all"
-                      onClick={() => goToStep(3)}
-                      type="button"
-                    >
-                      <span>
-                        {isDirectMode
-                          ? "Continuar al paso 3: Contrato y firma"
-                          : "Continuar al paso 3: Pago"}
-                      </span>
-                      <Icon
-                        icon="lucide:arrow-right"
-                        className="w-4 h-4 stroke-[3]"
-                      />
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* PASO 3 */}
-            <div
-              className={`bg-content1/95 backdrop-blur-xl rounded-3xl transition-all duration-300 overflow-hidden shadow-xl relative ${
-                activeStep === 3
-                  ? "border border-primary/50"
-                  : "border border-divider"
-              }`}
-            >
-              <button
-                type="button"
-                aria-expanded={activeStep === 3}
-                disabled={!completedSteps.has(2) && activeStep < 3}
-                onClick={() => {
-                  if (completedSteps.has(2)) goToStep(3);
-                }}
-                className="w-full text-left p-5 sm:p-6 flex items-center justify-between cursor-pointer hover:bg-default-50 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <div className="flex items-center space-x-3.5">
-                  <div
-                    className={`w-9 h-9 rounded-full flex items-center justify-center border font-bold text-sm ${
-                      paymentCompleted
-                        ? "bg-success text-success-foreground border-success"
-                        : activeStep === 3
-                          ? "bg-primary text-primary-foreground border-primary shadow-glow ring-4 ring-primary/20"
-                          : "bg-default-100 text-default-600 border-divider"
-                    }`}
-                  >
-                    {paymentCompleted ? (
-                      <Icon icon="lucide:check" className="w-4 h-4 stroke-[3]" />
-                    ) : (
-                      3
-                    )}
-                  </div>
-                  <div>
-                    <h2
-                      id="checkout-step-3-heading"
-                      tabIndex={-1}
-                      className="text-base font-bold text-foreground flex items-center gap-2 outline-none"
-                    >
-                      {isDirectMode
-                        ? "3. Firma de contrato y confirmación"
-                        : "3. Confirmación y pago"}
-                    </h2>
-                    <p className="text-xs text-default-500">
-                      {isDirectMode
-                        ? "Revisa tu contrato digital, firma y confirma tu reserva"
-                        : "Revisa el contrato y reserva"}
-                    </p>
-                  </div>
-                </div>
-              </button>
-
-              {activeStep === 3 && (
-                <div className="p-6 sm:p-7 space-y-6 border-t border-divider">
                   {paymentCompleted && booking ? (
                     <div
                       role="status"
@@ -2503,7 +2426,7 @@ export default function CheckoutClient({
                       )}
                       <span>
                         {isDirectMode
-                          ? "Firmar contrato y confirmar reserva"
+                          ? "Confirmar reserva (sin cobro aquí)"
                           : pendingPayment
                             ? "Ver estado del pago en proceso"
                             : "Pagar y confirmar"}
@@ -2514,10 +2437,10 @@ export default function CheckoutClient({
                     <div className="flex justify-start">
                       <button
                         className="text-xs text-default-500 hover:text-foreground px-3 py-2 min-h-11 font-semibold transition-colors"
-                        onClick={() => void goToStep(2)}
+                        onClick={() => void goToStep(1)}
                         type="button"
                       >
-                        ← Volver al paso 2
+                        ← Volver al paso 1
                       </button>
                     </div>
                   ) : null}
