@@ -14,6 +14,7 @@ import {
 import { Icon } from "@iconify/react";
 import { useNotifications } from "@/contexts/notifications-context";
 import { getNotificationsPath } from "@/lib/dashboard-nav";
+import { parseUtcDate } from "@/lib/date-utils";
 import {
     getNotificationActionLabel,
     getNotificationHref,
@@ -47,7 +48,7 @@ type Props = {
 };
 
 function formatRelativeTime(date: string, nowMs: number): string {
-    const diffMs = nowMs - new Date(date).getTime();
+    const diffMs = nowMs - parseUtcDate(date).getTime();
     const minutes = Math.floor(diffMs / 60_000);
     if (minutes < 1) return "Ahora";
     if (minutes < 60) return `Hace ${minutes} min`;

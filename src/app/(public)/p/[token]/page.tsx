@@ -101,6 +101,8 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
         if (err instanceof ApiError) {
             if (err.status === 404) {
                 errorReason = "not_found";
+            } else if (err.status === 410) {
+                errorReason = "expired";
             } else if (err.status === 400) {
                 if (err.message.toLowerCase().includes("utilizado") || err.message.toLowerCase().includes("completado")) {
                     errorReason = "completed";

@@ -28,6 +28,7 @@ import {
     switchBookingLinkMode,
 } from "@/lib/booking-links";
 import { formatCurrency } from "@/lib/booking-labels";
+import { parseUtcDate } from "@/lib/date-utils";
 import { formatDateTime } from "@/lib/date-utils";
 
 const FUNNEL_STEPS = [
@@ -142,6 +143,12 @@ export default function MusicianLinksView() {
     const [switchingToken, setSwitchingToken] = useState<string | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
+    const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+    useEffect(() => {
+        const id = window.setInterval(() => setNowMs(Date.now()), 30_000);
+        return () => window.clearInterval(id);
+    }, []);
 
     const loadLinks = useCallback(async (options?: { silent?: boolean }) => {
         if (options?.silent) {
@@ -153,6 +160,7 @@ export default function MusicianLinksView() {
         try {
             const data = await getMyBookingLinks();
             setLinks(data);
+            setNowMs(Date.now());
         } catch (error: unknown) {
             if (!options?.silent) {
                 const message =
@@ -256,7 +264,7 @@ export default function MusicianLinksView() {
         (l) =>
             l.status !== "completed" &&
             l.status !== "expired" &&
-            new Date(l.expires_at) >= new Date(),
+            parseUtcDate(l.expires_at).getTime() >= nowMs,
     ).length;
     const completedCount = links.filter((l) => l.status === "completed").length;
     const expiredCount = links.length - activeCount - completedCount;
@@ -413,7 +421,7 @@ export default function MusicianLinksView() {
                         const isExpired =
                             link.status === "expired" ||
                             (link.status !== "completed" &&
-                                new Date(link.expires_at) < new Date());
+                                parseUtcDate(link.expires_at).getTime() < nowMs);
                         const linkUrl =
                             typeof window !== "undefined"
                                 ? `${window.location.origin}/p/${link.token}`
@@ -490,7 +498,10 @@ export default function MusicianLinksView() {
                         ).length;
 
                         const whatsappUrl =
-                            link.status !== "completed" && mergedPhone && linkUrl
+                            link.status !== "completed" &&
+                            !isExpired &&
+                            mergedPhone &&
+                            linkUrl
                                 ? buildWhatsAppFollowupUrl(
                                       mergedPhone,
                                       mergedFullname,
@@ -572,7 +583,9 @@ export default function MusicianLinksView() {
                                                 variant="flat"
                                             >
                                                 {link.status === "completed"
-                                                    ? "Pagado"
+                                                    ? isDirectMode
+                                                        ? "Confirmado"
+                                                        : "Pagado"
                                                     : isExpired
                                                       ? "Expirado"
                                                       : "Pendiente"}
@@ -719,12 +732,23 @@ export default function MusicianLinksView() {
                                                 size="sm"
                                                 color="default"
                                                 variant="flat"
-                                                onPress={() => {
-                                                    navigator.clipboard.writeText(linkUrl);
-                                                    addToast({
-                                                        title: "Enlace copiado",
-                                                        color: "success",
-                                                    });
+                                                onPress={async () => {
+                                                    try {
+                                                        await navigator.clipboard.writeText(
+                                                            linkUrl,
+                                                        );
+                                                        addToast({
+                                                            title: "Enlace copiado",
+                                                            color: "success",
+                                                        });
+                                                    } catch {
+                                                        addToast({
+                                                            title: "No se pudo copiar automáticamente",
+                                                            description:
+                                                                "Selecciona y copia el enlace manualmente.",
+                                                            color: "warning",
+                                                        });
+                                                    }
                                                 }}
                                                 isDisabled={link.status !== "active" || isExpired}
                                             >

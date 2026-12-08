@@ -36,9 +36,14 @@ import type { AdminBookingOut, BookingStatus } from "@/types/api";
 
 const STATUS_FILTERS: Array<{ key: string; label: string }> = [
     { key: "all", label: "Todos" },
+    { key: "requested", label: "Solicitadas" },
+    { key: "accepted", label: "Cotizadas" },
+    { key: "contract_pending", label: "Contrato pendiente" },
+    { key: "contract_signed", label: "Contrato firmado" },
     { key: "payment_retained", label: "Confirmadas" },
     { key: "change_pending", label: "Cambio pendiente" },
     { key: "in_progress", label: "En evento" },
+    { key: "payment_released", label: "Pago liberado" },
     { key: "completed", label: "Completadas" },
     { key: "cancelled", label: "Canceladas" },
     { key: "refund_pending_approval", label: "Reembolso por aprobar" },

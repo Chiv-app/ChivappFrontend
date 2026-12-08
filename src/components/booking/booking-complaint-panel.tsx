@@ -33,8 +33,10 @@ const REFUND_STATUS_LABEL: Record<string, string> = {
     none: "Sin devolución",
     awaiting_transfer: "Espera transferencia admin",
     awaiting_validation: "Tu turno: validar comprobante",
+    processing: "En proceso",
     completed: "Devolución confirmada",
     rejected: "Comprobante rechazado",
+    needs_attention: "Requiere atención",
 };
 
 export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Props) {

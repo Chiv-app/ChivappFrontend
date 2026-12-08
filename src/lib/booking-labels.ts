@@ -253,6 +253,7 @@ export const PAYMENT_TYPE_LABELS: Record<string, string> = {
     full: "Pago total",
     // Legacy: pagos antiguos registrados como "advance" equivalen al pago total.
     advance: "Pago total",
+    refund: "Reembolso",
 };
 
 export const CANONICAL_EVENT_TYPES = [

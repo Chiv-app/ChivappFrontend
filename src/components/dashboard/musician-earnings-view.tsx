@@ -175,6 +175,30 @@ function getDebtStateMeta(item: MusicianDebtItem): {
                 color: "warning",
                 badgeClass: "bg-warning/20 text-warning-text border-warning/35",
             };
+        case "needs_attention":
+            return {
+                label: "Requiere atención",
+                color: "danger",
+                badgeClass: "bg-danger/15 text-danger-text border-danger/30",
+            };
+        case "refund_pending_transfer":
+            return {
+                label: "Devolución pendiente",
+                color: "warning",
+                badgeClass: "bg-warning/20 text-warning-text border-warning/35",
+            };
+        case "refund_pending_validation":
+            return {
+                label: "Validando devolución",
+                color: "secondary",
+                badgeClass: "bg-secondary/15 text-secondary border-secondary/30",
+            };
+        case "none":
+            return {
+                label: "Sin saldo",
+                color: "default",
+                badgeClass: "bg-default-100 text-default-700 border-default-200",
+            };
         case "settled":
             return {
                 label: "Transferido",

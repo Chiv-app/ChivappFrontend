@@ -8,15 +8,18 @@ import {
     ModalHeader,
 } from "@heroui/react";
 import MusicianCreateBookingForm from "@/components/booking/musician-create-booking-form";
+import type { BookingOut } from "@/types/api";
 
 type Props = {
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
+    onCreated?: (booking: BookingOut) => void;
 };
 
 export default function MusicianCreateBookingModal({
     isOpen,
     onOpenChange,
+    onCreated,
 }: Props) {
     return (
         <Modal
@@ -42,7 +45,12 @@ export default function MusicianCreateBookingModal({
                             </span>
                         </ModalHeader>
                         <ModalBody className="pb-6">
-                            <MusicianCreateBookingForm onSuccess={onClose} />
+                            <MusicianCreateBookingForm
+                                onSuccess={(booking) => {
+                                    onCreated?.(booking);
+                                    onClose();
+                                }}
+                            />
                         </ModalBody>
                     </>
                 )}

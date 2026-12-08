@@ -30,14 +30,14 @@ import {
     searchPlaces,
 } from "@/lib/geocoding";
 import { getMusicianProfile } from "@/lib/profiles";
-import type { EnsembleMemberOut } from "@/types/api";
+import type { BookingOut, EnsembleMemberOut } from "@/types/api";
 
 const DOCUMENT_TYPES = ["DNI", "CE", "Pasaporte", "RUC", "Otro"];
 
 type WizardStep = 1 | 2 | 3;
 
 type Props = {
-    onSuccess?: () => void;
+    onSuccess?: (booking: BookingOut) => void;
 };
 
 function addHoursToTime(startTime: string, hoursToAdd: number): string {
@@ -496,7 +496,7 @@ export default function MusicianCreateBookingForm({ onSuccess }: Props) {
                     "Tu agenda quedó bloqueada y ya puedes gestionar la presentación y el reparto a tu banda.",
                 color: "success",
             });
-            onSuccess?.();
+            onSuccess?.(booking);
             router.push(`/musician/bookings?id=${booking.id}`);
         } catch (error) {
             addToast({

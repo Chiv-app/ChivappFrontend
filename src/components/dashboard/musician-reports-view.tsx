@@ -64,7 +64,7 @@ function defaultFrom(): string {
 }
 
 function defaultTo(): string {
-    return new Date().toISOString().slice(0, 10);
+    return new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
 }
 
 function formatEventTitle(eventType?: string | null): string {
@@ -75,7 +75,10 @@ function formatEventTitle(eventType?: string | null): string {
 
 const STATUS_OPTIONS = [
     { key: "__all", label: "Todos" },
-    ...Object.entries(BOOKING_STATUS_LABELS).map(([key, label]) => ({ key, label })),
+    ...Object.keys(BOOKING_STATUS_LABELS).map((key) => ({
+        key,
+        label: getBookingStatusLabel(key as BookingStatus, "musician"),
+    })),
 ];
 
 export default function MusicianReportsView() {

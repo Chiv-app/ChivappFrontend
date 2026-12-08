@@ -32,7 +32,12 @@ export default function ContractorDashboardPage() {
             listBookings()
                 .then((bookings) => {
                     setActiveBookings(
-                        bookings.filter((booking) => booking.status !== "cancelled").length,
+                        bookings.filter(
+                            (booking) =>
+                                booking.status !== "cancelled" &&
+                                booking.status !== "completed" &&
+                                booking.status !== "payment_released",
+                        ).length,
                     );
                 })
                 .catch((err) => {

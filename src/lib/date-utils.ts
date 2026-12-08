@@ -1,10 +1,18 @@
-function normalizeUtcString(value: string): string {
+export function normalizeUtcString(value: string): string {
     // If it's a full ISO string from the backend (has T) but no timezone (Z or +/-, e.g. 2026-09-15T21:00:00)
     // append 'Z' so the browser parses it as UTC.
     if (value.includes("T") && !value.endsWith("Z") && !value.includes("+") && !value.match(/-\d{2}:\d{2}$/)) {
         return value + "Z";
     }
     return value;
+}
+
+/**
+ * Parsea de forma segura un ISO datetime UTC (con o sin sufijo Z) enviado por el backend.
+ */
+export function parseUtcDate(value: string | Date): Date {
+    if (value instanceof Date) return value;
+    return new Date(normalizeUtcString(value));
 }
 
 /**

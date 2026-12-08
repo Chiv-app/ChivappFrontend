@@ -7,6 +7,7 @@ import BookingContractConfirmCard from "@/components/booking/booking-contract-co
 import BookingContractorRequestedCard from "@/components/booking/booking-contractor-requested-card";
 import BookingQuoteReviewCard from "@/components/booking/booking-quote-review-card";
 import { acceptQuote, rejectQuote } from "@/lib/bookings";
+import { isDirectExternalBooking } from "@/lib/platform-fee";
 import { getBookingContract } from "@/lib/contracts";
 import type { BookingOut, ContractOut } from "@/types/api";
 
@@ -60,8 +61,9 @@ export default function BookingContractorActions({
             onUpdated(updated);
             addToast({
                 title: "Cotización aceptada",
-                description:
-                    "Revisa el contrato, fírmalo y confirma de forma segura con Mercado Pago.",
+                description: isDirectExternalBooking(updated)
+                    ? "Revisa y confirma el acuerdo digital (pago directo con el músico, sin cobro en plataforma)."
+                    : "Revisa el contrato, fírmalo y confirma de forma segura con Mercado Pago.",
                 color: "success",
             });
         } catch (error) {

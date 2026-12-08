@@ -385,7 +385,6 @@ export function BookingDetailPreviewContent({
     }, [booking.id, markReadForBooking]);
     const isGuestContractor = Boolean(
         booking.contractor_is_guest ||
-            isDirectBooking ||
             /^Cliente\s*\(/i.test(booking.contractor_name?.trim() || ""),
     );
     const confirmed = isConfirmedBookingStatus(booking.status);
@@ -572,10 +571,17 @@ export function BookingDetailPreviewContent({
           ? null
           : isDirectBooking
             ? booking.status === "payment_retained"
-                ? "Contrata directa confirmada (pago gestionado directamente con tu cliente, 0 % comisión). Coordina por llamada o WhatsApp y registra el inicio del show el día del evento."
+                ? role === "contractor"
+                    ? "Contrata directa confirmada (pago acordado directamente con el músico, 0 % comisión). Coordina los últimos detalles por llamada o WhatsApp."
+                    : "Contrata directa confirmada (pago gestionado directamente con tu cliente, 0 % comisión). Coordina por llamada o WhatsApp y registra el inicio del show el día del evento."
                 : booking.status === "in_progress"
                   ? "Presentación en curso — al finalizar puedes cerrarla con un clic."
-                  : getBookingStatusHint(booking.status, role)
+                  : booking.status === "contract_pending" ||
+                      booking.status === "contract_signed"
+                    ? role === "contractor"
+                        ? "Revisa y confirma el acuerdo digital para dejar tu reserva lista (pago directo con el músico, sin cobro en plataforma)."
+                        : "Pendiente de confirmación del acuerdo digital por parte del cliente (pago directo, 0 % comisión)."
+                    : getBookingStatusHint(booking.status, role)
             : getBookingStatusHint(booking.status, role);
 
     const complaintOpen = booking.complaint_status === "open";
@@ -728,9 +734,17 @@ export function BookingDetailPreviewContent({
             const res = await createContractorBookingAccessLink(booking.id);
             const url = `${window.location.origin}${res.path}`;
             setContractorAccessLink(url);
-            await navigator.clipboard.writeText(url);
+            let copied = false;
+            try {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            } catch {
+                copied = false;
+            }
             addToast({
-                title: "Enlace para el contratista copiado",
+                title: copied
+                    ? "Enlace para el contratista copiado"
+                    : "Enlace para el contratista generado",
                 description:
                     "Compártelo con tu cliente: al ingresar iniciará sesión o creará su cuenta de contratista y entrará directo a esta reserva.",
                 color: "success",
@@ -810,9 +824,17 @@ export function BookingDetailPreviewContent({
             });
             const url = `${window.location.origin}/p/${res.token}`;
             setGeneratedClientLink(url);
-            await navigator.clipboard.writeText(url);
+            let copied = false;
+            try {
+                await navigator.clipboard.writeText(url);
+                copied = true;
+            } catch {
+                copied = false;
+            }
             addToast({
-                title: "Enlace copiado al portapapeles",
+                title: copied
+                    ? "Enlace copiado al portapapeles"
+                    : "Enlace generado",
                 description:
                     "Envíaselo a tu cliente para que marque la ubicación GPS exacta, complete sus datos y firme el contrato digital (sin cobro).",
                 color: "success",

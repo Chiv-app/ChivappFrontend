@@ -47,6 +47,9 @@ export function needsMusicianAction(booking: BookingOut) {
         return booking.member_invite_status === "pending";
     }
     if (booking.complaint_status === "open") return true;
+    if (booking.status === "change_pending") {
+        return booking.change_requested_by !== "musician";
+    }
     return ACTION_STATUSES.includes(booking.status);
 }
 
@@ -308,6 +311,10 @@ export default function MusicianBookingsView() {
                 <MusicianCreateBookingModal
                     isOpen={isCreateOpen}
                     onOpenChange={setIsCreateOpen}
+                    onCreated={(created) => {
+                        void loadBookings();
+                        setSelectedBookingId(created.id);
+                    }}
                 />
             ) : null}
 
@@ -681,6 +688,7 @@ export default function MusicianBookingsView() {
 
                                     return (
                                         <BookingDetailPreviewContent
+                                            key={activeSelectedBooking.id}
                                             booking={activeSelectedBooking}
                                             role="musician"
                                             urgent={urgent}
@@ -760,6 +768,7 @@ export default function MusicianBookingsView() {
             {/* Bottom Sheet (Mobile) al tocar una reserva */}
             {activeSelectedBooking ? (
                 <BookingMobileSheet
+                    key={activeSelectedBooking.id}
                     isOpen={isMobileSheetOpen}
                     onOpenChange={setIsMobileSheetOpen}
                     booking={activeSelectedBooking}

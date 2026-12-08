@@ -5,7 +5,7 @@ import {
 import LocationMapPreview from "@/components/ui/location-map-preview";
 import type { BookingOut } from "@/types/api";
 import { Icon } from "@iconify/react";
-import { BOOKING_STATUS_LABELS } from '@/lib/booking-labels';
+import { BOOKING_STATUS_LABELS, formatBookingDate } from "@/lib/booking-labels";
 import { Button, Card, CardBody, Chip } from "@heroui/react";
 
 function formatDuration(start: string, end: string | null) {
@@ -95,12 +95,7 @@ export default function BookingCommitmentCard({
                         <div className="flex flex-col min-w-0">
                             <p className="text-xs text-default-500 font-medium mb-1">Fecha y Hora</p>
                             <p className="text-base font-bold text-foreground dark:text-white text-balance leading-snug">
-                                {new Date(booking.event_date + "T00:00:00").toLocaleDateString("es-PE", {
-                                    weekday: "long",
-                                    day: "numeric",
-                                    month: "long",
-                                    year: "numeric",
-                                })}
+                                {formatBookingDate(booking.event_date)}
                             </p>
                             <p className="text-sm text-default-400 mt-1 flex items-center gap-1.5">
                                 <span className="text-foreground dark:text-white font-medium">

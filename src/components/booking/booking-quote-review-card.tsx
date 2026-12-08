@@ -15,6 +15,7 @@ import {
 import {
     contractorPayableTotal,
     estimateNormalServiceFee,
+    isDirectExternalBooking,
     platformAppFeeAmount,
     platformFeeAmount,
     platformGatewayFeeAmount,
@@ -218,7 +219,9 @@ export default function BookingQuoteReviewCard({
 
                 <div className="rounded-2xl border border-default-200 bg-default-50/60 p-4 space-y-3">
                     <p className="text-sm font-semibold text-foreground">
-                        ¿Qué pasa después y cómo te protege Chivapp?
+                        {isDirectExternalBooking(booking)
+                            ? "¿Qué pasa después de aceptar esta cotización?"
+                            : "¿Qué pasa después y cómo te protege Chivapp?"}
                     </p>
                     <ol className="flex flex-col gap-2 text-sm text-default-600">
                         <li className="flex items-start gap-2">
@@ -227,7 +230,9 @@ export default function BookingQuoteReviewCard({
                                 width={18}
                                 className="text-success shrink-0 mt-0.5"
                             />
-                            Si aceptas, pasarás al contrato digital para elegir repertorio, firmar y pagar de forma segura con Mercado Pago (aún no se realiza ningún cobro en este paso).
+                            {isDirectExternalBooking(booking)
+                                ? "Si aceptas, pasarás al acuerdo digital para confirmar los detalles de tu evento (pago acordado directamente con el músico, 0 % comisión en Chivapp)."
+                                : "Si aceptas, pasarás al contrato digital para elegir repertorio, firmar y pagar de forma segura con Mercado Pago (aún no se realiza ningún cobro en este paso)."}
                         </li>
                         <li className="flex items-start gap-2">
                             <Icon
@@ -235,7 +240,9 @@ export default function BookingQuoteReviewCard({
                                 width={18}
                                 className="text-primary shrink-0 mt-0.5"
                             />
-                            Tu dinero queda protegido hasta que el evento se realice. Si el músico cancela, recibes el 100% de reembolso; si tú cancelas después de pagar, la devolución se calcula según la anticipación al evento estipulada en el contrato.
+                            {isDirectExternalBooking(booking)
+                                ? "Esta reserva es de pago directo fuera de plataforma: Chivapp registra tu acuerdo y comprobante digital, mientras que el pago y cualquier ajuste se coordinan directamente con el músico."
+                                : "Tu dinero queda protegido hasta que el evento se realice. Si el músico cancela, recibes el 100% de reembolso; si tú cancelas después de pagar, la devolución se calcula según la anticipación al evento estipulada en el contrato."}
                         </li>
                         <li className="flex items-start gap-2">
                             <Icon

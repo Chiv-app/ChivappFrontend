@@ -29,6 +29,7 @@ import {
     formatCurrency,
     isCancellableBookingStatus,
 } from "@/lib/booking-labels";
+import { isDirectExternalBooking } from "@/lib/platform-fee";
 import { checkMercadoPagoPaymentStatus } from "@/lib/payments";
 import type { BookingOut, BookingStatus } from "@/types/api";
 
@@ -53,6 +54,9 @@ function needsContractorAction(booking: BookingOut) {
     ) {
         return true;
     }
+    if (booking.status === "change_pending") {
+        return booking.change_requested_by === "musician";
+    }
     return ACTION_STATUSES.includes(booking.status);
 }
 
@@ -76,7 +80,12 @@ function actionLabel(booking: BookingOut) {
     const status = booking.status;
     if (status === "accepted") return "Revisar cotización";
     if (status === "contract_pending") return "Firmar contrato";
-    if (status === "contract_signed") return "Completar pago";
+    if (status === "contract_signed") {
+        return isDirectExternalBooking(booking)
+            ? "Confirmar acuerdo"
+            : "Completar pago";
+    }
+    if (status === "change_pending") return "Revisar cambio";
     if (status === "in_progress") return "Calificar presentación";
     if (
         status === "completed" ||
@@ -636,6 +645,7 @@ export default function ContractorBookingsView() {
                         <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
                             <CardBody className="p-6">
                                 <BookingDetailPreviewContent
+                                    key={activeSelectedBooking.id}
                                     booking={activeSelectedBooking}
                                     role="contractor"
                                     urgent={needsContractorAction(
@@ -709,6 +719,7 @@ export default function ContractorBookingsView() {
             {/* Bottom Sheet (Mobile) */}
             {activeSelectedBooking ? (
                 <BookingMobileSheet
+                    key={activeSelectedBooking.id}
                     isOpen={isMobileSheetOpen}
                     onOpenChange={setIsMobileSheetOpen}
                     booking={activeSelectedBooking}

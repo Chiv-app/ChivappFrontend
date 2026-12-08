@@ -44,7 +44,11 @@ import {
     settleAdminBooking,
     updateAdminPaymentInstructions,
 } from "@/lib/admin";
-import { formatCurrency, PAYMENT_STATUS_LABELS } from "@/lib/booking-labels";
+import {
+    formatCurrency,
+    PAYMENT_STATUS_LABELS,
+    PAYMENT_TYPE_LABELS,
+} from "@/lib/booking-labels";
 import { UI } from "@/lib/ui-classes";
 import { resolveUploadUrl } from "@/lib/uploads";
 import type {
@@ -61,6 +65,7 @@ const STATUS_FILTERS = [
     { key: "retained", label: "Retenidos" },
     { key: "released", label: "Liberados" },
     { key: "failed", label: "Fallidos" },
+    { key: "rejected", label: "Rechazados" },
     { key: "refunded", label: "Reembolsados" },
 ];
 
@@ -72,7 +77,18 @@ const STATUS_COLOR: Record<
     retained: "primary",
     released: "success",
     failed: "danger",
+    rejected: "danger",
     refunded: "default",
+};
+
+const REFUND_STATUS_LABELS: Record<string, string> = {
+    none: "Sin devolución",
+    awaiting_transfer: "Espera transferencia admin",
+    awaiting_validation: "Espera validación contratista",
+    processing: "En proceso",
+    completed: "Devolución confirmada",
+    rejected: "Comprobante rechazado",
+    needs_attention: "Requiere atención",
 };
 
 const SETTLEMENT_LABEL: Record<string, string> = {
@@ -970,18 +986,24 @@ export default function AdminPaymentsPage() {
                                                         item.settlement_state === "payable"
                                                             ? "primary"
                                                             : item.settlement_state ===
-                                                                "awaiting_admin"
+                                                                  "awaiting_admin" ||
+                                                                item.settlement_state ===
+                                                                  "awaiting_reviews" ||
+                                                                item.settlement_state ===
+                                                                  "refund_pending_transfer"
                                                               ? "warning"
                                                               : item.settlement_state ===
-                                                                  "disputed"
+                                                                    "disputed" ||
+                                                                  item.settlement_state ===
+                                                                    "needs_attention"
                                                                 ? "danger"
                                                                 : item.settlement_state ===
-                                                                    "refund_pending_transfer"
-                                                                  ? "warning"
+                                                                    "refund_pending_validation"
+                                                                  ? "secondary"
                                                                   : item.settlement_state ===
-                                                                      "refund_pending_validation"
-                                                                    ? "secondary"
-                                                                    : "success"
+                                                                      "settled"
+                                                                    ? "success"
+                                                                    : "default"
                                                     }
                                                 >
                                                     {SETTLEMENT_LABEL[item.settlement_state] ||
@@ -1086,7 +1108,7 @@ export default function AdminPaymentsPage() {
                                                         ),
                                                     )}
                                                     {item.complaint.refund_status
-                                                        ? ` · Estado devolución: ${item.complaint.refund_status}`
+                                                        ? ` · Estado devolución: ${REFUND_STATUS_LABELS[item.complaint.refund_status] || item.complaint.refund_status}`
                                                         : ""}
                                                 </p>
                                             ) : null}
@@ -1213,8 +1235,12 @@ export default function AdminPaymentsPage() {
                             <TableRow key={payment.id}>
                                 <TableCell>
                                     <div>
-                                        <p className="font-medium capitalize">
-                                            {payment.payment_type || "pago"}
+                                        <p className="font-medium">
+                                            {PAYMENT_TYPE_LABELS[
+                                                payment.payment_type || ""
+                                            ] ||
+                                                payment.payment_type ||
+                                                "Pago"}
                                         </p>
                                         <p className="text-xs text-default-500">
                                             {formatDateTime(payment.created_at)}

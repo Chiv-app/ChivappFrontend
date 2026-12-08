@@ -21,9 +21,9 @@ import {
 } from "@/components/dashboard/dashboard-module-header";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import {
-    BOOKING_STATUS_LABELS,
     formatBookingDate,
     formatCurrency,
+    getBookingStatusLabel,
 } from "@/lib/booking-labels";
 import {
     listMemberSettlements,
@@ -56,8 +56,10 @@ function PayoutDetailContent({
     onSaveRow: (row: MemberSettlementBookingOut, lock: boolean) => void;
     onMarkPaid: (bookingId: string, payoutId: string) => void;
 }) {
-    const statusLabel =
-        BOOKING_STATUS_LABELS[row.status as BookingStatus] ?? row.status;
+    const statusLabel = getBookingStatusLabel(
+        row.status as BookingStatus,
+        "musician",
+    );
     const isSaving = savingId === row.booking_id;
 
     return (
