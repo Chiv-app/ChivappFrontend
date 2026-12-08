@@ -7,7 +7,7 @@ import { getMusicianById } from "@/lib/musicians";
 import { buildPageMetadata, musicianJsonLd, serializeJsonLd } from "@/lib/seo";
 import type { MusicianDetail } from "@/types/ui/musician";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const getCachedMusicianById = cache((slug: string) => getMusicianById(slug));
 

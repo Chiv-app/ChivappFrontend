@@ -21,7 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     });
 }
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const SEARCH_LIMIT = 20;
 

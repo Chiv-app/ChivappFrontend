@@ -10,7 +10,7 @@ export const metadata: Metadata = buildPageMetadata({
     path: "/",
 });
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 const HOME_MUSICIANS_LIMIT = 5;
 

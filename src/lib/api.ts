@@ -240,6 +240,7 @@ export async function apiFetchWithHeaders<T>(
     try {
         res = await fetch(`${getApiUrl()}${endpoint}`, {
             ...options,
+            cache: options.cache ?? "no-store",
             signal,
             credentials: "include",
             headers: {

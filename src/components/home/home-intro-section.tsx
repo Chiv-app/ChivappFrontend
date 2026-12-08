@@ -1,11 +1,15 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@iconify/react";
 import MusicianCard from "@/components/layout/musician-card";
 import EmptyMusiciansState from "@/components/musicians/empty-musicians-state";
+import { getMusicians } from "@/lib/musicians";
 import type { MusicianCard as MusicianCardModel } from "@/types/ui/musician";
 import { motion } from "framer-motion";
+
+const HOME_MUSICIANS_LIMIT = 5;
 
 type Props = {
     musicians: MusicianCardModel[];
@@ -23,9 +27,48 @@ const QUICK_CATEGORIES = [
 ];
 
 export default function HomeIntroSection({
-    musicians,
-    hasMoreMusicians = false,
+    musicians: initialMusicians,
+    hasMoreMusicians: initialHasMore = false,
 }: Props) {
+    const [musicians, setMusicians] = useState<MusicianCardModel[]>(initialMusicians);
+    const [hasMoreMusicians, setHasMoreMusicians] = useState(initialHasMore);
+    const [isRecovering, setIsRecovering] = useState(initialMusicians.length === 0);
+
+    useEffect(() => {
+        if (initialMusicians.length > 0) return;
+        let cancelled = false;
+
+        async function loadWithRetry() {
+            try {
+                const list = await getMusicians({ limit: HOME_MUSICIANS_LIMIT + 1 });
+                if (!cancelled) {
+                    setMusicians(list.slice(0, HOME_MUSICIANS_LIMIT));
+                    setHasMoreMusicians(list.length > HOME_MUSICIANS_LIMIT);
+                    setIsRecovering(false);
+                }
+            } catch {
+                // Reintento breve por si el backend estaba despertando (cold start).
+                await new Promise((r) => window.setTimeout(r, 1500));
+                if (cancelled) return;
+                try {
+                    const list = await getMusicians({ limit: HOME_MUSICIANS_LIMIT + 1 });
+                    if (!cancelled) {
+                        setMusicians(list.slice(0, HOME_MUSICIANS_LIMIT));
+                        setHasMoreMusicians(list.length > HOME_MUSICIANS_LIMIT);
+                    }
+                } catch {
+                    // Mantener estado vacío si ambos intentos fallan.
+                } finally {
+                    if (!cancelled) setIsRecovering(false);
+                }
+            }
+        }
+
+        void loadWithRetry();
+        return () => {
+            cancelled = true;
+        };
+    }, [initialMusicians.length]);
     return (
         <section
             id="musicians"
@@ -62,7 +105,20 @@ export default function HomeIntroSection({
                 </nav>
             </motion.div>
 
-            {musicians.length === 0 ? (
+            {isRecovering ? (
+                <div
+                    aria-busy="true"
+                    aria-label="Cargando artistas destacados"
+                    className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6"
+                >
+                    {[0, 1, 2, 3].map((idx) => (
+                        <div
+                            key={idx}
+                            className="h-80 rounded-3xl bg-content1 border border-default-200/70 animate-pulse"
+                        />
+                    ))}
+                </div>
+            ) : musicians.length === 0 ? (
                 <EmptyMusiciansState />
             ) : (
                 <motion.div
