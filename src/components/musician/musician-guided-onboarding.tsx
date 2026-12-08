@@ -13,7 +13,6 @@ import ChoiceChip from "@/components/ui/choice-chip";
 import { CameraCaptureModal } from "@/components/ui/camera-capture-modal";
 import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
 import CoverageRadiusMap, { type CoverageRing } from "@/components/ui/coverage-radius-map";
-import SignaturePad from "@/components/ui/signature-pad";
 import { useAuth } from "@/contexts/auth-context";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { ApiError } from "@/lib/api";
@@ -1568,7 +1567,7 @@ export default function MusicianGuidedOnboarding() {
             case "dni":
                 return (
                     <>
-                        {title("Confirma que eres tú", "Sube una foto de tu DNI, carné de extranjería o pasaporte.")}
+                        {title("Confirma que eres tú", "Sube una foto de tu documento de identidad nacional, pasaporte o permiso de residencia.")}
                         <div className="grid gap-2">
                             <Input
                                 id="guide-fullname"
@@ -1647,21 +1646,15 @@ export default function MusicianGuidedOnboarding() {
             case "firma":
                 return (
                     <>
-                        {title("Tu firma para los contratos", "La haces una vez y se usa en cada contrato. Nosotros ya preparamos el contrato.")}
-                        <div id="guide-signature" className="grid gap-3">
-                            {data.signatureUrl && !data.signatureDataUrl ? (
-                                <p className="inline-flex items-center gap-2 text-sm font-semibold text-success-text">
-                                    <Icon icon="material-symbols:check-circle-outline" width={18} aria-hidden="true" /> Ya tienes una firma guardada. Dibuja otra solo si quieres cambiarla.
+                        {title("Contrato electrónico listo", "Tus contratos se firman automáticamente mediante aceptación electrónica (clickwrap) con fecha, IP y hash SHA-256, sin necesidad de dibujar una firma.")}
+                        <div id="guide-signature" className="rounded-2xl border border-success/30 bg-success/5 p-4 flex items-start gap-3">
+                            <Icon icon="material-symbols:verified-user-outline" width={22} className="text-success-text shrink-0 mt-0.5" aria-hidden="true" />
+                            <div className="space-y-1 text-sm">
+                                <p className="font-semibold text-foreground">Aceptación electrónica activa (estándar internacional)</p>
+                                <p className="text-xs text-default-600 leading-relaxed">
+                                    Al enviar una cotización o recibir una reserva, el contrato digital queda respaldado con tu identidad verificada, sello de tiempo UTC y huella criptográfica SHA-256.
                                 </p>
-                            ) : null}
-                            <SignaturePad
-                                value={data.signatureDataUrl}
-                                onChange={(dataUrl) => patch({ signatureDataUrl: dataUrl }, "signature")}
-                                label="Tu firma"
-                                helperText="Dibújala con el dedo o el mouse, o escribe tu nombre como firma."
-                                isInvalid={error?.field === "signature"}
-                            />
-                            <FieldError id="err-signature" error={error} field="signature" />
+                            </div>
                         </div>
                         <details className="text-sm text-default-500">
                             <summary className={`${FOCUS_RING} min-h-11 cursor-pointer text-primary-text underline underline-offset-4`}>Ver un resumen del contrato</summary>

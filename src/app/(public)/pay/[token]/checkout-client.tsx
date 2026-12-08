@@ -45,7 +45,6 @@ import BookingAchievementShareModal from "@/components/booking/booking-achieveme
 import type { BookingOut } from "@/types/api";
 import { contractorPayableTotal, estimateNormalServiceFee, platformFeeAmount } from "@/lib/platform-fee";
 import FirstBookingPromoBanner from "@/components/booking/first-booking-promo-banner";
-import SignaturePad from "@/components/ui/signature-pad";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -237,6 +236,9 @@ export default function CheckoutClient({
   );
   const [documentNumber, setDocumentNumber] = useState(
     linkData.client_document_number || draft.client_document_number || "",
+  );
+  const [showOptionalDoc, setShowOptionalDoc] = useState(
+    Boolean(linkData.client_document_number || draft.client_document_number),
   );
   const [step1Attempted, setStep1Attempted] = useState(false);
   const [step2Attempted, setStep2Attempted] = useState(false);
@@ -802,24 +804,12 @@ export default function CheckoutClient({
       focusElementById("checkout-terms");
       return;
     }
-    if (!signature) {
-      addToast({
-        title: "Firma obligatoria",
-        description:
-          "Firma o escribe tu nombre para aceptar el contrato de actuación.",
-        color: "warning",
-      });
-      const sigEl = document.getElementById("checkout-signature-section");
-      sigEl?.scrollIntoView({ behavior: "smooth", block: "center" });
-      sigEl?.focus();
-      return;
-    }
     const cleanDoc = documentNumber.trim();
-    if (cleanDoc && (cleanDoc.length < 8 || cleanDoc.length > 20)) {
+    if (cleanDoc && (cleanDoc.length < 4 || cleanDoc.length > 30)) {
       addToast({
         title: "Documento inválido",
         description:
-          "El documento de identidad debe tener entre 8 y 20 caracteres, o déjalo vacío.",
+          "El documento de identidad debe tener entre 4 y 30 caracteres, o déjalo vacío.",
         color: "warning",
       });
       return;
@@ -1860,56 +1850,69 @@ export default function CheckoutClient({
                         )}
                     </div>
                     <div>
-                      <label
-                        htmlFor="checkout-doc"
-                        className="block text-xs font-bold text-default-700 mb-1.5"
-                      >
-                        Documento de identidad (DNI/CE, opcional)
-                      </label>
-                      <input
-                        id="checkout-doc"
-                        inputMode="numeric"
-                        aria-invalid={
-                          (step2Attempted || step3Attempted) &&
-                          Boolean(documentNumber.trim()) &&
-                          (documentNumber.trim().length < 8 ||
-                            documentNumber.trim().length > 20)
-                        }
-                        aria-describedby={
-                          (step2Attempted || step3Attempted) &&
-                          Boolean(documentNumber.trim()) &&
-                          (documentNumber.trim().length < 8 ||
-                            documentNumber.trim().length > 20)
-                            ? "checkout-doc-error"
-                            : undefined
-                        }
-                        className={`bg-content1 border ${
-                          (step2Attempted || step3Attempted) &&
-                          Boolean(documentNumber.trim()) &&
-                          (documentNumber.trim().length < 8 ||
-                            documentNumber.trim().length > 20)
-                            ? "border-danger"
-                            : "border-default-300"
-                        } w-full rounded-xl px-4 py-3 text-base sm:text-sm text-foreground placeholder-default-400 focus:border-primary focus:ring-2 focus:ring-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
-                        maxLength={20}
-                        placeholder="8 dígitos"
-                        type="text"
-                        value={documentNumber}
-                        onChange={(e) => setDocumentNumber(e.target.value)}
-                      />
-                      {(step2Attempted || step3Attempted) &&
-                        Boolean(documentNumber.trim()) &&
-                        (documentNumber.trim().length < 8 ||
-                          documentNumber.trim().length > 20) && (
-                          <p
-                            id="checkout-doc-error"
-                            role="alert"
-                            className="text-xs text-danger mt-1"
+                      {!showOptionalDoc ? (
+                        <button
+                          type="button"
+                          onClick={() => setShowOptionalDoc(true)}
+                          className="min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-primary-text hover:underline underline-offset-2"
+                        >
+                          <Icon icon="lucide:plus" className="w-3.5 h-3.5" />
+                          Agregar documento para comprobante (opcional)
+                        </button>
+                      ) : (
+                        <>
+                          <label
+                            htmlFor="checkout-doc"
+                            className="block text-xs font-bold text-default-700 mb-1.5"
                           >
-                            El documento de identidad debe tener entre 8 y 20
-                            caracteres, o déjalo vacío si es opcional.
-                          </p>
-                        )}
+                            Documento de identidad / ID (opcional)
+                          </label>
+                          <input
+                            id="checkout-doc"
+                            inputMode="text"
+                            aria-invalid={
+                              (step2Attempted || step3Attempted) &&
+                              Boolean(documentNumber.trim()) &&
+                              (documentNumber.trim().length < 4 ||
+                                documentNumber.trim().length > 30)
+                            }
+                            aria-describedby={
+                              (step2Attempted || step3Attempted) &&
+                              Boolean(documentNumber.trim()) &&
+                              (documentNumber.trim().length < 4 ||
+                                documentNumber.trim().length > 30)
+                                ? "checkout-doc-error"
+                                : undefined
+                            }
+                            className={`bg-content1 border ${
+                              (step2Attempted || step3Attempted) &&
+                              Boolean(documentNumber.trim()) &&
+                              (documentNumber.trim().length < 4 ||
+                                documentNumber.trim().length > 30)
+                                ? "border-danger"
+                                : "border-default-300"
+                            } w-full rounded-xl px-4 py-3 text-base sm:text-sm text-foreground placeholder-default-400 focus:border-primary focus:ring-2 focus:ring-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
+                            maxLength={30}
+                            placeholder="Pasaporte, ID nacional o DNI"
+                            type="text"
+                            value={documentNumber}
+                            onChange={(e) => setDocumentNumber(e.target.value)}
+                          />
+                          {(step2Attempted || step3Attempted) &&
+                            Boolean(documentNumber.trim()) &&
+                            (documentNumber.trim().length < 4 ||
+                              documentNumber.trim().length > 30) && (
+                              <p
+                                id="checkout-doc-error"
+                                role="alert"
+                                className="text-xs text-danger mt-1"
+                              >
+                                El documento de identidad debe tener entre 4 y 30
+                                caracteres, o déjalo vacío si es opcional.
+                              </p>
+                            )}
+                        </>
+                      )}
                     </div>
                   </div>
 
@@ -2261,8 +2264,7 @@ export default function CheckoutClient({
                             icon="lucide:file-text"
                             className="w-4 h-4 text-primary"
                           />{" "}
-                          {linkData.contract_template_title ||
-                            "Contrato de prestación de servicios musicales"}
+                          Acuerdo de servicio (PDF automático)
                         </span>
                         <Button
                           size="sm"
@@ -2271,24 +2273,37 @@ export default function CheckoutClient({
                           onPress={() => setIsContractPreviewOpen(true)}
                           className="font-semibold text-xs"
                         >
-                          Ver contrato completo en pantalla amplia
+                          Ver acuerdo completo
                         </Button>
                       </div>
                       {!isClient && linkData.contract_template_body?.trim() ? (
                         <div
                           aria-busy="true"
                           aria-label="Cargando contrato"
-                          className="h-32 animate-pulse rounded-xl border border-divider bg-default-100 p-4"
+                          className="h-12 animate-pulse rounded-xl border border-divider bg-default-100 p-4"
                         />
                       ) : renderedContractHtml ? (
-                        <div
-                          tabIndex={0}
-                          aria-label="Contrato de prestación de servicios musicales"
-                          className="contract-doc contract-doc-page max-h-64 overflow-y-auto rounded-xl border border-divider bg-white p-4 text-xs leading-relaxed text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                          dangerouslySetInnerHTML={{
-                            __html: renderedContractHtml,
-                          }}
-                        />
+                        <details className="group rounded-xl border border-divider bg-default-50/70">
+                          <summary className="cursor-pointer list-none px-3.5 py-2.5 text-xs font-semibold text-default-700 flex items-center justify-between gap-2 select-none">
+                            <span>
+                              Se guarda automáticamente como PDF al confirmar. Toca aquí si deseas leer el texto completo.
+                            </span>
+                            <Icon
+                              icon="lucide:chevron-down"
+                              className="w-4 h-4 text-default-500 shrink-0 transition-transform group-open:rotate-180"
+                            />
+                          </summary>
+                          <div className="px-3 pb-3">
+                            <div
+                              tabIndex={0}
+                              aria-label="Contrato de prestación de servicios musicales"
+                              className="contract-doc contract-doc-page max-h-64 overflow-y-auto rounded-xl border border-divider bg-white p-4 text-xs leading-relaxed text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                              dangerouslySetInnerHTML={{
+                                __html: renderedContractHtml,
+                              }}
+                            />
+                          </div>
+                        </details>
                       ) : (
                         <ul className="list-disc list-inside space-y-1 text-default-600 text-xs">
                           <li>
@@ -2355,15 +2370,23 @@ export default function CheckoutClient({
                       </div>
                     )}
 
-                    <div id="checkout-signature-section" tabIndex={-1} className="pt-2 border-t border-divider outline-none">
-                      <SignaturePad
-                        value={signature || ""}
-                        onChange={setSignature}
-                        label="Firma del cliente"
-                        helperText="Dibuja tu firma o escribe tu nombre para aceptar el contrato."
-                        isInvalid={step3Attempted && !signature}
-                        errorMessage="Firma o escribe tu nombre para aceptar el contrato de actuación."
-                      />
+                    <div
+                      id="checkout-signature-section"
+                      tabIndex={-1}
+                      className="pt-2 border-t border-divider outline-none"
+                    >
+                      <div className="rounded-xl border border-default-200 bg-default-50/70 p-3 flex items-start gap-2.5 text-xs text-default-600">
+                        <Icon
+                          icon="lucide:shield-check"
+                          className="w-4 h-4 text-primary shrink-0 mt-0.5"
+                        />
+                        <p className="leading-relaxed">
+                          <strong className="text-foreground">
+                            Aceptación electrónica válida:
+                          </strong>{" "}
+                          al marcar la casilla inferior aceptas el contrato con registro de fecha, hora, IP y huella SHA-256 en el PDF (sin necesidad de dibujar firma).
+                        </p>
+                      </div>
                     </div>
 
                     <div className="space-y-1.5">

@@ -71,8 +71,8 @@ describe("validateStep", () => {
         expect(validateStep("dni", { ...emptyGuideData(), fullname: "Carlos Quispe", dniUrl: "/x" })).toBeNull();
     });
 
-    it("acepta una firma ya guardada o una recién dibujada", () => {
-        expect(validateStep("firma", emptyGuideData())?.field).toBe("signature");
+    it("acepta contratos con clickwrap sin exigir firma dibujada", () => {
+        expect(validateStep("firma", emptyGuideData())).toBeNull();
         expect(validateStep("firma", { ...emptyGuideData(), signatureUrl: "/firma.png" })).toBeNull();
         expect(validateStep("firma", { ...emptyGuideData(), signatureDataUrl: "data:image/png;base64,AAA" })).toBeNull();
     });
@@ -163,14 +163,14 @@ describe("guía corta de un perfil adicional", () => {
     it("omite documento y firma, que ya se dieron con el primer perfil", () => {
         expect(ADDITIONAL_FLOW).not.toContain("dni");
         expect(ADDITIONAL_FLOW).not.toContain("firma");
-        expect(ADDITIONAL_FLOW).toHaveLength(FLOW_STEPS.length - 2);
+        expect(ADDITIONAL_FLOW).toHaveLength(FLOW_STEPS.length - 1);
         expect(flowFor(false)).toBe(FLOW_STEPS);
         expect(guideStepsFor(true)).toEqual(["welcome", ...ADDITIONAL_FLOW, "enviado"]);
     });
 
-    it("no pide documento ni firma al revisar", () => {
+    it("no pide documento al revisar en perfil adicional", () => {
         const profile: GuideData = { ...complete(), dniUrl: null, signatureUrl: null };
-        expect(incompleteSteps(profile)).toEqual(["dni", "firma"]);
+        expect(incompleteSteps(profile)).toEqual(["dni"]);
         expect(incompleteSteps(profile, true)).toEqual([]);
         expect(validateStep("revision", profile, true)).toBeNull();
         expect(validateStep("revision", profile)?.field).toBe("review");

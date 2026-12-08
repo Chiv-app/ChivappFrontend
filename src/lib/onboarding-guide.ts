@@ -30,7 +30,6 @@ export const FLOW_STEPS: GuideStepId[] = [
     "foto",
     "bio",
     "dni",
-    "firma",
     "revision",
 ];
 
@@ -305,9 +304,8 @@ export function validateStep(step: GuideStepId, d: GuideData, additional = false
             }
             return d.dniUrl ? null : { field: "dni", message: "Sube una foto de tu documento para continuar." };
         case "firma":
-            return d.signatureDataUrl || d.signatureUrl
-                ? null
-                : { field: "signature", message: "Dibuja tu firma o escribe tu nombre." };
+            // Los contratos usan aceptación electrónica clickwrap (SHA-256 + timestamp + IP).
+            return null;
         case "revision": {
             const missing = incompleteSteps(d, additional);
             return missing.length === 0

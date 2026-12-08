@@ -2534,7 +2534,7 @@ function getCompactStatusBadge(
         case "contract_pending":
         case "contract_signed":
             return {
-                label: "En firma / pago",
+                label: "Por confirmar",
                 className: "bg-secondary/15 text-secondary border-secondary/25",
             };
         default:

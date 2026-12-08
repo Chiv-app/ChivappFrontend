@@ -120,9 +120,6 @@ export function validateMusicianForm(
     if (contractHtmlTextLength(state.contractBody) < 50) {
         contractMissing.push("contract_template_body");
     }
-    if (!state.signatureImageUrl) {
-        contractMissing.push("signature_image_url");
-    }
 
     const steps = [
         {
@@ -192,7 +189,7 @@ export function validateMusicianForm(
         {
             id: 9,
             key: "contract",
-            label: "Plantilla y firma de contrato",
+            label: "Plantilla de contrato",
             completed: contractMissing.length === 0,
             missing: contractMissing,
             required: false,

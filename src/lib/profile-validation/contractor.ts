@@ -18,8 +18,6 @@ export function validateContractorForm(
 ): ProfileValidationOut {
     const personalMissing: string[] = [];
     if (!state.fullname?.trim()) personalMissing.push("fullname");
-    if (!state.documentType.trim()) personalMissing.push("document_type");
-    if (!state.documentNumber.trim()) personalMissing.push("document_number");
     if (!state.address.trim()) personalMissing.push("address");
     if (!state.city.trim()) personalMissing.push("city");
 
@@ -38,15 +36,16 @@ export function validateContractorForm(
         {
             id: 2,
             key: "documents",
-            label: "Documento de identidad",
+            label: "Documento de identidad (opcional)",
             completed: documentsMissing.length === 0,
             missing: documentsMissing,
-            required: true,
+            required: false,
         },
     ];
 
-    const currentStep = steps.find((step) => !step.completed)?.id ?? steps.length + 1;
-    const canSubmit = steps.every((step) => step.completed);
+    const requiredSteps = steps.filter((step) => step.required);
+    const currentStep = requiredSteps.find((step) => !step.completed)?.id ?? steps.length + 1;
+    const canSubmit = requiredSteps.every((step) => step.completed);
 
     return {
         status,

@@ -297,10 +297,7 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
         expect(contractDoc?.textContent).toContain("15 de junio de 2027");
         expect(contractDoc?.textContent).not.toContain("{{");
 
-        // Sign and accept terms -> First checkout
-        await user.click(
-            screen.getByRole("button", { name: /Firmar contrato/i }),
-        );
+        // Accept terms via clickwrap -> First checkout
         await user.click(screen.getByRole("checkbox"));
         await user.click(
             screen.getByRole("button", { name: /Pagar y confirmar/i }),

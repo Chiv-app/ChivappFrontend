@@ -9,17 +9,22 @@ import {
     Chip,
     Divider,
     Input,
+    Modal,
+    ModalBody,
+    ModalContent,
+    ModalFooter,
+    ModalHeader,
     Textarea,
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import BookingReopenQuoteModal from "@/components/booking/booking-reopen-quote-modal";
 import BookingRepertoirePicker from "@/components/booking/booking-repertoire-picker";
 import BookingMercadoPagoModal from "@/components/booking/booking-mercadopago-modal";
 import BookingGuestUpsellModal from "@/components/booking/booking-guest-upsell-modal";
 import ContractDocumentView from "@/components/booking/contract-document-view";
 import FirstBookingPromoBanner from "@/components/booking/first-booking-promo-banner";
-import SignaturePad from "@/components/ui/signature-pad";
 import { formatCurrency } from "@/lib/booking-labels";
 import { formatClientCancellationRules } from "@/lib/cancellation-policy";
 import { useCancellationPolicy } from "@/hooks/use-cancellation-policy";
@@ -33,7 +38,6 @@ import {
     platformFeeAmount,
     platformGatewayFeeAmount,
 } from "@/lib/platform-fee";
-import { uploadSignatureDataUrl } from "@/lib/uploads";
 import type { BookingOut, ContractOut } from "@/types/api";
 
 type Props = {
@@ -45,9 +49,9 @@ type Props = {
 };
 
 const STEPS = [
-    "Revisar contrato",
+    "Revisar acuerdo",
     "Elegir repertorio",
-    "Firmar y pagar",
+    "Confirmar y pagar",
 ];
 
 export default function BookingContractConfirmCard({
@@ -60,8 +64,6 @@ export default function BookingContractConfirmCard({
     const cancellationPolicy = useCancellationPolicy();
     const [isConfirming, setIsConfirming] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
-    const [signatureDataUrl, setSignatureDataUrl] = useState<string | null>(null);
-    const [uploadedSignatureUrl, setUploadedSignatureUrl] = useState<string | null>(null);
     const [validationError, setValidationError] = useState<string | null>(null);
     const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
     const [pendingPayment, setPendingPayment] = useState<{
@@ -70,6 +72,7 @@ export default function BookingContractConfirmCard({
     } | null>(null);
     const [isUpsellModalOpen, setIsUpsellModalOpen] = useState(false);
     const [isEditOpen, setIsEditOpen] = useState(false);
+    const [isContractModalOpen, setIsContractModalOpen] = useState(false);
     const isDirectMode = isDirectExternalBooking(booking);
     const [directAddress, setDirectAddress] = useState(booking.location_address || "");
     const [directReference, setDirectReference] = useState(booking.location_reference || "");
@@ -82,7 +85,7 @@ export default function BookingContractConfirmCard({
     const isAlreadySigned =
         booking.status === "contract_signed" || Boolean(contract?.contractor_signed);
     const activeSteps = isDirectMode
-        ? ["Revisar contrato", "Completar datos y repertorio", "Firmar y confirmar"]
+        ? ["Revisar acuerdo", "Completar datos y repertorio", "Confirmar reserva"]
         : STEPS;
 
     async function completeDirectConfirmation(signatureUrl: string | null) {
@@ -112,11 +115,7 @@ export default function BookingContractConfirmCard({
         }
 
         if (isAlreadySigned) {
-            const existingSig =
-                uploadedSignatureUrl || contract?.contractor_signature_url || null;
-            if (contract?.contractor_signature_url && !uploadedSignatureUrl) {
-                setUploadedSignatureUrl(contract.contractor_signature_url);
-            }
+            const existingSig = contract?.contractor_signature_url || null;
             if (isDirectMode) {
                 setIsConfirming(true);
                 try {
@@ -140,17 +139,6 @@ export default function BookingContractConfirmCard({
             return;
         }
 
-        if (!signatureDataUrl) {
-            const msg = "Registra tu firma (dibujándola o escribiéndola con teclado) antes de continuar.";
-            setValidationError(msg);
-            addToast({
-                title: "Firma requerida",
-                description: msg,
-                color: "warning",
-            });
-            return;
-        }
-
         if (!termsAccepted) {
             const msg = "Marca la casilla para confirmar que leíste y aceptas los términos del contrato.";
             setValidationError(msg);
@@ -164,13 +152,8 @@ export default function BookingContractConfirmCard({
 
         setIsConfirming(true);
         try {
-            const signatureImageUrl = await uploadSignatureDataUrl(
-                signatureDataUrl,
-                "firma-contrato",
-            );
-            setUploadedSignatureUrl(signatureImageUrl);
             if (isDirectMode) {
-                await completeDirectConfirmation(signatureImageUrl);
+                await completeDirectConfirmation(null);
             } else if (user && user.has_password === false) {
                 setIsUpsellModalOpen(true);
             } else {
@@ -178,7 +161,7 @@ export default function BookingContractConfirmCard({
             }
         } catch (error) {
             addToast({
-                title: isDirectMode ? "No pudimos confirmar la reserva" : "Error al registrar firma",
+                title: isDirectMode ? "No pudimos confirmar la reserva" : "Error al continuar",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -316,13 +299,31 @@ export default function BookingContractConfirmCard({
                     </div>
                 </div>
 
-                <ContractDocumentView
-                    contract={contract}
-                    bookingId={booking.id}
-                    isLoading={isLoadingContract}
-                    title="Contrato de la solicitud"
-                    description="Condiciones del servicio acordadas en la cotización. Léelas completas antes de firmar. Puedes descargar el PDF cuando lo necesites."
-                />
+                <div className="rounded-2xl border border-default-200 bg-content1 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="flex items-start gap-3 min-w-0">
+                        <div className="size-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                            <Icon icon="material-symbols:description-outline" width={22} />
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-sm font-semibold text-foreground">
+                                Acuerdo de servicio listo
+                            </p>
+                            <p className="text-xs text-default-500 mt-0.5 leading-relaxed">
+                                Al confirmar se guarda automáticamente el PDF respaldado con fecha, IP y hash SHA-256. Puedes leerlo completo cuando quieras.
+                            </p>
+                        </div>
+                    </div>
+                    <Button
+                        size="sm"
+                        variant="bordered"
+                        radius="full"
+                        className="shrink-0 font-semibold"
+                        startContent={<Icon icon="material-symbols:visibility-outline" width={16} />}
+                        onPress={() => setIsContractModalOpen(true)}
+                    >
+                        Ver acuerdo completo
+                    </Button>
+                </div>
 
                 <BookingRepertoirePicker
                     booking={booking}
@@ -413,17 +414,7 @@ export default function BookingContractConfirmCard({
                         </div>
                     ) : (
                         <>
-                            <SignaturePad
-                                value={signatureDataUrl}
-                                onChange={(val) => {
-                                    setSignatureDataUrl(val);
-                                    if (val) setValidationError(null);
-                                }}
-                                label="Firma para aceptar términos y condiciones"
-                                helperText="Tu firma se guarda como adjunto y se inserta en el PDF del contrato."
-                            />
-
-                            <div className="rounded-2xl border border-default-200 bg-default-50/60 p-4">
+                            <div className="rounded-2xl border border-default-200 bg-default-50/60 p-4 space-y-2">
                                 <Checkbox
                                     isSelected={termsAccepted}
                                     onValueChange={(checked) => {
@@ -432,9 +423,11 @@ export default function BookingContractConfirmCard({
                                     }}
                                     classNames={{ label: "text-sm leading-relaxed" }}
                                 >
-                                    He leído el contrato de la solicitud y la política de cancelación, firmo y acepto sus términos
-                                    y condiciones para continuar con la reserva.
+                                    He leído el contrato de la solicitud y la política de cancelación, y acepto electrónicamente sus términos y condiciones para confirmar mi reserva.
                                 </Checkbox>
+                                <p className="text-[11px] text-default-500 pl-7">
+                                    Tu aceptación queda registrada con fecha, hora, dirección IP y huella criptográfica (SHA-256) en el PDF del contrato.
+                                </p>
                             </div>
 
                             {validationError && (
@@ -510,16 +503,12 @@ export default function BookingContractConfirmCard({
                         {isDirectMode
                             ? isConfirming
                                 ? "Confirmando reserva..."
-                                : isAlreadySigned
-                                  ? "Confirmar reserva ahora (sin cobro aquí)"
-                                  : "Firmar contrato y confirmar reserva (sin cobro aquí)"
+                                : "Confirmar reserva ahora (sin cobro aquí)"
                             : isConfirming
                               ? "Conectando con Mercado Pago..."
                               : pendingPayment
                                 ? "Ver estado del pago en proceso"
-                                : isAlreadySigned
-                                  ? `Pagar ${payLabel} con Mercado Pago`
-                                  : `Firmar contrato y pagar ${payLabel} con Mercado Pago`}
+                                : `Aceptar y pagar ${payLabel} con Mercado Pago`}
                     </Button>
                 </form>
             </CardBody>
@@ -542,7 +531,7 @@ export default function BookingContractConfirmCard({
                 onClose={() => setIsPaymentModalOpen(false)}
                 booking={booking}
                 amount={contractorTotal ?? 0}
-                signatureImageUrl={uploadedSignatureUrl || contract?.contractor_signature_url || null}
+                signatureImageUrl={contract?.contractor_signature_url || null}
                 contractBodySha256={contract?.body_sha256}
                 onPendingChange={setPendingPayment}
                 onSuccess={() => {
@@ -554,6 +543,36 @@ export default function BookingContractConfirmCard({
                         });
                 }}
             />
+
+            <Modal
+                closeButton={<ModalCloseButton aria-label="Cerrar" />}
+                isOpen={isContractModalOpen}
+                onOpenChange={setIsContractModalOpen}
+                size="3xl"
+                scrollBehavior="inside"
+            >
+                <ModalContent>
+                    {(onClose) => (
+                        <>
+                            <ModalHeader>Acuerdo de servicio</ModalHeader>
+                            <ModalBody>
+                                <ContractDocumentView
+                                    contract={contract}
+                                    bookingId={booking.id}
+                                    isLoading={isLoadingContract}
+                                    title="Acuerdo de la solicitud"
+                                    description="Condiciones del servicio acordadas en la cotización. Puedes descargar el PDF cuando lo necesites."
+                                />
+                            </ModalBody>
+                            <ModalFooter>
+                                <Button variant="flat" radius="full" onPress={onClose}>
+                                    Cerrar
+                                </Button>
+                            </ModalFooter>
+                        </>
+                    )}
+                </ModalContent>
+            </Modal>
 
             <BookingReopenQuoteModal
                 booking={booking}

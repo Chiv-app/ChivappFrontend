@@ -6,7 +6,7 @@ import type { ContractorProfileOut } from "@/types/api";
  */
 export type ContractorStepId = "contacto" | "donde" | "documento" | "revision" | "enviado";
 
-export const CONTRACTOR_FLOW: ContractorStepId[] = ["contacto", "donde", "documento", "revision"];
+export const CONTRACTOR_FLOW: ContractorStepId[] = ["contacto", "donde", "revision"];
 
 export type ContractorChapterId = "tu" | "verificacion";
 
@@ -40,9 +40,10 @@ export function contractorMinutesLeft(from: ContractorStepId): number {
 }
 
 export const DOCUMENT_TYPES = [
+    { value: "ID", label: "Documento nacional / ID", icon: "mdi:card-account-details-outline" },
+    { value: "Pasaporte", label: "Pasaporte", icon: "mdi:passport" },
     { value: "DNI", label: "DNI", icon: "mdi:card-account-details-outline" },
     { value: "CE", label: "Carné de extranjería", icon: "mdi:card-account-details-outline" },
-    { value: "Pasaporte", label: "Pasaporte", icon: "mdi:passport" },
 ] as const;
 
 export type ContractorGuideData = {
@@ -60,10 +61,9 @@ export type ContractorGuideError = { field: ContractorGuideField | "review"; mes
 
 const MIN_NAME = 3;
 const MIN_ADDRESS = 5;
-const MIN_DOCUMENT_NUMBER = 6;
 
 export function emptyContractorData(): ContractorGuideData {
-    return { fullname: "", phone: "", city: "", address: "", documentType: "DNI", documentNumber: "", documentUrl: null };
+    return { fullname: "", phone: "", city: "", address: "", documentType: "ID", documentNumber: "", documentUrl: null };
 }
 
 export function contractorDataFromProfile(profile: ContractorProfileOut, fallbackFullname?: string | null): ContractorGuideData {
@@ -90,10 +90,8 @@ export function validateContractorStep(step: ContractorStepId, d: ContractorGuid
                 ? null
                 : { field: "address", message: "Escribe tu dirección: calle, número y distrito." };
         case "documento":
-            if (d.documentNumber.trim().length < MIN_DOCUMENT_NUMBER) {
-                return { field: "documentNumber", message: "Escribe el número de tu documento." };
-            }
-            return d.documentUrl ? null : { field: "document", message: "Sube una foto de tu documento para continuar." };
+            // El documento es opcional para contratistas (estándar internacional de privacidad).
+            return null;
         case "revision": {
             const missing = incompleteContractorSteps(d);
             return missing.length === 0
@@ -113,7 +111,7 @@ const STEP_LABELS: Record<ContractorStepId, string> = {
     enviado: "envío",
 };
 
-const DATA_STEPS: ContractorStepId[] = ["contacto", "donde", "documento"];
+const DATA_STEPS: ContractorStepId[] = ["contacto", "donde"];
 
 export function incompleteContractorSteps(d: ContractorGuideData): ContractorStepId[] {
     return DATA_STEPS.filter((s) => validateContractorStep(s, d) !== null);

@@ -22,7 +22,6 @@ import {
 import { Icon } from "@iconify/react";
 import ChipListInput from "@/components/ui/chip-list-input";
 import FileUploadField from "@/components/ui/file-upload-field";
-import SignaturePad from "@/components/ui/signature-pad";
 import RepertoireListInput from "@/components/ui/repertoire-list-input";
 import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
 import CalendarConnectionCard from "@/components/musician/calendar-connection-card";
@@ -1469,50 +1468,20 @@ export default function MusicianProfileWizard() {
                             onBodyChange={setContractBody}
                             onGeneratePdf={handleGeneratePdf}
                         />
-                        <div className="rounded-2xl border border-default-200 bg-default-50/60 p-4 flex flex-col gap-4">
-                            <div>
-                                <h3 className="font-semibold text-foreground">
-                                    Tu firma digital
+                        <div className="rounded-2xl border border-success/30 bg-success/5 p-4 flex items-start gap-3">
+                            <Icon
+                                icon="material-symbols:verified-user-outline"
+                                width={22}
+                                className="text-success-text shrink-0 mt-0.5"
+                            />
+                            <div className="space-y-1">
+                                <h3 className="text-sm font-semibold text-foreground">
+                                    Aceptación electrónica activa (estándar internacional)
                                 </h3>
-                                <p className="text-sm text-default-500 mt-1">
-                                    Esta firma se insertará automáticamente en el PDF de
-                                    cada contrata que generes (lado del artista).
+                                <p className="text-xs text-default-600 leading-relaxed">
+                                    Ya no necesitas dibujar una firma: tus acuerdos de servicio se respaldan automáticamente en PDF con tu identidad verificada, sello de tiempo UTC y huella criptográfica SHA-256.
                                 </p>
                             </div>
-                            {signatureImageUrl && !signatureDataUrl ? (
-                                <div className="flex flex-col gap-3">
-                                    <div className="overflow-hidden rounded-2xl border border-default-200 bg-content1 p-4 max-w-md">
-                                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                                        <img
-                                            src={
-                                                resolveUploadUrl(signatureImageUrl) ||
-                                                signatureImageUrl
-                                            }
-                                            alt="Firma del músico"
-                                            className="max-h-28 w-full object-contain"
-                                        />
-                                    </div>
-                                    <Button
-                                        size="sm"
-                                        variant="flat"
-                                        radius="lg"
-                                        className="w-fit"
-                                        onPress={() => {
-                                            setSignatureImageUrl(null);
-                                            setSignatureDataUrl(null);
-                                        }}
-                                    >
-                                        Cambiar firma
-                                    </Button>
-                                </div>
-                            ) : (
-                                <SignaturePad
-                                    value={signatureDataUrl}
-                                    onChange={setSignatureDataUrl}
-                                    label="Dibuja tu firma"
-                                    helperText="Usa el mouse o el dedo. Se guardará con tu plantilla de contrato."
-                                />
-                            )}
                         </div>
                     </div>
                 );

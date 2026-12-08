@@ -104,26 +104,11 @@ describe("ContractorGuidedOnboarding", () => {
         expect(updateProfile).not.toHaveBeenCalled();
     });
 
-    it("sube la foto del documento como archivo privado y guarda el documento", async () => {
+    it("permite llegar a la revisión sin subir foto ni número de documento", async () => {
         getProfile.mockResolvedValue(draft({ city: "Lima", address: "Av. Los Olivos 123, Miraflores" }));
-        const user = userEvent.setup();
         render(<ContractorGuidedOnboarding />);
-        await screen.findByRole("heading", { name: "Confirma que eres tú" });
-
-        await user.type(screen.getByLabelText("Número de documento"), "45678912");
-        const file = new File(["x"], "dni.jpg", { type: "image/jpeg" });
-        await user.upload(screen.getByLabelText("Subir foto del documento"), file);
-        await waitFor(() => expect(upload).toHaveBeenCalledWith(file, { private: true }));
-
-        await user.click(screen.getByRole("button", { name: "Continuar" }));
-        await waitFor(() =>
-            expect(updateProfile).toHaveBeenCalledWith({
-                document_type: "DNI",
-                document_number: "45678912",
-                id_document_url: "/uploads/private/dni.jpg",
-            }),
-        );
         expect(await screen.findByRole("heading", { name: "Revisa y activa tu perfil" })).toBeTruthy();
+        expect(upload).not.toHaveBeenCalled();
     });
 
     it("con todo completo llega a la revisión, permite cambiar y envía el perfil", async () => {

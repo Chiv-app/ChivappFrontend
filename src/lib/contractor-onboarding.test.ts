@@ -37,9 +37,8 @@ describe("validateContractorStep", () => {
         expect(validateContractorStep("donde", { ...emptyContractorData(), city: "Lima", address: "Jr. Cusco 120" })).toBeNull();
     });
 
-    it("pide el número y la foto del documento", () => {
-        expect(validateContractorStep("documento", emptyContractorData())?.field).toBe("documentNumber");
-        expect(validateContractorStep("documento", { ...emptyContractorData(), documentNumber: "45678912" })?.field).toBe("document");
+    it("el documento es opcional para contratistas", () => {
+        expect(validateContractorStep("documento", emptyContractorData())).toBeNull();
         expect(validateContractorStep("documento", complete())).toBeNull();
     });
 
@@ -48,9 +47,9 @@ describe("validateContractorStep", () => {
     });
 
     it("la revisión lista lo que falta", () => {
-        const err = validateContractorStep("revision", { ...complete(), documentUrl: null });
+        const err = validateContractorStep("revision", { ...complete(), address: "" });
         expect(err?.field).toBe("review");
-        expect(err?.message).toBe("Falta completar: documento.");
+        expect(err?.message).toBe("Falta completar: dirección.");
         expect(validateContractorStep("revision", complete())).toBeNull();
     });
 });
@@ -58,7 +57,7 @@ describe("validateContractorStep", () => {
 describe("resumeContractorStep y datos del perfil", () => {
     it("retoma en el primer paso incompleto o en la revisión", () => {
         expect(resumeContractorStep({ ...emptyContractorData(), fullname: "Ana Quispe" })).toBe("donde");
-        expect(resumeContractorStep({ ...complete(), documentUrl: null })).toBe("documento");
+        expect(resumeContractorStep({ ...complete(), documentUrl: null })).toBe("revision");
         expect(resumeContractorStep(complete())).toBe("revision");
     });
 
@@ -83,7 +82,7 @@ describe("capítulos y tiempo", () => {
     });
 
     it("el tiempo restante baja a medida que se avanza", () => {
-        expect(contractorMinutesLeft("contacto")).toBeGreaterThan(contractorMinutesLeft("documento"));
+        expect(contractorMinutesLeft("contacto")).toBeGreaterThanOrEqual(contractorMinutesLeft("donde"));
         expect(contractorMinutesLeft("revision")).toBe(1);
         expect(contractorMinutesLeft("enviado")).toBe(0);
     });

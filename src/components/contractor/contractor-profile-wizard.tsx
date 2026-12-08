@@ -8,14 +8,11 @@ import {
     CardBody,
     Chip,
     Input,
-    Select,
-    SelectItem,
     Textarea,
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
-import FileUploadField from "@/components/ui/file-upload-field";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import ChangePasswordModal from "@/components/profile/change-password-modal";
 import ProfileSettingsShell, {
@@ -38,11 +35,10 @@ import {
 import { validateContractorForm } from "@/lib/profile-validation/contractor";
 import type { ContractorProfileOut, ContractorProfileUpdate, ProfileValidationOut } from "@/types/api";
 
-type ContractorSectionId = "personal" | "documents" | "integrations" | "security";
+type ContractorSectionId = "personal" | "integrations" | "security";
 
 const VALID_CONTRACTOR_SECTIONS: ContractorSectionId[] = [
     "personal",
-    "documents",
     "integrations",
     "security",
 ];
@@ -50,11 +46,7 @@ const VALID_CONTRACTOR_SECTIONS: ContractorSectionId[] = [
 const CONTRACTOR_SECTION_META: Record<ContractorSectionId, { title: string; description: string }> = {
     personal: {
         title: "Datos personales y ubicación",
-        description: "Tu nombre, contacto y dirección para coordinaciones y contratos de reserva.",
-    },
-    documents: {
-        title: "Documento de identidad",
-        description: "Confirma tu documento oficial para validar tu cuenta y firmar contratos.",
+        description: "Tu nombre, contacto y dirección para coordinaciones y acuerdos de reserva.",
     },
     integrations: {
         title: "Integraciones",
@@ -414,6 +406,16 @@ export default function ContractorProfileWizard() {
                             isRequired
                             className="md:col-span-2"
                         />
+                        <Input
+                            label="Documento de identidad / ID (opcional)"
+                            labelPlacement="outside"
+                            placeholder="Solo si deseas que aparezca en comprobantes o acuerdos"
+                            value={documentNumber}
+                            onValueChange={setDocumentNumber}
+                            variant="bordered"
+                            radius="lg"
+                            className="md:col-span-2"
+                        />
                         <Textarea
                             label="Notas adicionales (opcional)"
                             labelPlacement="outside"
@@ -423,52 +425,6 @@ export default function ContractorProfileWizard() {
                             variant="bordered"
                             radius="lg"
                             className="md:col-span-2"
-                        />
-                    </div>
-                );
-
-            case "documents":
-                return (
-                    <div className="flex flex-col gap-5">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                            <Select
-                                label="Tipo de documento"
-                                labelPlacement="outside"
-                                selectedKeys={[documentType]}
-                                onSelectionChange={(keys) => {
-                                    const value = Array.from(keys)[0]?.toString();
-                                    if (value) setDocumentType(value);
-                                }}
-                                variant="bordered"
-                                radius="lg"
-                                listboxProps={{
-                                    itemClasses: {
-                                        base: "rounded-xl data-[hover=true]:bg-primary/10 data-[hover=true]:text-foreground data-[selectable=true]:focus:bg-primary/10 data-[selected=true]:bg-primary/15 data-[selected=true]:text-primary-text data-[selected=true]:font-semibold",
-                                    },
-                                }}
-                            >
-                                <SelectItem key="DNI">DNI</SelectItem>
-                                <SelectItem key="CE">Carnet de extranjería</SelectItem>
-                                <SelectItem key="Pasaporte">Pasaporte</SelectItem>
-                            </Select>
-                            <Input
-                                label="Número de documento"
-                                labelPlacement="outside"
-                                placeholder="Ej. 71234567"
-                                value={documentNumber}
-                                onValueChange={setDocumentNumber}
-                                variant="bordered"
-                                radius="lg"
-                                isRequired
-                            />
-                        </div>
-                        <FileUploadField
-                            label="Foto de documento de identidad"
-                            privateUpload
-                            value={idDocumentUrl}
-                            onChange={setIdDocumentUrl}
-                            accept="image/jpeg,image/png,image/webp,application/pdf"
-                            helperText="Sube una foto clara de tu DNI, CE o pasaporte."
                         />
                     </div>
                 );
@@ -551,13 +507,7 @@ export default function ContractorProfileWizard() {
     }
 
     const personalStep = displayValidation.steps.find((s) => s.key === "personal");
-    const documentsStep = displayValidation.steps.find((s) => s.key === "documents");
-    const currentValidationStep =
-        activeSection === "personal"
-            ? personalStep
-            : activeSection === "documents"
-              ? documentsStep
-              : null;
+    const currentValidationStep = activeSection === "personal" ? personalStep : null;
 
     const statusBadge: ProfileStatusPill =
         profile?.status === "published"
@@ -581,17 +531,6 @@ export default function ContractorProfileWizard() {
             ],
         },
         {
-            id: "verification",
-            label: "Verificación",
-            items: [
-                {
-                    id: "documents",
-                    label: "Documento de identidad",
-                    badge: documentsStep?.completed ? null : "pending",
-                },
-            ],
-        },
-        {
             id: "account",
             label: "Cuenta",
             items: [
@@ -601,7 +540,7 @@ export default function ContractorProfileWizard() {
         },
     ];
 
-    const isEditableSection = activeSection === "personal" || activeSection === "documents";
+    const isEditableSection = activeSection === "personal";
     const meta = CONTRACTOR_SECTION_META[activeSection];
     const canSubmitNow =
         profile?.status !== "published" &&
