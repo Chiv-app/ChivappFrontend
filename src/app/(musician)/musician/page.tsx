@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@heroui/react";
 import MusicianDashboardOverview from "@/components/dashboard/musician-dashboard-overview";
+import ProfessionalProfileBar from "@/components/musician/professional-profile-bar";
 import { needsMusicianAction } from "@/components/dashboard/musician-bookings-view";
 import { useNotifications } from "@/contexts/notifications-context";
 import { useAuth } from "@/contexts/auth-context";
@@ -75,6 +76,7 @@ export default function MusicianDashboardPage() {
 
     return (
         <div className="flex flex-col gap-4">
+            <ProfessionalProfileBar />
             {loadError ? (
                 <div className="w-full rounded-2xl border border-danger/30 bg-danger/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>

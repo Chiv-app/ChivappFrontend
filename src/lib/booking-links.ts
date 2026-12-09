@@ -93,7 +93,7 @@ export type BookingLinkCheckout = {
     start_time: string;
     end_time?: string | null;
     event_type: string;
-    location_address: string;
+    location_address?: string;
     location_city?: string | null;
     location_reference?: string | null;
     fullname: string;
@@ -250,6 +250,27 @@ export async function saveBookingLinkProgress(
     payload: BookingLinkProgressUpdate
 ): Promise<BookingLinkProgressOut> {
     return apiFetch<BookingLinkProgressOut>(`/booking-links/${token}/progress`, {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+    });
+}
+
+export async function updateBookingLinkPostPaymentDetails(
+    token: string,
+    payload: {
+        location_address?: string | null;
+        location_city?: string | null;
+        location_reference?: string | null;
+        event_description?: string | null;
+    },
+): Promise<{
+    booking_id: string;
+    location_address: string;
+    location_city: string | null;
+    location_reference: string | null;
+    event_description: string | null;
+}> {
+    return apiFetch(`/booking-links/${token}/post-payment-details`, {
         method: "PATCH",
         body: JSON.stringify(payload),
     });

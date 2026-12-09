@@ -1,9 +1,14 @@
-import MusicianGuidedOnboarding from "@/components/musician/musician-guided-onboarding";
+import { Suspense } from "react";
+import MusicianExpressOnboarding from "@/components/musician/musician-express-onboarding";
 
 export const metadata = {
-    title: "Crea tu perfil",
+    title: "Activa tu perfil de artista",
 };
 
 export default function MusicianOnboardingPage() {
-    return <MusicianGuidedOnboarding />;
+    return (
+        <Suspense fallback={null}>
+            <MusicianExpressOnboarding />
+        </Suspense>
+    );
 }

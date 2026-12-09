@@ -83,6 +83,14 @@ export async function submitMusicianProfile() {
     return res;
 }
 
+export async function activateMusicianBasicProfile() {
+    const res = await apiFetch<MusicianProfileOut>("/profiles/musician/activate-basic", {
+        method: "POST",
+    });
+    invalidateProfileVerificationCache("musician");
+    return res;
+}
+
 export async function onboardMusicianProfile() {
     const res = await apiFetch<MusicianProfileOut>("/profiles/musician/onboard", {
         method: "POST",
@@ -151,7 +159,8 @@ export function getPostLoginPath(role: string, isVerified = true, _isEnsembleMem
         return isVerified ? "/" : "/musician/onboarding";
     }
     if (role === "contractor") {
-        return isVerified ? "/" : "/contractor/onboarding";
+        // Los contratistas quedan activos al instante sin onboarding bloqueante.
+        return "/";
     }
     return "/";
 }

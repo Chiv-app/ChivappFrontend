@@ -22,6 +22,7 @@ import {
   getBookingLinkPublic,
   saveBookingLinkProgress,
   sendOtpBookingLink,
+  updateBookingLinkPostPaymentDetails,
   BookingLinkIdentityStatus,
 } from "@/lib/booking-links";
 import LocationMapPickerField, {
@@ -284,19 +285,20 @@ export default function CheckoutClient({
       (Boolean(genericCityName) &&
         normalizedAddr === genericCityName.toLowerCase()));
 
+  const isExpressPayFirst = Boolean(
+    !isDirectMode && initialEventDate && initialStartTime && initialEventType,
+  );
   const isStep1Prefilled = Boolean(
     linkData.event_date &&
       linkData.start_time &&
       linkData.event_type &&
-      linkData.location_address &&
-      !isGenericInitialAddress,
+      (isExpressPayFirst || (linkData.location_address && !isGenericInitialAddress)),
   );
   const isStep1DraftComplete = Boolean(
     initialEventDate &&
       initialStartTime &&
       initialEventType &&
-      initialAddress &&
-      !isGenericInitialAddress,
+      (isExpressPayFirst || (initialAddress && !isGenericInitialAddress)),
   );
 
   // Identity Flow State
@@ -355,6 +357,12 @@ export default function CheckoutClient({
   } | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
+  const [postPayNotes, setPostPayNotes] = useState(
+    linkData.event_description || draft.event_description || "",
+  );
+  const [isSavingPostPayDetails, setIsSavingPostPayDetails] = useState(false);
+  const [postPayHasPin, setPostPayHasPin] = useState(false);
+  const [postPayLocationSaved, setPostPayLocationSaved] = useState(false);
   const [signature] = useState<string | null>(null);
   const [uploadedSignatureUrl, setUploadedSignatureUrl] = useState<
     string | null
@@ -701,17 +709,23 @@ export default function CheckoutClient({
     }
     if (step === 2) {
       setStep1Attempted(true);
-      if (!eventDate || !startTime || !eventType.trim() || !location?.address) {
+      if (
+        !eventDate ||
+        !startTime ||
+        !eventType.trim() ||
+        (isDirectMode && !location?.address)
+      ) {
         addToast({
           title: "Datos incompletos",
-          description:
-            "Completa la fecha, hora, tipo de evento y ubicación.",
+          description: isDirectMode
+            ? "Completa la fecha, hora, tipo de evento y ubicación."
+            : "Completa la fecha, hora y tipo de evento para continuar al pago.",
           color: "danger",
         });
         if (!eventDate) focusElementById("checkout-event-date");
         else if (!startTime) focusElementById("checkout-start-time");
         else if (!eventType.trim()) focusElementById("checkout-event-type");
-        else if (!location?.address) focusElementById("checkout-location-section");
+        else if (isDirectMode && !location?.address) focusElementById("checkout-location-section");
         return;
       }
       if (eventType.trim().length < 2) {
@@ -723,7 +737,7 @@ export default function CheckoutClient({
         focusElementById("checkout-event-type");
         return;
       }
-      if (location.address.trim().length < 5) {
+      if (isDirectMode && (!location?.address || location.address.trim().length < 5)) {
         addToast({
           title: "Ubicación incompleta",
           description:
@@ -733,7 +747,7 @@ export default function CheckoutClient({
         focusElementById("checkout-location-section");
         return;
       }
-      if (needsExactLocation && !options?.skipLocationReminder) {
+      if (isDirectMode && needsExactLocation && !options?.skipLocationReminder) {
         setIsLocationReminderOpen(true);
         return;
       }
@@ -2185,11 +2199,138 @@ export default function CheckoutClient({
                           <div>
                             <span className="text-default-500">Ubicación:</span>{" "}
                             <strong className="text-foreground">
-                              {booking.location_address || location?.address}
+                              {booking.location_address ||
+                                location?.address ||
+                                "Pendiente de indicar abajo"}
                             </strong>
                           </div>
                         </div>
                       </div>
+
+                      {!hasConfirmedExactLocation && !postPayLocationSaved ? (
+                        <div className="rounded-2xl border-2 border-warning/50 bg-content1 p-4 sm:p-5 space-y-3.5">
+                          <div className="space-y-1">
+                            <p className="text-sm font-extrabold text-foreground flex items-center gap-2">
+                              <Icon
+                                icon="lucide:map-pin"
+                                className="w-4 h-4 text-warning shrink-0"
+                              />
+                              Paso final: indica la dirección exacta de tu evento
+                            </p>
+                            <p className="text-xs text-default-600 leading-relaxed">
+                              Tu reserva ya está confirmada. Marca el punto en el mapa o activa tu ubicación GPS para que{" "}
+                              <strong>{linkData.musician.stage_name}</strong> llegue puntual.
+                            </p>
+                          </div>
+
+                          <LocationMapPickerField
+                            value={location}
+                            onChange={(nextLoc) => setLocation(nextLoc)}
+                            needsExactLocation={!postPayHasPin}
+                            onUserConfirmedLocation={() =>
+                              setPostPayHasPin(true)
+                            }
+                          />
+
+                          <div>
+                            <label
+                              htmlFor="checkout-postpay-notes"
+                              className="block text-xs font-semibold text-default-700 mb-1"
+                            >
+                              Referencia o nota para el artista (opcional)
+                            </label>
+                            <textarea
+                              id="checkout-postpay-notes"
+                              rows={2}
+                              placeholder="Ej. Casa color crema, tocar timbre 2, es sorpresa para mamá..."
+                              value={postPayNotes}
+                              onChange={(e) => setPostPayNotes(e.target.value)}
+                              className="w-full rounded-xl border border-default-300 bg-content1 px-3 py-2 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/30"
+                            />
+                          </div>
+
+                          <Button
+                            color="primary"
+                            radius="full"
+                            className="font-bold"
+                            isLoading={isSavingPostPayDetails}
+                            onPress={async () => {
+                              if (!location?.address || location.address.trim().length < 5) {
+                                addToast({
+                                  title: "Falta la dirección",
+                                  description:
+                                    "Busca la dirección, toca el mapa o activa tu ubicación GPS.",
+                                  color: "warning",
+                                });
+                                return;
+                              }
+                              setIsSavingPostPayDetails(true);
+                              try {
+                                const locRef =
+                                  Number.isFinite(location.lat) &&
+                                  Number.isFinite(location.lng)
+                                    ? formatLocationReference(
+                                        location.lat,
+                                        location.lng,
+                                      )
+                                    : null;
+                                const saved =
+                                  await updateBookingLinkPostPaymentDetails(
+                                    linkData.token,
+                                    {
+                                      location_address: location.address.trim(),
+                                      location_city: location.city || null,
+                                      location_reference: locRef,
+                                      event_description:
+                                        postPayNotes.trim() || null,
+                                    },
+                                  );
+                                setBooking((prev) =>
+                                  prev
+                                    ? {
+                                        ...prev,
+                                        location_address: saved.location_address,
+                                        location_city: saved.location_city,
+                                        location_reference:
+                                          saved.location_reference,
+                                        event_description:
+                                          saved.event_description,
+                                      }
+                                    : prev,
+                                );
+                                setHasConfirmedExactLocation(true);
+                                setPostPayLocationSaved(true);
+                                addToast({
+                                  title: "Ubicación guardada",
+                                  description:
+                                    "El artista ya puede ver la dirección exacta de tu evento.",
+                                  color: "success",
+                                });
+                              } catch (err) {
+                                addToast({
+                                  title: "No se pudo guardar la ubicación",
+                                  description:
+                                    err instanceof Error
+                                      ? err.message
+                                      : "Intenta nuevamente desde el detalle de tu reserva.",
+                                  color: "danger",
+                                });
+                              } finally {
+                                setIsSavingPostPayDetails(false);
+                              }
+                            }}
+                          >
+                            Guardar ubicación exacta
+                          </Button>
+                        </div>
+                      ) : postPayLocationSaved ? (
+                        <div className="rounded-xl border border-success/40 bg-success/10 px-3.5 py-2.5 flex items-center gap-2 text-xs font-semibold text-success-text">
+                          <Icon icon="lucide:check-circle-2" className="w-4 h-4 shrink-0" />
+                          <span>
+                            ¡Dirección exacta guardada y enviada a {linkData.musician.stage_name}!
+                          </span>
+                        </div>
+                      ) : null}
 
                       <div className="space-y-2 text-xs text-default-700">
                         <p className="font-bold text-foreground">
