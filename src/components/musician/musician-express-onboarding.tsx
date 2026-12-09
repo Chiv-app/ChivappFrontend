@@ -32,11 +32,18 @@ const QUICK_GENRES = [
     "Boleros",
 ] as const;
 
-export default function MusicianExpressOnboarding() {
+export default function MusicianExpressOnboarding({
+    embedded = false,
+}: {
+    embedded?: boolean;
+} = {}) {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { user, refresh: refreshAuth } = useAuth();
-    const isProMode = searchParams.get("mode") === "pro" || Boolean(searchParams.get("step"));
+    const isProMode =
+        !embedded &&
+        (searchParams.get("mode") === "pro" ||
+            (Boolean(searchParams.get("step")) && searchParams.get("step") !== "profile"));
 
     const [profile, setProfile] = useState<MusicianProfileOut | null>(null);
     const [loading, setLoading] = useState(!isProMode);
@@ -47,6 +54,7 @@ export default function MusicianExpressOnboarding() {
     const [selectedGenres, setSelectedGenres] = useState<string[]>([]);
     const [locationCity, setLocationCity] = useState("");
     const [pricePerEvent, setPricePerEvent] = useState("");
+    const [phone, setPhone] = useState("");
     const [photoUrl, setPhotoUrl] = useState<string | null>(null);
     const [uploadingPhoto, setUploadingPhoto] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -72,11 +80,13 @@ export default function MusicianExpressOnboarding() {
                 setLocationCity(data.location_city || "");
                 const initialPrice = data.price_per_event ?? data.price_per_hour;
                 setPricePerEvent(initialPrice != null && Number(initialPrice) > 0 ? String(initialPrice) : "");
+                setPhone(user?.phone || "");
                 setPhotoUrl(data.profile_image_url || null);
             })
             .catch(() => {
                 if (!cancelled) {
                     setStageName(user?.fullname || "");
+                    setPhone(user?.phone || "");
                 }
             })
             .finally(() => {
@@ -85,7 +95,7 @@ export default function MusicianExpressOnboarding() {
         return () => {
             cancelled = true;
         };
-    }, [isProMode, user?.fullname]);
+    }, [isProMode, user?.fullname, user?.phone]);
 
     const resolvedPhoto = useMemo(
         () => (photoUrl ? resolveUploadUrl(photoUrl) : null),
@@ -165,6 +175,7 @@ export default function MusicianExpressOnboarding() {
 
         setSubmitting(true);
         try {
+            const cleanPhone = phone.trim();
             await updateMusicianProfile({
                 profile_type: profileType,
                 stage_name: cleanName,
@@ -172,6 +183,7 @@ export default function MusicianExpressOnboarding() {
                 location_city: cleanCity,
                 availability_type: "both",
                 price_per_event: numericPrice,
+                ...(cleanPhone ? { phone: cleanPhone } : {}),
                 ...(photoUrl ? { profile_image_url: photoUrl } : {}),
             });
             const active = await activateMusicianBasicProfile();
@@ -209,13 +221,21 @@ export default function MusicianExpressOnboarding() {
         const hasPhoto = Boolean(activatedProfile.profile_image_url || photoUrl);
 
         return (
-            <div className="min-h-[80vh] w-full max-w-2xl mx-auto px-4 py-8 sm:py-12 flex flex-col gap-6">
-                <div className="flex items-center justify-between">
-                    <AppLogo />
-                    <Chip color="success" variant="flat" size="sm" className="font-semibold">
-                        Perfil activo
-                    </Chip>
-                </div>
+            <div
+                className={
+                    embedded
+                        ? "w-full max-w-2xl mx-auto flex flex-col gap-6"
+                        : "min-h-[80vh] w-full max-w-2xl mx-auto px-4 py-8 sm:py-12 flex flex-col gap-6"
+                }
+            >
+                {!embedded ? (
+                    <div className="flex items-center justify-between">
+                        <AppLogo />
+                        <Chip color="success" variant="flat" size="sm" className="font-semibold">
+                            Perfil activo
+                        </Chip>
+                    </div>
+                ) : null}
 
                 <Card className="border border-success/30 bg-content1 shadow-soft rounded-3xl">
                     <CardBody className="p-6 sm:p-8 flex flex-col gap-5">
@@ -324,20 +344,28 @@ export default function MusicianExpressOnboarding() {
     }
 
     return (
-        <div className="min-h-screen w-full max-w-5xl mx-auto px-4 py-6 sm:py-10 flex flex-col gap-6">
-            <header className="flex flex-wrap items-center justify-between gap-3">
-                <AppLogo />
-                <div className="flex items-center gap-2">
-                    <Chip size="sm" variant="flat" color="primary" className="font-semibold">
-                        Alta rápida · 30 segundos
-                    </Chip>
-                    {profile?.status === "published" ? (
-                        <Button as={Link} href="/musician" size="sm" variant="light">
-                            Ir a mi panel
-                        </Button>
-                    ) : null}
-                </div>
-            </header>
+        <div
+            className={
+                embedded
+                    ? "w-full flex flex-col gap-6"
+                    : "min-h-screen w-full max-w-5xl mx-auto px-4 py-6 sm:py-10 flex flex-col gap-6"
+            }
+        >
+            {!embedded ? (
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                    <AppLogo />
+                    <div className="flex items-center gap-2">
+                        <Chip size="sm" variant="flat" color="primary" className="font-semibold">
+                            Alta rápida · 30 segundos
+                        </Chip>
+                        {profile?.status === "published" ? (
+                            <Button as={Link} href="/musician" size="sm" variant="light">
+                                Ir a mi panel
+                            </Button>
+                        ) : null}
+                    </div>
+                </header>
+            ) : null}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 <Card className="lg:col-span-7 border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
@@ -468,6 +496,27 @@ export default function MusicianExpressOnboarding() {
                                     description="Puedes ajustarla en cada cotización."
                                 />
                             </div>
+
+                            <Input
+                                type="tel"
+                                inputMode="tel"
+                                autoComplete="tel"
+                                label="Celular / WhatsApp (opcional)"
+                                labelPlacement="outside"
+                                placeholder="Ej. +51 987 654 321"
+                                value={phone}
+                                onValueChange={setPhone}
+                                variant="bordered"
+                                radius="lg"
+                                startContent={
+                                    <Icon
+                                        icon="lucide:phone"
+                                        className="text-default-400 shrink-0"
+                                        width={16}
+                                    />
+                                }
+                                description="Lo usamos para avisarte cuando recibas una reserva o pago."
+                            />
 
                             {/* Foto opcional */}
                             <div className="rounded-2xl border border-dashed border-default-300 bg-default-50/50 p-3.5 flex flex-wrap items-center justify-between gap-3">

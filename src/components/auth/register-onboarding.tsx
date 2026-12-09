@@ -7,29 +7,34 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
     Button,
     Checkbox,
+    Chip,
     Divider,
     Form,
     Input,
+    Spinner,
     addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { PasswordInput } from "@/components/auth/password-input";
 import PasswordRequirementsChecklist from "@/components/auth/password-requirements-checklist";
 import SocialAuthButtons from "@/components/auth/social-auth-buttons";
+import ContractorExpressOnboarding from "@/components/contractor/contractor-express-onboarding";
 import AppLogo from "@/components/layout/app-logo";
+import MusicianExpressOnboarding from "@/components/musician/musician-express-onboarding";
 import { useAuth } from "@/contexts/auth-context";
 import { useAuthModal } from "@/contexts/auth-modal-context";
 import { ApiError } from "@/lib/api";
 import { isEmailTakenError } from "@/lib/auth-errors";
 import { evaluatePasswordRules } from "@/lib/password-rules";
-import { getPostLoginPath, resolveAuthRedirect } from "@/lib/profiles";
+import { getPostLoginPath } from "@/lib/profiles";
 import { UI } from "@/lib/ui-classes";
 import type { RegisterRequest } from "@/types/api";
 
 export const ONBOARDING_ROLE_STORAGE_KEY = "chivapp_onboarding_role";
+export const ONBOARDING_REDIRECT_STORAGE_KEY = "chivapp_onboarding_redirect";
 
 type OnboardingRole = "contractor" | "musician";
-type OnboardingStep = "role" | "account" | "transitioning";
+type OnboardingStep = "role" | "account" | "profile";
 
 const ROLE_OPTIONS: Array<{
     role: OnboardingRole;
@@ -70,12 +75,15 @@ export default function RegisterOnboarding() {
     const { openLogin } = useAuthModal();
 
     const initialRole = parseInitialRole(searchParams.get("role"));
+    const stepParam = searchParams.get("step");
     const redirectParam = searchParams.get("redirect");
     const prefillEmail = searchParams.get("email") || "";
     const oauthError = searchParams.get("oauth_error") || searchParams.get("error");
 
     const [role, setRole] = useState<OnboardingRole | null>(initialRole);
-    const [step, setStep] = useState<OnboardingStep>(initialRole ? "account" : "role");
+    const [userStep, setUserStep] = useState<OnboardingStep>(
+        stepParam === "profile" ? "profile" : initialRole ? "account" : "role",
+    );
     const [email, setEmail] = useState(prefillEmail);
     const [password, setPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");
@@ -87,25 +95,48 @@ export default function RegisterOnboarding() {
     const passwordEvaluation = evaluatePasswordRules(password, confirmPassword);
     const showChecklist = password.length > 0 || confirmPassword.length > 0 || Boolean(passwordError);
 
-    // Si ya hay sesión iniciada y no estamos en medio de la transición de registro, redirige a su flujo.
+    const needsMusicianSetup = Boolean(
+        user && user.role === "musician" && !user.is_verified && !user.is_ensemble_member,
+    );
+    const needsContractorSetup = Boolean(
+        user &&
+            user.role === "contractor" &&
+            (!user.fullname?.trim() || !user.phone?.trim()),
+    );
+    const step: OnboardingStep =
+        !isLoading && !user && userStep === "profile"
+            ? role
+                ? "account"
+                : "role"
+            : user && (userStep === "profile" || needsMusicianSetup || needsContractorSetup)
+              ? "profile"
+              : userStep;
+
+    // Si ya hay sesión completa y no requiere paso de perfil, redirige a su flujo.
     useEffect(() => {
-        if (isLoading || !user || step === "transitioning") return;
+        if (isLoading || !user) return;
+        if (step === "profile" || needsMusicianSetup || needsContractorSetup) return;
         router.replace(
             getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member),
         );
-    }, [isLoading, user, step, router]);
+    }, [isLoading, user, step, needsMusicianSetup, needsContractorSetup, router]);
 
     function handleSelectRole(selected: OnboardingRole) {
         setRole(selected);
         setFormAlert(null);
         setPasswordError("");
-        setStep("account");
+        setUserStep("account");
     }
 
     function persistRoleForOAuth() {
         if (!role) return;
         try {
             window.sessionStorage.setItem(ONBOARDING_ROLE_STORAGE_KEY, role);
+            if (redirectParam) {
+                window.sessionStorage.setItem(ONBOARDING_REDIRECT_STORAGE_KEY, redirectParam);
+            } else {
+                window.sessionStorage.removeItem(ONBOARDING_REDIRECT_STORAGE_KEY);
+            }
         } catch {
             // ignore
         }
@@ -114,7 +145,7 @@ export default function RegisterOnboarding() {
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
         if (!role) {
-            setStep("role");
+            setUserStep("role");
             return;
         }
         setFormAlert(null);
@@ -151,34 +182,32 @@ export default function RegisterOnboarding() {
             };
 
             const registered = await register(payload);
-            const destination =
-                registered.role === "musician"
-                    ? "/musician/onboarding"
-                    : registered.role === "contractor"
-                      ? resolveAuthRedirect(
-                            registered.role,
-                            redirectParam && redirectParam !== "/" ? redirectParam : "/contractor/onboarding",
-                            registered.is_verified,
-                            registered.is_ensemble_member,
-                        )
-                      : resolveAuthRedirect(
-                            registered.role,
-                            redirectParam,
-                            registered.is_verified,
-                            registered.is_ensemble_member,
-                        );
 
             try {
                 window.sessionStorage.removeItem(ONBOARDING_ROLE_STORAGE_KEY);
+                window.sessionStorage.removeItem(ONBOARDING_REDIRECT_STORAGE_KEY);
             } catch {
                 // ignore
             }
 
-            setStep("transitioning");
-            window.setTimeout(() => {
-                router.replace(destination);
-                router.refresh();
-            }, prefersReducedMotion ? 0 : 450);
+            if (registered.role === "musician" || registered.role === "contractor") {
+                setRole(registered.role);
+                setUserStep("profile");
+                const params = new URLSearchParams();
+                params.set("step", "profile");
+                params.set("role", registered.role);
+                if (redirectParam) params.set("redirect", redirectParam);
+                router.replace(`/register?${params.toString()}`, { scroll: false });
+            } else {
+                router.replace(
+                    getPostLoginPath(
+                        registered.role,
+                        registered.is_verified,
+                        registered.is_ensemble_member,
+                    ),
+                );
+            }
+            setIsSubmitting(false);
         } catch (error) {
             const raw =
                 error instanceof ApiError
@@ -195,16 +224,24 @@ export default function RegisterOnboarding() {
         }
     }
 
-    const activeOption = ROLE_OPTIONS.find((item) => item.role === role) ?? null;
+    const effectiveRole: OnboardingRole | null =
+        user?.role === "musician" || user?.role === "contractor"
+            ? user.role
+            : role;
+    const activeOption = ROLE_OPTIONS.find((item) => item.role === effectiveRole) ?? null;
     const stepIndex = step === "role" ? 1 : step === "account" ? 2 : 3;
+    const isWideMusicianProfile = step === "profile" && effectiveRole === "musician";
+    const containerWidthClass = isWideMusicianProfile ? "max-w-5xl" : "max-w-xl";
 
     return (
         <div className="min-h-[100dvh] bg-background text-foreground flex flex-col overflow-x-clip">
             <div className="pointer-events-none fixed inset-x-0 top-0 h-[28rem] bg-gradient-radial-brand -z-10" />
 
-            {/* Top bar limpio, consistente con /musician/onboarding y /contractor/onboarding */}
+            {/* Top bar único para todo el flujo de registro + perfil */}
             <header className="sticky top-0 z-20 bg-background/85 backdrop-blur-md border-b border-default-200/60">
-                <div className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-3.5">
+                <div
+                    className={`mx-auto flex ${containerWidthClass} items-center justify-between gap-3 px-4 py-3.5 transition-all`}
+                >
                     <Link
                         href="/"
                         aria-label="Volver al inicio de Chivapp"
@@ -213,18 +250,26 @@ export default function RegisterOnboarding() {
                         <AppLogo height={28} priority />
                     </Link>
 
-                    <button
-                        type="button"
-                        onClick={() => openLogin({ redirect: redirectParam })}
-                        className="inline-flex items-center justify-center min-h-10 px-3.5 rounded-xl text-sm font-semibold text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/20 transition-colors shrink-0"
-                    >
-                        Iniciar sesión
-                    </button>
+                    {step === "profile" ? (
+                        <Chip size="sm" variant="flat" color="primary" className="font-semibold">
+                            Último paso · Tu perfil
+                        </Chip>
+                    ) : (
+                        <button
+                            type="button"
+                            onClick={() => openLogin({ redirect: redirectParam })}
+                            className="inline-flex items-center justify-center min-h-10 px-3.5 rounded-xl text-sm font-semibold text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/20 transition-colors shrink-0"
+                        >
+                            Iniciar sesión
+                        </button>
+                    )}
                 </div>
             </header>
 
-            <main className="mx-auto w-full max-w-xl flex-1 px-4 pt-6 pb-12 sm:pt-8">
-                {/* Indicador de progreso segmentado igual al onboarding guiado */}
+            <main
+                className={`mx-auto w-full ${containerWidthClass} flex-1 px-4 pt-6 pb-12 sm:pt-8 transition-all`}
+            >
+                {/* Indicador de progreso continuo de 3 pasos */}
                 <div className="grid gap-2 pb-6">
                     <div className="flex items-center justify-between gap-2 min-h-9">
                         {step === "account" ? (
@@ -233,7 +278,7 @@ export default function RegisterOnboarding() {
                                 onClick={() => {
                                     setFormAlert(null);
                                     setPasswordError("");
-                                    setStep("role");
+                                    setUserStep("role");
                                 }}
                                 className="-ml-2 inline-flex items-center gap-1 min-h-10 px-2.5 rounded-xl text-sm font-semibold text-default-600 hover:text-foreground hover:bg-default-100 transition-colors"
                             >
@@ -242,15 +287,19 @@ export default function RegisterOnboarding() {
                             </button>
                         ) : (
                             <span className="text-sm font-semibold text-default-600">
-                                {step === "role" ? "Paso 1 de 2 · Tu perfil" : "Listo"}
+                                {step === "role"
+                                    ? "Paso 1 de 3 · Tu rol"
+                                    : "Paso 3 de 3 · Tu perfil"}
                             </span>
                         )}
                         <span className="text-xs font-medium text-default-500">
                             {step === "role"
                                 ? "Comienza gratis"
                                 : step === "account"
-                                  ? "Paso 2 de 2 · Tu cuenta"
-                                  : "Redirigiendo…"}
+                                  ? "Paso 2 de 3 · Tu cuenta"
+                                  : effectiveRole === "musician"
+                                    ? "Activación en 30 segundos"
+                                    : "Casi listo"}
                         </span>
                     </div>
 
@@ -258,11 +307,11 @@ export default function RegisterOnboarding() {
                         role="progressbar"
                         aria-label="Progreso de registro"
                         aria-valuemin={0}
-                        aria-valuemax={2}
-                        aria-valuenow={Math.min(2, stepIndex)}
+                        aria-valuemax={3}
+                        aria-valuenow={stepIndex}
                         className="flex gap-2"
                     >
-                        {[1, 2].map((segment) => {
+                        {[1, 2, 3].map((segment) => {
                             const filled = stepIndex >= segment;
                             return (
                                 <span
@@ -295,7 +344,7 @@ export default function RegisterOnboarding() {
                                     ¿Cómo usarás Chivapp?
                                 </h1>
                                 <p className="text-base text-default-500">
-                                    Elige tu perfil y te llevaremos directo a tu configuración paso a paso.
+                                    Elige tu perfil y completa tu alta en un solo flujo rápido.
                                 </p>
                             </div>
 
@@ -381,9 +430,9 @@ export default function RegisterOnboarding() {
                                     Crea tu cuenta
                                 </h1>
                                 <p className="text-base text-default-500">
-                                    {role === "musician"
-                                        ? "Enseguida armaremos tu perfil artístico paso a paso."
-                                        : "Enseguida completaremos tus datos básicos para cotizar y reservar."}
+                                    {effectiveRole === "musician"
+                                        ? "En el siguiente paso activarás tu perfil artístico en 30 segundos."
+                                        : "En el siguiente paso completarás tu nombre y WhatsApp para empezar."}
                                 </p>
                             </div>
 
@@ -563,23 +612,25 @@ export default function RegisterOnboarding() {
                         </motion.section>
                     ) : (
                         <motion.section
-                            key="step-transitioning"
-                            initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.96 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ duration: 0.25 }}
-                            className="py-16 flex flex-col items-center justify-center text-center gap-4"
+                            key="step-profile"
+                            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={prefersReducedMotion ? undefined : { opacity: 0, y: -10 }}
+                            transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-full"
                         >
-                            <span className="flex h-16 w-16 items-center justify-center rounded-full bg-success/15 text-success-text">
-                                <Icon icon="material-symbols:check" width={34} aria-hidden="true" />
-                            </span>
-                            <div className="space-y-1">
-                                <h1 className="text-2xl font-extrabold text-foreground">
-                                    ¡Cuenta creada!
-                                </h1>
-                                <p className="text-sm text-default-500">
-                                    Preparando tu onboarding personalizado…
-                                </p>
-                            </div>
+                            {isLoading ? (
+                                <div className="min-h-[40vh] flex items-center justify-center">
+                                    <Spinner size="lg" color="primary" />
+                                </div>
+                            ) : effectiveRole === "musician" ? (
+                                <MusicianExpressOnboarding embedded />
+                            ) : (
+                                <ContractorExpressOnboarding
+                                    embedded
+                                    redirectTo={redirectParam}
+                                />
+                            )}
                         </motion.section>
                     )}
                 </AnimatePresence>

@@ -12,7 +12,10 @@ import {
     RadioGroup,
     addToast,
 } from "@heroui/react";
-import { ONBOARDING_ROLE_STORAGE_KEY } from "@/components/auth/register-onboarding";
+import {
+    ONBOARDING_REDIRECT_STORAGE_KEY,
+    ONBOARDING_ROLE_STORAGE_KEY,
+} from "@/components/auth/register-onboarding";
 import { useAuth } from "@/contexts/auth-context";
 import { buildAuthModalUrl } from "@/contexts/auth-modal-context";
 import { ApiError } from "@/lib/api";
@@ -43,16 +46,19 @@ export default function CompleteRolePage() {
                 setProvider(pending.provider);
 
                 // Si el usuario ya eligió su rol en el Paso 1 de /register antes de OAuth,
-                // completamos el registro automáticamente para una transición fluida al onboarding.
+                // completamos el registro automáticamente y continuamos directo al Paso 3 en /register.
                 let preselectedRole: string | null = null;
+                let savedRedirect: string | null = null;
                 try {
                     preselectedRole = window.sessionStorage.getItem(ONBOARDING_ROLE_STORAGE_KEY);
+                    savedRedirect = window.sessionStorage.getItem(ONBOARDING_REDIRECT_STORAGE_KEY);
                 } catch {
                     // ignore
                 }
                 if (preselectedRole === "musician" || preselectedRole === "contractor") {
                     try {
                         window.sessionStorage.removeItem(ONBOARDING_ROLE_STORAGE_KEY);
+                        window.sessionStorage.removeItem(ONBOARDING_REDIRECT_STORAGE_KEY);
                     } catch {
                         // ignore
                     }
@@ -61,9 +67,12 @@ export default function CompleteRolePage() {
                         phone: null,
                     });
                     await refresh();
-                    router.replace(
-                        getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member),
-                    );
+                    const params = new URLSearchParams({
+                        step: "profile",
+                        role: user.role,
+                    });
+                    if (savedRedirect) params.set("redirect", savedRedirect);
+                    router.replace(`/register?${params.toString()}`);
                     router.refresh();
                     return;
                 }
@@ -92,8 +101,16 @@ export default function CompleteRolePage() {
                 description: "Completa tu perfil para empezar a usar Chivapp.",
                 color: "success",
             });
-            // El músico recién creado va directo a la guía de perfil; el contratante, al inicio.
-            router.replace(getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member));
+            // Músico o contratante recién creado pasa al Paso 3 unificado en /register.
+            if (user.role === "musician" || user.role === "contractor") {
+                const params = new URLSearchParams({
+                    step: "profile",
+                    role: user.role,
+                });
+                router.replace(`/register?${params.toString()}`);
+            } else {
+                router.replace(getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member));
+            }
             router.refresh();
         } catch (error) {
             addToast({

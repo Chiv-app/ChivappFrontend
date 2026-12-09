@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import MusicianExpressOnboarding from "@/components/musician/musician-express-onboarding";
+import MusicianOnboardingRouter from "./router-client";
 
 export const metadata = {
     title: "Activa tu perfil de artista",
@@ -8,7 +8,7 @@ export const metadata = {
 export default function MusicianOnboardingPage() {
     return (
         <Suspense fallback={null}>
-            <MusicianExpressOnboarding />
+            <MusicianOnboardingRouter />
         </Suspense>
     );
 }

@@ -195,6 +195,7 @@ export type MusicianProfileCreate = {
     stage_name: string;
     username?: string | null;
     fullname?: string | null;
+    phone?: string | null;
     bio?: string | null;
     genres?: string[];
     instruments?: string[];

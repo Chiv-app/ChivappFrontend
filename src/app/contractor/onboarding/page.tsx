@@ -1,9 +1,14 @@
-import ContractorGuidedOnboarding from "@/components/contractor/contractor-guided-onboarding";
+import { Suspense } from "react";
+import ContractorOnboardingRedirect from "./redirect-client";
 
 export const metadata = {
-    title: "Crea tu perfil de contratante",
+    title: "Completa tu perfil de contratante",
 };
 
 export default function ContractorOnboardingPage() {
-    return <ContractorGuidedOnboarding />;
+    return (
+        <Suspense fallback={null}>
+            <ContractorOnboardingRedirect />
+        </Suspense>
+    );
 }

@@ -31,6 +31,14 @@ vi.mock("@/contexts/auth-modal-context", () => ({
     }),
 }));
 
+vi.mock("@/components/musician/musician-express-onboarding", () => ({
+    default: () => <div data-testid="musician-express-step">Musician Express Step 3</div>,
+}));
+
+vi.mock("@/components/contractor/contractor-express-onboarding", () => ({
+    default: () => <div data-testid="contractor-express-step">Contractor Express Step 3</div>,
+}));
+
 vi.mock("framer-motion", async () => {
     const actual = await vi.importActual<typeof import("framer-motion")>("framer-motion");
     return {
@@ -59,7 +67,7 @@ describe("RegisterOnboarding", () => {
         expect(screen.getByRole("button", { name: /Cambiar rol/i })).toBeInTheDocument();
     });
 
-    it("jumps straight to Step 2 when ?role=musician is provided and routes to /musician/onboarding after signup", async () => {
+    it("jumps straight to Step 2 when ?role=musician is provided and transitions inline to Step 3 after signup", async () => {
         mockSearchParams = new URLSearchParams("role=musician");
         mockRegister.mockResolvedValueOnce({
             id: "u1",
@@ -91,7 +99,10 @@ describe("RegisterOnboarding", () => {
         });
 
         await waitFor(() => {
-            expect(mockReplace).toHaveBeenCalledWith("/musician/onboarding");
+            expect(mockReplace).toHaveBeenCalledWith(
+                "/register?step=profile&role=musician",
+                { scroll: false },
+            );
         });
     });
 });
