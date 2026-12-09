@@ -2,7 +2,7 @@
 @config "../../tailwind.config.ts";
 
 :root {
-  --app-navbar-height: 4rem;
+  --app-navbar-height: 5rem;
   /* Tokens semánticos de texto con contraste WCAG AA (≥ 4.5:1, incluso sobre tintes flat /20) */
   --color-primary-text: #1D6478;
   --color-secondary-text: #2E4F55;

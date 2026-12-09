@@ -295,9 +295,9 @@ export default function AppNavbar() {
         <>
             <nav
                 aria-label="Navegación principal"
-                className={`fixed z-50 inset-x-0 top-0 h-16 bg-content1/90 backdrop-blur-xl shadow-xs border-b border-default-200/60 ${revealClassName}`}
+                className={`fixed z-50 inset-x-3 sm:inset-x-6 top-3 sm:top-4 h-16 rounded-full bg-content1/85 backdrop-blur-xl shadow-[0_4px_30px_rgb(0,0,0,0.1)] border border-default-200/50 ${revealClassName}`}
             >
-                <div className="h-full w-full flex items-center justify-between gap-2 sm:gap-4 px-3 sm:px-5">
+                <div className="h-full max-w-full mx-auto flex items-center justify-between gap-1.5 sm:gap-4 px-2.5 sm:px-6">
                     <div className="flex items-center gap-4 min-w-0">
                         <Link
                             href={homePath}
