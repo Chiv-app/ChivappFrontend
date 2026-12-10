@@ -497,39 +497,36 @@ export default function AppNavbar() {
                                             }
                                         }}
                                     >
-                                        <DropdownSection showDivider className="mb-0">
-                                            <DropdownItem
-                                                key="identity"
-                                                isReadOnly
-                                                className="h-auto py-3 cursor-default data-[hover=true]:bg-transparent"
-                                                textValue={navbarDisplayName || (user.fullname ?? user.email)}
-                                            >
-                                                <div className="flex items-center gap-3">
-                                                    <UserAvatar
-                                                        user={user}
-                                                        size="md"
-                                                        showBorder
-                                                        overrideImageUrl={
-                                                            user.role === "musician" && activeMusicianProfile
-                                                                ? activeMusicianProfile.profile_image_url
-                                                                : undefined
-                                                        }
-                                                        overrideName={navbarDisplayName}
-                                                    />
-                                                    <div className="min-w-0 flex-1">
-                                                        <p className="font-semibold text-foreground truncate">
-                                                            {navbarDisplayName}
-                                                        </p>
-                                                        <p className="text-xs text-default-500 truncate mt-0.5">
-                                                            {user.email}
-                                                        </p>
-                                                        <span className="inline-flex mt-2 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-secondary">
-                                                            {navbarSubtitle}
-                                                        </span>
+                                        {!showMusicianProfilesSection ? (
+                                            <DropdownSection showDivider className="mb-0">
+                                                <DropdownItem
+                                                    key="identity"
+                                                    isReadOnly
+                                                    className="h-auto py-3 cursor-default data-[hover=true]:bg-transparent"
+                                                    textValue={navbarDisplayName || (user.fullname ?? user.email)}
+                                                >
+                                                    <div className="flex items-center gap-3">
+                                                        <UserAvatar
+                                                            user={user}
+                                                            size="md"
+                                                            showBorder
+                                                            overrideName={navbarDisplayName}
+                                                        />
+                                                        <div className="min-w-0 flex-1">
+                                                            <p className="font-semibold text-foreground truncate">
+                                                                {navbarDisplayName}
+                                                            </p>
+                                                            <p className="text-xs text-default-500 truncate mt-0.5">
+                                                                {user.email}
+                                                            </p>
+                                                            <span className="inline-flex mt-2 rounded-full bg-primary/15 px-2 py-0.5 text-xs font-semibold text-primary-text">
+                                                                {navbarSubtitle}
+                                                            </span>
+                                                        </div>
                                                     </div>
-                                                </div>
-                                            </DropdownItem>
-                                        </DropdownSection>
+                                                </DropdownItem>
+                                            </DropdownSection>
+                                        ) : null}
 
                                         {showMusicianProfilesSection ? (
                                             <DropdownSection
@@ -547,62 +544,74 @@ export default function AppNavbar() {
                                                         const pName =
                                                             profile.stage_name?.trim() ||
                                                             "Perfil en borrador";
-                                                        const pDesc = `${profileBadge(
+                                                        const pType = profileBadge(
                                                             profile.profile_type,
                                                             profile.group_size,
-                                                        )} · ${
+                                                        );
+                                                        const pStatus =
                                                             PROFILE_STATUS_LABELS[profile.status] ??
-                                                            profile.status
-                                                        }${profile.is_primary ? " · Principal" : ""}`;
+                                                            profile.status;
                                                         return (
                                                             <DropdownItem
                                                                 key={`switch-profile:${profile.id}`}
                                                                 textValue={pName}
-                                                                className={
+                                                                className={`py-2.5 ${
                                                                     isActive
-                                                                        ? "bg-primary/10 text-primary-text"
-                                                                        : undefined
-                                                                }
+                                                                        ? "bg-primary/10 text-foreground"
+                                                                        : ""
+                                                                }`}
                                                                 startContent={
-                                                                    <span
-                                                                        className={`flex size-8 items-center justify-center rounded-lg ${
-                                                                            isActive
-                                                                                ? "bg-primary/20 text-primary-text"
-                                                                                : "bg-default-100 text-default-600"
-                                                                        }`}
-                                                                    >
-                                                                        <Icon
-                                                                            icon={
-                                                                                profile.profile_type ===
-                                                                                "group"
-                                                                                    ? "mdi:account-group-outline"
-                                                                                    : "mdi:account-music-outline"
-                                                                            }
-                                                                            width={18}
-                                                                            aria-hidden="true"
-                                                                        />
-                                                                    </span>
+                                                                    <UserAvatar
+                                                                        user={user}
+                                                                        size="sm"
+                                                                        showBorder={isActive}
+                                                                        overrideImageUrl={
+                                                                            profile.profile_image_url
+                                                                        }
+                                                                        overrideName={pName}
+                                                                    />
                                                                 }
                                                                 endContent={
                                                                     isActive ? (
                                                                         <Icon
                                                                             icon="material-symbols:check-circle"
-                                                                            width={16}
+                                                                            width={18}
                                                                             aria-hidden="true"
-                                                                            className="text-primary"
+                                                                            className="text-primary-text shrink-0"
                                                                         />
                                                                     ) : (
                                                                         <Icon
                                                                             icon="material-symbols:swap-horiz"
                                                                             width={16}
                                                                             aria-hidden="true"
-                                                                            className="text-default-400"
+                                                                            className="text-default-400 shrink-0"
                                                                         />
                                                                     )
                                                                 }
-                                                                description={pDesc}
                                                             >
-                                                                {pName}
+                                                                <div className="min-w-0 flex flex-col gap-0.5">
+                                                                    <p className="text-sm font-bold text-foreground truncate">
+                                                                        {pName}
+                                                                    </p>
+                                                                    {isActive ? (
+                                                                        <p className="text-xs text-default-500 truncate">
+                                                                            {user.email}
+                                                                        </p>
+                                                                    ) : null}
+                                                                    <div className="flex flex-wrap items-center gap-1 mt-1">
+                                                                        <span className="inline-flex rounded-full bg-primary/15 px-2 py-0.5 text-[11px] font-semibold text-primary-text">
+                                                                            {pType}
+                                                                        </span>
+                                                                        <span className="inline-flex rounded-full bg-default-100 px-2 py-0.5 text-[11px] font-medium text-default-600">
+                                                                            {pStatus}
+                                                                        </span>
+                                                                        {profile.is_primary ? (
+                                                                            <span className="inline-flex rounded-full bg-default-100 px-2 py-0.5 text-[11px] font-medium text-default-600">
+                                                                                Principal
+                                                                            </span>
+                                                                        ) : null}
+                                                                    </div>
+                                                                </div>
                                                             </DropdownItem>
                                                         );
                                                     }),
@@ -612,7 +621,7 @@ export default function AppNavbar() {
                                                         textValue="Agregar otro perfil"
                                                         className="text-primary-text"
                                                         startContent={
-                                                            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
+                                                            <span className="flex size-8 items-center justify-center rounded-full bg-primary/12 text-primary-text">
                                                                 <Icon
                                                                     icon="material-symbols:add"
                                                                     width={18}
@@ -635,7 +644,11 @@ export default function AppNavbar() {
                                         ) : null}
 
                                         {profilePath || user.role === "contractor" ? (
-                                            <DropdownSection showDivider title="Cuenta">
+                                            <DropdownSection
+                                                showDivider
+                                                title="Cuenta"
+                                                className="lg:hidden"
+                                            >
                                                 {user.role === "contractor" ? (
                                                     <DropdownItem
                                                         key="search-musicians"
@@ -676,6 +689,7 @@ export default function AppNavbar() {
                                         <DropdownSection
                                             showDivider
                                             title="Módulos principales"
+                                            className="lg:hidden"
                                             classNames={{
                                                 heading:
                                                     "text-xs font-semibold text-default-500 px-2",
