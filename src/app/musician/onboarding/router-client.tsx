@@ -5,15 +5,21 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Spinner } from "@heroui/react";
 import MusicianGuidedOnboarding from "@/components/musician/musician-guided-onboarding";
 import { useAuth } from "@/contexts/auth-context";
+import { FLOW_STEPS, type GuideStepId } from "@/lib/onboarding-guide";
 
 export default function MusicianOnboardingRouter() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { user, isLoading } = useAuth();
 
+    const rawStep = searchParams.get("step");
+    const requestedStep: GuideStepId | null =
+        rawStep && (FLOW_STEPS as readonly string[]).includes(rawStep)
+            ? (rawStep as GuideStepId)
+            : null;
+
     const isProMode =
-        searchParams.get("mode") === "pro" ||
-        (Boolean(searchParams.get("step")) && searchParams.get("step") !== "profile");
+        searchParams.get("mode") === "pro" || Boolean(requestedStep);
 
     useEffect(() => {
         if (isProMode || isLoading) return;
@@ -30,7 +36,12 @@ export default function MusicianOnboardingRouter() {
     }, [isProMode, isLoading, user, router]);
 
     if (isProMode) {
-        return <MusicianGuidedOnboarding />;
+        return (
+            <MusicianGuidedOnboarding
+                proMode={isProMode}
+                initialStep={requestedStep}
+            />
+        );
     }
 
     return (

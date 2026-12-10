@@ -5,6 +5,7 @@ import { Icon } from "@iconify/react";
 import { Button } from "@heroui/react";
 import MusicianCard from "@/components/layout/musician-card";
 import EmptyMusiciansState from "@/components/musicians/empty-musicians-state";
+import MasonryItem from "@/components/ui/masonry-item";
 import { todayPeruIso } from "@/lib/date-utils";
 import { searchMusicians } from "@/lib/musicians";
 import { EVENT_TYPE_OPTIONS } from "@/lib/profile-details";
@@ -628,11 +629,11 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                             </Button>
                         </div>
 
-                        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6 items-start">
+                        <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6 grid-flow-dense auto-rows-[10px]">
                             {displayedMusicians.map((m, i) => {
                                 const isSelected = selected.some((item) => item.id === m.id);
                                 return (
-                                    <div key={m.id} className="min-w-0 w-full">
+                                    <MasonryItem key={m.id} index={i}>
                                         <SelectableCard
                                             enabled={multiMode}
                                             selected={isSelected}
@@ -642,7 +643,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                                         >
                                             <MusicianCard musician={m} index={i} priority={i < 4} />
                                         </SelectableCard>
-                                    </div>
+                                    </MasonryItem>
                                 );
                             })}
                         </div>

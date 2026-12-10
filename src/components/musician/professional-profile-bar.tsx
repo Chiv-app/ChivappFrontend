@@ -38,13 +38,13 @@ export default function ProfessionalProfileBar() {
             key: "photo",
             label: "Foto de perfil",
             done: Boolean(profile.profile_image_url),
-            href: "/musician/profile",
+            href: "/musician/onboarding?mode=pro&step=foto",
         },
         {
             key: "bio",
             label: "Biografía",
             done: Boolean(profile.bio && profile.bio.trim().length >= 40),
-            href: "/musician/profile",
+            href: "/musician/onboarding?mode=pro&step=bio",
         },
         {
             key: "video",
@@ -65,7 +65,7 @@ export default function ProfessionalProfileBar() {
             key: "identity",
             label: "Documento (para retiros)",
             done: Boolean(profile.id_document_url),
-            href: "/musician/profile",
+            href: "/musician/onboarding?mode=pro&step=dni",
         },
     ];
 
@@ -94,7 +94,7 @@ export default function ProfessionalProfileBar() {
                     </div>
                     <Button
                         as={Link}
-                        href="/musician/profile"
+                        href={missing[0]?.href ?? "/musician/onboarding?mode=pro"}
                         size="sm"
                         color="primary"
                         variant="flat"

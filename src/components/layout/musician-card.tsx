@@ -22,13 +22,30 @@ const FALLBACK_IMAGE =
   "https://images.pexels.com/photos/1105666/pexels-photo-1105666.jpeg";
 const CAROUSEL_MS = 2500;
 
-/** Standardized aspect ratio so grid rows align cleanly. */
-const ASPECT_CLASS = "aspect-[4/3]";
+/** Stable aspect-ratio pattern so masonry heights vary across cards like the musician gallery. */
+const ASPECT_VARIANTS = [
+  "aspect-[3/4]",
+  "aspect-[4/5]",
+  "aspect-[5/6]",
+  "aspect-square",
+  "aspect-[5/4]",
+  "aspect-[6/5]",
+  "aspect-[2/3]",
+  "aspect-[4/3]",
+] as const;
 
 const TEXT_SHADOW = "drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]";
 
 /** Soft, natural ease — settles without a hard stop. */
 const EASE = "ease-[cubic-bezier(0.22,1,0.36,1)]";
+
+function pickAspectClass(musicianId: string, index: number): string {
+  let hash = index * 17;
+  for (let i = 0; i < musicianId.length; i += 1) {
+    hash = (hash + musicianId.charCodeAt(i) * (i + 3)) % 997;
+  }
+  return ASPECT_VARIANTS[Math.abs(hash) % ASPECT_VARIANTS.length];
+}
 
 function locationLabel(musician: MusicianCard): string | null {
   if (musician.city && musician.zone)
@@ -38,6 +55,7 @@ function locationLabel(musician: MusicianCard): string | null {
 
 export default function MusicianCardComponent({
   musician,
+  index = 0,
   size = "default",
   priority = false,
 }: Props) {
@@ -46,7 +64,7 @@ export default function MusicianCardComponent({
   const genreTags = musician.genres.slice(0, 3);
   const instrumentTags = musician.instruments.slice(0, 2);
   const previewTags = [...genreTags, ...instrumentTags].slice(0, 4);
-  const aspectClass = ASPECT_CLASS;
+  const aspectClass = pickAspectClass(musician.id, index);
 
   const slides = useMemo(() => {
     const list = musician.images?.length
@@ -96,8 +114,8 @@ export default function MusicianCardComponent({
       className={[
         "relative group overflow-hidden rounded-3xl sm:rounded-4xl break-inside-avoid cursor-pointer block w-full",
         size === "large"
-          ? "min-h-60 sm:min-h-68 lg:min-h-72"
-          : "min-h-56 sm:min-h-64",
+          ? "min-h-64 sm:min-h-80 lg:min-h-[24rem]"
+          : "min-h-48 sm:min-h-56",
         aspectClass,
         "ring-1 ring-transparent shadow-soft",
         "transition-[transform,box-shadow,ring-color] duration-500",

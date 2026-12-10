@@ -197,7 +197,13 @@ function Note({ children }: { children: React.ReactNode }) {
     );
 }
 
-export default function MusicianGuidedOnboarding() {
+export default function MusicianGuidedOnboarding({
+    proMode = false,
+    initialStep = null,
+}: {
+    proMode?: boolean;
+    initialStep?: GuideStepId | null;
+} = {}) {
     const router = useRouter();
     const { user, isLoading: isAuthLoading, refresh } = useAuth();
     const isDesktop = useMediaQuery("(min-width: 1024px)");
@@ -265,7 +271,7 @@ export default function MusicianGuidedOnboarding() {
                 Boolean((profile.fullname || profile.stage_name || "").trim()) &&
                 (profile.instruments?.length ?? 0) > 0;
             if (
-                profile.status === "published" ||
+                (!proMode && profile.status === "published") ||
                 profile.status === "pending_review" ||
                 profile.status === "rejected" ||
                 memberAlreadyReady
@@ -279,7 +285,12 @@ export default function MusicianGuidedOnboarding() {
             const additional = profile.is_primary === false;
             setIsAdditional(additional);
             setCurrentProfileId(profile.id ?? null);
-            setStep(resumeStep(initial, additional));
+            const flow = flowFor(additional, Boolean(initial.isEnsembleOnly));
+            if (initialStep && flow.includes(initialStep)) {
+                setStep(initialStep);
+            } else {
+                setStep(resumeStep(initial, additional));
+            }
             setPhase("ready");
         } catch (err) {
             setLoadError(
@@ -287,7 +298,7 @@ export default function MusicianGuidedOnboarding() {
             );
             setPhase("error");
         }
-    }, [isAuthLoading, router, user]);
+    }, [isAuthLoading, router, user, proMode, initialStep]);
 
     useEffect(() => {
         void Promise.resolve().then(() => load());

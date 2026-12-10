@@ -351,7 +351,7 @@ export default function MusicianExpressOnboarding({
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                             <Button
                                 as={Link}
-                                href="/musician/profile"
+                                href={`/musician/onboarding?mode=pro&step=${hasPhoto ? "bio" : "foto"}`}
                                 color="primary"
                                 radius="full"
                                 size="lg"
