@@ -194,7 +194,7 @@ export function CityAutocompleteInput({
         <div ref={containerRef} className={cn("relative", className)}>
             <Icon
                 icon="mdi:map-marker-outline"
-                className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-lg text-muted-foreground"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-lg text-default-400"
             />
             <input
                 id={id}
@@ -217,7 +217,7 @@ export function CityAutocompleteInput({
                 onKeyDown={handleKeyDown}
                 placeholder={placeholder}
                 className={cn(
-                    "w-full rounded-xl border border-border bg-background pl-10 pr-9 py-2.5 text-sm outline-none transition-colors focus:border-primary disabled:opacity-50",
+                    "h-10 min-h-10 w-full rounded-xl border-2 border-default-300/90 dark:border-default-200 bg-content1 pl-9 pr-9 text-sm font-medium text-foreground placeholder:text-slate-400/85 dark:placeholder:text-slate-500 placeholder:font-normal shadow-xs outline-none transition-all hover:border-default-400 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-50",
                     inputClassName,
                 )}
             />
@@ -230,7 +230,7 @@ export function CityAutocompleteInput({
                         setOpen(true);
                         setActiveIndex(-1);
                     }}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-default-500 transition-colors hover:bg-default-100 hover:text-foreground"
                 >
                     <Icon icon="mdi:close" className="text-sm" />
                 </button>
@@ -241,7 +241,7 @@ export function CityAutocompleteInput({
                     id={listboxId}
                     role="listbox"
                     aria-label="Ciudades sugeridas"
-                    className="absolute left-0 right-0 z-40 mt-1.5 max-h-60 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg"
+                    className="absolute left-0 right-0 z-50 mt-1.5 max-h-60 overflow-y-auto rounded-2xl border border-default-200 bg-content1 p-1.5 shadow-elevated ring-1 ring-black/5 dark:ring-white/10"
                 >
                     {suggestions.map((item, idx) => {
                         const isActive = idx === activeIndex;
@@ -257,16 +257,18 @@ export function CityAutocompleteInput({
                                 }}
                                 onMouseEnter={() => setActiveIndex(idx)}
                                 className={cn(
-                                    "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm transition-colors",
-                                    isActive ? "bg-primary/10 text-foreground" : "hover:bg-muted/70 text-foreground",
-                                    isSelected && "font-medium text-primary",
+                                    "flex cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-sm transition-colors",
+                                    isActive
+                                        ? "bg-primary/15 text-foreground"
+                                        : "hover:bg-default-100 text-foreground",
+                                    isSelected && "font-semibold text-primary-text",
                                 )}
                             >
                                 <span className="inline-flex min-w-0 items-center gap-2 truncate">
-                                    <Icon icon="mdi:map-marker-outline" className="shrink-0 text-sm text-muted-foreground" />
+                                    <Icon icon="mdi:map-marker-outline" className="shrink-0 text-sm text-default-500" />
                                     <span className="truncate">{item.name}</span>
                                 </span>
-                                <span className="shrink-0 text-xs text-muted-foreground">{item.country}</span>
+                                <span className="shrink-0 text-xs text-default-500">{item.country}</span>
                             </li>
                         );
                     })}
@@ -280,8 +282,10 @@ export function CityAutocompleteInput({
                             }}
                             onMouseEnter={() => setActiveIndex(suggestions.length)}
                             className={cn(
-                                "flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-sm transition-colors border-t border-border/60 mt-1 pt-2",
-                                activeIndex === suggestions.length ? "bg-primary/10 text-primary" : "text-primary hover:bg-muted/70",
+                                "flex cursor-pointer items-center gap-2 rounded-xl px-3 py-2 text-sm transition-colors border-t border-default-200 mt-1 pt-2 font-medium",
+                                activeIndex === suggestions.length
+                                    ? "bg-primary/15 text-primary-text"
+                                    : "text-primary-text hover:bg-default-100",
                             )}
                         >
                             <Icon icon="mdi:plus-circle-outline" className="shrink-0 text-base" />

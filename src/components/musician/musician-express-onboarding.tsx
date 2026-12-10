@@ -17,6 +17,7 @@ import {
     updateMusicianProfile,
 } from "@/lib/profiles";
 import { resolveUploadUrl, uploadFile } from "@/lib/uploads";
+import { UI } from "@/lib/ui-classes";
 import type { MusicianProfileOut } from "@/types/api";
 
 const QUICK_GENRES = [
@@ -235,7 +236,7 @@ export default function MusicianExpressOnboarding({
             >
                 {!embedded ? (
                     <div className="flex items-center justify-between">
-                        <AppLogo />
+                        <AppLogo height={40} priority color="dynamic" />
                         <Chip color="success" variant="flat" size="sm" className="font-semibold">
                             Perfil activo
                         </Chip>
@@ -358,7 +359,7 @@ export default function MusicianExpressOnboarding({
         >
             {!embedded ? (
                 <header className="flex flex-wrap items-center justify-between gap-3">
-                    <AppLogo />
+                    <AppLogo height={40} priority color="dynamic" />
                     <div className="flex items-center gap-2">
                         <Chip size="sm" variant="flat" color="primary" className="font-semibold">
                             Alta rápida · 30 segundos
@@ -435,6 +436,7 @@ export default function MusicianExpressOnboarding({
                                 variant="bordered"
                                 radius="lg"
                                 isRequired
+                                classNames={UI.input}
                             />
 
                             {/* Géneros rápidos */}
@@ -472,14 +474,14 @@ export default function MusicianExpressOnboarding({
                                 <div className="flex flex-col gap-1.5">
                                     <label
                                         htmlFor="express-city"
-                                        className="text-sm text-foreground"
+                                        className="text-sm font-semibold text-foreground/90 leading-5"
                                     >
                                         Ciudad principal <span className="text-danger">*</span>
                                     </label>
                                     <CityAutocompleteInput
                                         id="express-city"
                                         ariaLabel="Ciudad principal"
-                                        placeholder="Ej. Lima, Arequipa, Ayacucho"
+                                        placeholder="Ej. Lima, Arequipa..."
                                         value={locationCity}
                                         onChange={setLocationCity}
                                     />
@@ -497,7 +499,8 @@ export default function MusicianExpressOnboarding({
                                     variant="bordered"
                                     radius="lg"
                                     isRequired
-                                    startContent={<span className="text-default-400 text-sm">S/</span>}
+                                    classNames={UI.input}
+                                    startContent={<span className="text-default-500 text-sm font-medium">S/</span>}
                                     description="Puedes ajustarla en cada cotización."
                                 />
                             </div>
@@ -513,6 +516,7 @@ export default function MusicianExpressOnboarding({
                                 onValueChange={setPhone}
                                 variant="bordered"
                                 radius="lg"
+                                classNames={UI.input}
                                 startContent={
                                     <Icon
                                         icon="lucide:phone"

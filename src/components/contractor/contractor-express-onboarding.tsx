@@ -129,8 +129,8 @@ export default function ContractorExpressOnboarding({
         >
             {!embedded ? (
                 <header className="flex items-center justify-between gap-3">
-                    <AppLogo height={28} priority />
-                    <Chip size="sm" variant="flat" color="primary" className="font-semibold">
+                    <AppLogo height={40} priority color="dynamic" />
+                    <Chip size="sm" variant="flat" color="primary" className="font-semibold text-primary-text">
                         Último paso
                     </Chip>
                 </header>

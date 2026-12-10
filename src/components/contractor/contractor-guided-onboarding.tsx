@@ -590,7 +590,7 @@ export default function ContractorGuidedOnboarding() {
     return (
         <div className="min-h-[100dvh] bg-background text-foreground">
             <header className="mx-auto flex max-w-xl items-center justify-between gap-3 px-4 py-4">
-                <AppLogo height={30} priority />
+                <AppLogo height={38} priority color="dynamic" />
                 {inFlow ? (
                     <Button
                         type="button"

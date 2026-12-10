@@ -1931,7 +1931,7 @@ export default function MusicianGuidedOnboarding() {
     return (
         <div className="min-h-[100dvh] bg-background text-foreground">
             <header className="flex w-full items-center justify-between gap-3 px-3 sm:px-6 py-4">
-                <AppLogo height={30} priority />
+                <AppLogo height={38} priority color="dynamic" />
                 {step !== "enviado" ? (
                     <div className="flex items-center gap-2">
                         {isAdditional ? (

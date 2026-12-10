@@ -237,28 +237,26 @@ export default function RegisterOnboarding() {
         <div className="min-h-[100dvh] bg-background text-foreground flex flex-col overflow-x-clip">
             <div className="pointer-events-none fixed inset-x-0 top-0 h-[28rem] bg-gradient-radial-brand -z-10" />
 
-            {/* Top bar único para todo el flujo de registro + perfil */}
-            <header className="sticky top-0 z-20 bg-background/85 backdrop-blur-md border-b border-default-200/60">
-                <div
-                    className={`mx-auto flex ${containerWidthClass} items-center justify-between gap-3 px-4 py-3.5 transition-all`}
-                >
+            {/* Top bar flotante en píldora consistente con el navbar principal */}
+            <header className="fixed z-50 inset-x-3 sm:inset-x-6 top-3 sm:top-4 h-16 rounded-full bg-content1/85 backdrop-blur-xl shadow-[0_4px_30px_rgb(0,0,0,0.1)] border border-default-200/50">
+                <div className="h-full max-w-full mx-auto flex items-center justify-between gap-3 px-3 sm:px-6">
                     <Link
                         href="/"
                         aria-label="Volver al inicio de Chivapp"
                         className="hover:opacity-80 transition-opacity shrink-0"
                     >
-                        <AppLogo height={28} priority />
+                        <AppLogo height={40} priority color="dynamic" />
                     </Link>
 
                     {step === "profile" ? (
-                        <Chip size="sm" variant="flat" color="primary" className="font-semibold">
+                        <Chip size="sm" variant="flat" color="primary" className="font-semibold text-primary-text">
                             Último paso · Tu perfil
                         </Chip>
                     ) : (
                         <button
                             type="button"
                             onClick={() => openLogin({ redirect: redirectParam })}
-                            className="inline-flex items-center justify-center min-h-10 px-3.5 rounded-xl text-sm font-semibold text-primary-text bg-primary/10 hover:bg-primary/15 border border-primary/20 transition-colors shrink-0"
+                            className="inline-flex items-center justify-center min-h-10 px-4 rounded-full text-sm font-semibold text-primary-text bg-primary/12 hover:bg-primary/20 border border-primary/25 transition-colors shrink-0"
                         >
                             Iniciar sesión
                         </button>
@@ -267,10 +265,10 @@ export default function RegisterOnboarding() {
             </header>
 
             <main
-                className={`mx-auto w-full ${containerWidthClass} flex-1 px-4 pt-6 pb-12 sm:pt-8 transition-all`}
+                className={`mx-auto w-full ${containerWidthClass} flex-1 px-4 pt-[calc(var(--app-navbar-height)+1.75rem)] pb-14 transition-all`}
             >
-                {/* Indicador de progreso continuo de 3 pasos */}
-                <div className="grid gap-2 pb-6">
+                {/* Indicador de progreso continuo de 3 pasos siempre centrado en max-w-xl */}
+                <div className="mx-auto w-full max-w-xl grid gap-2 pb-7">
                     <div className="flex items-center justify-between gap-2 min-h-9">
                         {step === "account" ? (
                             <button
