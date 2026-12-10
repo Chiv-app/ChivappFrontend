@@ -142,7 +142,12 @@ export default function MusicianExpressOnboarding({
             router.replace(returnPath || "/musician");
             return;
         }
-        router.push("/");
+        try {
+            window.sessionStorage.setItem("chivapp_onboarding_deferred", "1");
+        } catch {
+            // ignore
+        }
+        router.replace("/");
     }
 
     if (isProMode || isEnsembleOnly) {
@@ -231,6 +236,11 @@ export default function MusicianExpressOnboarding({
             });
             const active = await activateMusicianBasicProfile();
             consumeOnboardingReturnState();
+            try {
+                window.sessionStorage.removeItem("chivapp_onboarding_deferred");
+            } catch {
+                // ignore
+            }
             invalidateProfileVerificationCache("musician");
             await refreshAuth().catch(() => undefined);
             setActivatedProfile(active);

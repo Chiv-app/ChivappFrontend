@@ -195,3 +195,12 @@ export async function loginOtp(email: string, otp: string): Promise<UserOut> {
     }
     return user;
 }
+
+export async function switchOnboardingRole(
+    role: "musician" | "contractor",
+): Promise<UserOut> {
+    return apiFetch<UserOut>("/auth/switch-onboarding-role", {
+        method: "POST",
+        body: JSON.stringify({ role }),
+    });
+}

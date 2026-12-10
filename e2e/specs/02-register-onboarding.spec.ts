@@ -96,11 +96,12 @@ test.describe("Onboarding unificado /register (Pasos 1 → 2 → 3)", () => {
         await expect(registerPage.progressbar).toHaveAttribute("aria-valuenow", "3");
         await expectNoHorizontalOverflow(page);
 
-        // Validar que se reutiliza la vista previa completa (Perfil, Buscador y Compartir en redes) y existe opción Salir
+        // Validar que se reutiliza la vista previa completa (Perfil, Buscador y Compartir en redes), botón Salir y cambio de rol
         await expect(page.getByRole("tab", { name: /Perfil/i })).toBeVisible();
         await expect(page.getByRole("tab", { name: /Buscador/i })).toBeVisible();
         await expect(page.getByRole("tab", { name: /Compartir/i })).toBeVisible();
-        await expect(page.getByRole("link", { name: /Salir/i })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Salir/i })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Cambiar a Contratante/i })).toBeVisible();
 
         // Validar dropdown de Ciudad principal: fondo 100% opaco y seleccionable
         await registerPage.cityCombobox.click();

@@ -141,6 +141,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         invalidateProfileVerificationCache();
         setActiveProfileId(null);
         consumeOnboardingReturnState();
+        try {
+            window.sessionStorage.removeItem("chivapp_onboarding_deferred");
+        } catch {
+            // ignore
+        }
         setUser(null);
         setAuthError(false);
     }, []);

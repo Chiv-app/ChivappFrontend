@@ -12,6 +12,16 @@ import {
 } from "@/lib/profiles";
 import type { ProfileValidationOut } from "@/types/api";
 
+export const ONBOARDING_DEFERRED_STORAGE_KEY = "chivapp_onboarding_deferred";
+
+function isOnboardingDeferred(): boolean {
+    try {
+        return window.sessionStorage.getItem(ONBOARDING_DEFERRED_STORAGE_KEY) === "1";
+    } catch {
+        return false;
+    }
+}
+
 function shouldShowBanner(validation: ProfileValidationOut): boolean {
     // Los integrantes tienen un perfil básico y no pasan por el flujo de 9 pasos de líder/solista.
     if (validation.is_ensemble_only) {
@@ -83,12 +93,15 @@ export default function ProfileCompletionBanner({
         }
     }, [user, isLoading, isClient]);
 
-    // Un músico que dejó el perfil a medias entra directo a la guía para terminarlo.
+    // Un músico que dejó el perfil a medias entra directo a la guía,
+    // salvo si eligió explícitamente "Salir / Completar más tarde" en esta sesión.
+    const deferred = isClient && isOnboardingDeferred();
     const needsOnboarding =
         user?.role === "musician" &&
         !user.is_ensemble_member &&
         validation?.status === "draft" &&
-        !validation.is_ensemble_only;
+        !validation.is_ensemble_only &&
+        !deferred;
 
     useEffect(() => {
         if (needsOnboarding) router.replace("/musician/onboarding");

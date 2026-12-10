@@ -23,10 +23,16 @@ import AppLogo from "@/components/layout/app-logo";
 import MusicianExpressOnboarding from "@/components/musician/musician-express-onboarding";
 import { useAuth } from "@/contexts/auth-context";
 import { useAuthModal } from "@/contexts/auth-modal-context";
+import {
+    consumeOnboardingReturnState,
+    peekOnboardingReturnState,
+    setActiveProfileId,
+} from "@/lib/active-profile";
 import { ApiError } from "@/lib/api";
+import { switchOnboardingRole } from "@/lib/auth";
 import { isEmailTakenError } from "@/lib/auth-errors";
 import { evaluatePasswordRules } from "@/lib/password-rules";
-import { getPostLoginPath } from "@/lib/profiles";
+import { getPostLoginPath, invalidateProfileVerificationCache } from "@/lib/profiles";
 import { UI } from "@/lib/ui-classes";
 import type { RegisterRequest } from "@/types/api";
 
@@ -71,7 +77,7 @@ export default function RegisterOnboarding() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const prefersReducedMotion = useReducedMotion();
-    const { user, isLoading, register } = useAuth();
+    const { user, isLoading, register, refresh } = useAuth();
     const { openLogin } = useAuthModal();
 
     const initialRole = parseInitialRole(searchParams.get("role"));
@@ -89,6 +95,7 @@ export default function RegisterOnboarding() {
     const [confirmPassword, setConfirmPassword] = useState("");
     const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [isSwitchingRole, setIsSwitchingRole] = useState(false);
     const [formAlert, setFormAlert] = useState<{ title: string; description: string } | null>(null);
     const [passwordError, setPasswordError] = useState("");
 
@@ -224,6 +231,55 @@ export default function RegisterOnboarding() {
         }
     }
 
+    function handleExitOnboarding() {
+        const ret = peekOnboardingReturnState();
+        if (ret.hasReturnState) {
+            const { previousProfileId, returnPath } = consumeOnboardingReturnState();
+            setActiveProfileId(previousProfileId);
+            invalidateProfileVerificationCache("musician");
+            router.replace(returnPath || "/musician");
+            return;
+        }
+        try {
+            window.sessionStorage.setItem("chivapp_onboarding_deferred", "1");
+        } catch {
+            // ignore
+        }
+        router.replace("/");
+    }
+
+    async function handleSwitchRoleInStep3(targetRole: OnboardingRole) {
+        if (isSwitchingRole) return;
+        setIsSwitchingRole(true);
+        try {
+            await switchOnboardingRole(targetRole);
+            invalidateProfileVerificationCache();
+            setActiveProfileId(null);
+            await refresh();
+            setRole(targetRole);
+            const params = new URLSearchParams();
+            params.set("step", "profile");
+            params.set("role", targetRole);
+            if (redirectParam) params.set("redirect", redirectParam);
+            router.replace(`/register?${params.toString()}`, { scroll: false });
+            addToast({
+                title:
+                    targetRole === "contractor"
+                        ? "Cambiado a cuenta de Contratante"
+                        : "Cambiado a cuenta de Músico / Agrupación",
+                color: "success",
+            });
+        } catch (err) {
+            const msg =
+                err instanceof ApiError
+                    ? err.message
+                    : "No pudimos cambiar el tipo de cuenta.";
+            addToast({ title: "No se pudo cambiar el rol", description: msg, color: "danger" });
+        } finally {
+            setIsSwitchingRole(false);
+        }
+    }
+
     const effectiveRole: OnboardingRole | null =
         user?.role === "musician" || user?.role === "contractor"
             ? user.role
@@ -253,13 +309,14 @@ export default function RegisterOnboarding() {
                             <Chip size="sm" variant="flat" color="primary" className="hidden sm:inline-flex font-semibold text-primary-text">
                                 Último paso · Tu perfil
                             </Chip>
-                            <Link
-                                href="/"
-                                className="inline-flex items-center justify-center gap-1 min-h-9 px-3.5 rounded-full text-xs sm:text-sm font-semibold text-default-600 hover:text-foreground bg-default-100 hover:bg-default-200/80 transition-colors"
+                            <button
+                                type="button"
+                                onClick={handleExitOnboarding}
+                                className="inline-flex items-center justify-center gap-1 min-h-9 px-3.5 rounded-full text-xs sm:text-sm font-semibold text-default-600 hover:text-foreground bg-default-100 hover:bg-default-200/80 transition-colors cursor-pointer"
                             >
                                 <Icon icon="lucide:x" width={15} aria-hidden="true" />
                                 Salir
-                            </Link>
+                            </button>
                         </div>
                     ) : (
                         <button
@@ -334,6 +391,38 @@ export default function RegisterOnboarding() {
                             );
                         })}
                     </div>
+
+                    {step === "profile" &&
+                    effectiveRole &&
+                    !user?.is_ensemble_member &&
+                    (effectiveRole === "musician"
+                        ? !user?.is_verified
+                        : !user?.fullname?.trim() || !user?.phone?.trim()) ? (
+                        <div className="pt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-default-600">
+                            <span>
+                                {effectiveRole === "musician"
+                                    ? "¿En realidad buscas músicos para tu evento?"
+                                    : "¿En realidad eres músico o agrupación?"}
+                            </span>
+                            <button
+                                type="button"
+                                disabled={isSwitchingRole}
+                                onClick={() =>
+                                    void handleSwitchRoleInStep3(
+                                        effectiveRole === "musician" ? "contractor" : "musician",
+                                    )
+                                }
+                                className="inline-flex items-center gap-1 font-bold text-primary-text hover:underline underline-offset-2 disabled:opacity-50 cursor-pointer"
+                            >
+                                <Icon icon="lucide:repeat" width={13} aria-hidden="true" />
+                                {isSwitchingRole
+                                    ? "Cambiando…"
+                                    : effectiveRole === "musician"
+                                      ? "Cambiar a Contratante"
+                                      : "Cambiar a Músico"}
+                            </button>
+                        </div>
+                    ) : null}
                 </div>
 
                 <AnimatePresence mode="wait" initial={false}>
