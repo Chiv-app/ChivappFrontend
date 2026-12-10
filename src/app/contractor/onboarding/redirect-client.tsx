@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Spinner } from "@heroui/react";
 import { useAuth } from "@/contexts/auth-context";
+import { resolveAuthRedirect } from "@/lib/profiles";
 
 export default function ContractorOnboardingRedirect() {
     const router = useRouter();
@@ -28,7 +29,10 @@ export default function ContractorOnboardingRedirect() {
 
         const isComplete = Boolean(user.fullname?.trim() && user.phone?.trim());
         if (isComplete) {
-            router.replace(redirect || "/contractor/profile");
+            const safeDest = redirect
+                ? resolveAuthRedirect("contractor", redirect, true, false)
+                : "/contractor/profile";
+            router.replace(safeDest);
             return;
         }
 

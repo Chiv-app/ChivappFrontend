@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { useIsClient } from "@/hooks/use-is-client";
 
 const ALLOWED_PREFIXES = [
+    "/register",
     "/set-password",
     "/reset-password",
     "/forgot-password",

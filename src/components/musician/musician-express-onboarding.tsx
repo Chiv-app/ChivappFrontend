@@ -9,6 +9,7 @@ import AppLogo from "@/components/layout/app-logo";
 import MusicianGuidedOnboarding from "@/components/musician/musician-guided-onboarding";
 import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
 import { useAuth } from "@/contexts/auth-context";
+import { consumeOnboardingReturnState } from "@/lib/active-profile";
 import {
     activateMusicianBasicProfile,
     getMusicianProfile,
@@ -76,7 +77,8 @@ export default function MusicianExpressOnboarding({
                     return;
                 }
                 setProfileType(data.profile_type === "solo" ? "solo" : "group");
-                setStageName(data.stage_name || user?.fullname || "");
+                const isAdditionalProfile = data.is_primary === false;
+                setStageName(data.stage_name || (isAdditionalProfile ? "" : user?.fullname || ""));
                 setSelectedGenres(Array.isArray(data.genres) ? data.genres.slice(0, 3) : []);
                 setLocationCity(data.location_city || "");
                 const initialPrice = data.price_per_event ?? data.price_per_hour;
@@ -188,6 +190,7 @@ export default function MusicianExpressOnboarding({
                 ...(photoUrl ? { profile_image_url: photoUrl } : {}),
             });
             const active = await activateMusicianBasicProfile();
+            consumeOnboardingReturnState();
             invalidateProfileVerificationCache("musician");
             await refreshAuth().catch(() => undefined);
             setActivatedProfile(active);

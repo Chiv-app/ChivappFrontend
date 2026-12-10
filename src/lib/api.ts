@@ -268,8 +268,8 @@ export async function apiFetchWithHeaders<T>(
         res.status === 401 &&
         !_retried &&
         typeof window !== "undefined" &&
-        shouldBroadcastUnauthorized(endpoint) &&
-        !endpoint.startsWith("/auth/")
+        (endpoint === "/auth/me" ||
+            (shouldBroadcastUnauthorized(endpoint) && !endpoint.startsWith("/auth/")))
     ) {
         const refreshed = await tryRefreshSession();
         if (refreshed) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
     Button,
@@ -36,8 +36,11 @@ export default function CompleteRolePage() {
     );
     const [loading, setLoading] = useState(true);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const initStartedRef = useRef(false);
 
     useEffect(() => {
+        if (initStartedRef.current) return;
+        initStartedRef.current = true;
         void (async () => {
             try {
                 const pending = await getOAuthPending();
@@ -57,24 +60,37 @@ export default function CompleteRolePage() {
                 }
                 if (preselectedRole === "musician" || preselectedRole === "contractor") {
                     try {
-                        window.sessionStorage.removeItem(ONBOARDING_ROLE_STORAGE_KEY);
-                        window.sessionStorage.removeItem(ONBOARDING_REDIRECT_STORAGE_KEY);
-                    } catch {
-                        // ignore
+                        const user = await completeOAuthRegistration({
+                            role: preselectedRole,
+                            phone: null,
+                        });
+                        try {
+                            window.sessionStorage.removeItem(ONBOARDING_ROLE_STORAGE_KEY);
+                            window.sessionStorage.removeItem(ONBOARDING_REDIRECT_STORAGE_KEY);
+                        } catch {
+                            // ignore
+                        }
+                        await refresh();
+                        const params = new URLSearchParams({
+                            step: "profile",
+                            role: user.role,
+                        });
+                        if (savedRedirect) params.set("redirect", savedRedirect);
+                        router.replace(`/register?${params.toString()}`);
+                        router.refresh();
+                        return;
+                    } catch (err) {
+                        setRole(preselectedRole);
+                        addToast({
+                            title: "No se pudo completar el registro",
+                            description:
+                                err instanceof ApiError
+                                    ? err.message
+                                    : "Intenta continuar manualmente.",
+                            color: "danger",
+                        });
+                        return;
                     }
-                    const user = await completeOAuthRegistration({
-                        role: preselectedRole,
-                        phone: null,
-                    });
-                    await refresh();
-                    const params = new URLSearchParams({
-                        step: "profile",
-                        role: user.role,
-                    });
-                    if (savedRedirect) params.set("redirect", savedRedirect);
-                    router.replace(`/register?${params.toString()}`);
-                    router.refresh();
-                    return;
                 }
             } catch {
                 router.replace(

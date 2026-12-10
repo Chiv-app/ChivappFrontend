@@ -120,7 +120,7 @@ function VerifyEmailContent() {
                             <Button
                                 color="primary"
                                 radius="lg"
-                                onPress={() => runVerification(passwordInput.trim() || undefined)}
+                                onPress={() => runVerification(passwordInput || undefined)}
                             >
                                 Confirmar correo
                             </Button>

@@ -51,12 +51,26 @@ export function proxy(request: NextRequest) {
 
     // 2. Control de Autenticacion y Autorizacion
     const { pathname, search } = url;
-    const token = request.cookies.get("access_token")?.value;
+    const accessToken = request.cookies.get("access_token")?.value;
+    const refreshToken = request.cookies.get("refresh_token")?.value;
 
-    const payload = token ? parseJwt(token) : null;
-    const isExpired = payload?.exp ? payload.exp * 1000 < Date.now() : false;
-    const isAuthenticated = Boolean(payload && !isExpired);
-    const userRole = isAuthenticated ? payload?.role : null;
+    const accessPayload = accessToken ? parseJwt(accessToken) : null;
+    const isAccessValid = Boolean(
+        accessPayload &&
+            (!accessPayload.exp || accessPayload.exp * 1000 >= Date.now()),
+    );
+    const refreshPayload = refreshToken ? parseJwt(refreshToken) : null;
+    const isRefreshValid = Boolean(
+        refreshPayload &&
+            (!refreshPayload.exp || refreshPayload.exp * 1000 >= Date.now()),
+    );
+
+    const isAuthenticated = isAccessValid || isRefreshValid;
+    const userRole = isAccessValid
+        ? (accessPayload?.role ?? null)
+        : isRefreshValid
+          ? (refreshPayload?.role ?? null)
+          : null;
 
     // /forgot-password y /reset-password deben permanecer accesibles aunque exista sesión
     // (por ejemplo, cuentas invitadas sin contraseña o usuarios que abren un enlace de recuperación).

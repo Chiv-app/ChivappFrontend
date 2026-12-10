@@ -6,9 +6,14 @@ import {
     useContext,
     useEffect,
     useMemo,
+    useRef,
     useState,
 } from "react";
 import { AUTH_UNAUTHORIZED_EVENT, ApiError, apiFetch } from "@/lib/api";
+import {
+    consumeOnboardingReturnState,
+    setActiveProfileId,
+} from "@/lib/active-profile";
 import {
     getCurrentUser,
     loginUser,
@@ -16,6 +21,7 @@ import {
     logoutUser,
     registerUser,
 } from "@/lib/auth";
+import { invalidateProfileVerificationCache } from "@/lib/profiles";
 import { useIsClient } from "@/hooks/use-is-client";
 import type { LoginRequest, RegisterRequest, UserOut } from "@/types/api";
 
@@ -37,6 +43,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<UserOut | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [authError, setAuthError] = useState(false);
+    const authEpochRef = useRef(0);
 
     const refresh = useCallback(async () => {
         try {
@@ -57,22 +64,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isClient) return;
 
         let cancelled = false;
+        const startEpoch = authEpochRef.current;
 
         getCurrentUser()
             .then((current) => {
-                if (!cancelled) {
+                if (!cancelled && authEpochRef.current === startEpoch) {
                     setUser(current);
                     setAuthError(false);
                 }
             })
             .catch(() => {
                 // Transient network or 5xx error: do not overwrite an existing session or redirect to login.
-                if (!cancelled) {
+                if (!cancelled && authEpochRef.current === startEpoch) {
                     setAuthError(true);
                 }
             })
             .finally(() => {
-                if (!cancelled) setIsLoading(false);
+                if (!cancelled && authEpochRef.current === startEpoch) {
+                    setIsLoading(false);
+                }
             });
 
         return () => {
@@ -84,6 +94,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!isClient) return;
 
         function handleUnauthorized() {
+            authEpochRef.current += 1;
+            invalidateProfileVerificationCache();
+            setActiveProfileId(null);
+            consumeOnboardingReturnState();
             setUser(null);
             setAuthError(false);
         }
@@ -96,13 +110,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const loginWithOtp = useCallback(async (email: string, otp: string) => {
         const loggedIn = await loginOtp(email, otp);
+        authEpochRef.current += 1;
         setUser(loggedIn);
         setAuthError(false);
+        setIsLoading(false);
         return loggedIn;
     }, []);
 
     const login = useCallback(async (credentials: LoginRequest) => {
         const loggedIn = await loginUser(credentials);
+        authEpochRef.current += 1;
         setUser(loggedIn);
         setAuthError(false);
         setIsLoading(false);
@@ -111,6 +128,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const register = useCallback(async (data: RegisterRequest) => {
         const registered = await registerUser(data);
+        authEpochRef.current += 1;
         setUser(registered);
         setAuthError(false);
         setIsLoading(false);
@@ -119,6 +137,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     const logout = useCallback(async () => {
         await logoutUser();
+        authEpochRef.current += 1;
+        invalidateProfileVerificationCache();
+        setActiveProfileId(null);
+        consumeOnboardingReturnState();
         setUser(null);
         setAuthError(false);
     }, []);

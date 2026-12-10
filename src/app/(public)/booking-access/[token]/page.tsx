@@ -21,7 +21,7 @@ type Props = {
 export default function ContractorBookingAccessPage({ params }: Props) {
     const { token } = use(params);
     const router = useRouter();
-    const { user, isLoading: isAuthLoading } = useAuth();
+    const { user, isLoading: isAuthLoading, logout } = useAuth();
     const { openLogin } = useAuthModal();
 
     const [preview, setPreview] = useState<ContractorBookingAccessPreviewOut | null>(null);
@@ -142,9 +142,30 @@ export default function ContractorBookingAccessPage({ params }: Props) {
                                 {errorMsg || "El enlace de acceso es inválido o ya expiró."}
                             </p>
                         </div>
-                        <Button as={Link} href="/" color="primary" radius="full">
-                            Ir al inicio
-                        </Button>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                            {user ? (
+                                <Button
+                                    color="primary"
+                                    radius="full"
+                                    onPress={async () => {
+                                        await logout();
+                                        hasStartedClaimRef.current = false;
+                                        setErrorMsg(null);
+                                    }}
+                                >
+                                    Cambiar de cuenta
+                                </Button>
+                            ) : null}
+                            <Button
+                                as={Link}
+                                href="/"
+                                color={user ? "default" : "primary"}
+                                variant={user ? "flat" : "solid"}
+                                radius="full"
+                            >
+                                Ir al inicio
+                            </Button>
+                        </div>
                     </CardBody>
                 </Card>
             </div>
