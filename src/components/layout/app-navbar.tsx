@@ -463,10 +463,6 @@ export default function AppNavbar() {
                                                 void handleLogout();
                                                 return;
                                             }
-                                            if (key === "search-musicians") {
-                                                router.push("/musicians");
-                                                return;
-                                            }
                                             if (key === "add-profile") {
                                                 void handleAddMusicianProfile();
                                                 return;
@@ -479,20 +475,7 @@ export default function AppNavbar() {
                                                 void handleSwitchMusicianProfile(profileId);
                                                 return;
                                             }
-                                            if (
-                                                typeof key === "string" &&
-                                                key.startsWith("module:")
-                                            ) {
-                                                const href = key.replace("module:", "");
-                                                const entry = moduleEntries.find(
-                                                    (item) => item.href === href,
-                                                );
-                                                if (entry && !entry.locked) {
-                                                    router.push(entry.href);
-                                                }
-                                                return;
-                                            }
-                                            if (key === "profile" && profilePath) {
+                                            if (key === "identity" && profilePath) {
                                                 router.push(profilePath);
                                             }
                                         }}
@@ -501,8 +484,12 @@ export default function AppNavbar() {
                                             <DropdownSection showDivider className="mb-0">
                                                 <DropdownItem
                                                     key="identity"
-                                                    isReadOnly
-                                                    className="h-auto py-3 cursor-default data-[hover=true]:bg-transparent"
+                                                    isReadOnly={!profilePath}
+                                                    className={`h-auto py-3 ${
+                                                        profilePath
+                                                            ? ""
+                                                            : "cursor-default data-[hover=true]:bg-transparent"
+                                                    }`}
                                                     textValue={navbarDisplayName || (user.fullname ?? user.email)}
                                                 >
                                                     <div className="flex items-center gap-3">
@@ -642,113 +629,6 @@ export default function AppNavbar() {
                                                 ]}
                                             </DropdownSection>
                                         ) : null}
-
-                                        {profilePath || user.role === "contractor" ? (
-                                            <DropdownSection
-                                                showDivider
-                                                title="Cuenta"
-                                                className="lg:hidden"
-                                            >
-                                                {user.role === "contractor" ? (
-                                                    <DropdownItem
-                                                        key="search-musicians"
-                                                        startContent={
-                                                            <span className="flex size-8 items-center justify-center rounded-lg bg-secondary/15 text-secondary">
-                                                                <Icon
-                                                                    icon="material-symbols:search"
-                                                                    width={18}
-                                                                    aria-hidden="true"
-                                                                />
-                                                            </span>
-                                                        }
-                                                        description="Explora el catálogo de artistas"
-                                                    >
-                                                        Buscar músicos
-                                                    </DropdownItem>
-                                                ) : null}
-                                                {profilePath ? (
-                                                    <DropdownItem
-                                                        key="profile"
-                                                        startContent={
-                                                            <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary-text">
-                                                                <Icon
-                                                                    icon="material-symbols:person"
-                                                                    width={18}
-                                                                    aria-hidden="true"
-                                                                />
-                                                            </span>
-                                                        }
-                                                        description="Datos y verificación"
-                                                    >
-                                                        Mi perfil
-                                                    </DropdownItem>
-                                                ) : null}
-                                            </DropdownSection>
-                                        ) : null}
-
-                                        <DropdownSection
-                                            showDivider
-                                            title="Módulos principales"
-                                            className="lg:hidden"
-                                            classNames={{
-                                                heading:
-                                                    "text-xs font-semibold text-default-500 px-2",
-                                            }}
-                                        >
-                                            {moduleEntries.map((entry) => (
-                                                <DropdownItem
-                                                    key={`module:${entry.href}`}
-                                                    isDisabled={entry.locked}
-                                                    className={
-                                                        entry.active
-                                                            ? "bg-primary/10 text-primary-text"
-                                                            : undefined
-                                                    }
-                                                    startContent={
-                                                        <span
-                                                            className={`flex size-8 items-center justify-center rounded-lg ${
-                                                                entry.active
-                                                                    ? "bg-primary/20 text-primary-text"
-                                                                    : "bg-default-100 text-default-600"
-                                                            }`}
-                                                        >
-                                                            <Icon icon={entry.icon} width={18} aria-hidden="true" />
-                                                        </span>
-                                                    }
-                                                    endContent={
-                                                        entry.locked ? (
-                                                            <Icon
-                                                                icon="material-symbols:lock"
-                                                                width={16}
-                                                                aria-hidden="true"
-                                                                className="text-default-400"
-                                                            />
-                                                        ) : entry.active ? (
-                                                            <Icon
-                                                                icon="material-symbols:check-circle"
-                                                                width={16}
-                                                                aria-hidden="true"
-                                                                className="text-primary"
-                                                            />
-                                                        ) : (
-                                                            <Icon
-                                                                icon="material-symbols:chevron-right"
-                                                                width={16}
-                                                                aria-hidden="true"
-                                                                className="text-default-300"
-                                                            />
-                                                        )
-                                                    }
-                                                    description={
-                                                        entry.locked
-                                                            ? "Completa tu verificación"
-                                                            : entry.description
-                                                    }
-                                                >
-                                                    {entry.label}
-                                                </DropdownItem>
-                                            ))}
-                                        </DropdownSection>
 
                                         <DropdownSection>
                                             <DropdownItem

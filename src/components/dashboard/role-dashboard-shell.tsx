@@ -291,7 +291,6 @@ export default function RoleDashboardShell({
     const isOverflowActive = mobileOverflowItems.some((item) => item.active);
     const showMobileBottomNav =
         !isOnboarding &&
-        !pathname.startsWith("/musician/profile") &&
         mobileBottomItems.length > 0;
 
     return (
@@ -299,13 +298,13 @@ export default function RoleDashboardShell({
             className="min-h-[100dvh] bg-background"
             style={
                 {
-                    "--bottom-nav-h": showMobileBottomNav ? "4.25rem" : "0px",
+                    "--bottom-nav-h": showMobileBottomNav ? "5.25rem" : "0px",
                 } as React.CSSProperties
             }
         >
             <AppNavbar />
 
-            <div className="pt-[var(--app-navbar-height)] pb-20 lg:pb-6">
+            <div className="pt-[var(--app-navbar-height)] pb-24 lg:pb-6">
                 <EmailVerificationBanner className="px-3 sm:px-5 pt-3" />
 
                 {user.is_email_verified === false &&
@@ -426,10 +425,10 @@ export default function RoleDashboardShell({
                 <>
                     <nav
                         aria-label="Navegación rápida del panel"
-                        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-content1/95 backdrop-blur-xl border-t border-default-200/80 px-2 pt-1.5 pb-[calc(0.375rem+env(safe-area-inset-bottom,0px))] shadow-[0_-4px_20px_rgb(0,0,0,0.06)]"
+                        className="lg:hidden fixed z-40 inset-x-3 sm:inset-x-6 bottom-[calc(0.75rem+env(safe-area-inset-bottom,0px))] mx-auto max-w-lg rounded-full bg-content1/85 backdrop-blur-xl border border-default-200/50 shadow-[0_4px_30px_rgb(0,0,0,0.12)] px-2 py-1.5"
                     >
                         <ul
-                            className="grid gap-1 max-w-md mx-auto"
+                            className="grid gap-1 w-full"
                             style={{
                                 gridTemplateColumns: `repeat(${Math.max(1, mobileBottomItems.length + (mobileOverflowItems.length > 0 ? 1 : 0))}, minmax(0, 1fr))`,
                             }}
@@ -439,14 +438,14 @@ export default function RoleDashboardShell({
                                     {item.locked ? (
                                         <span
                                             aria-disabled="true"
-                                            className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl text-default-400 cursor-not-allowed min-h-11"
+                                            className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-1.5 rounded-full text-default-400 cursor-not-allowed min-h-11"
                                         >
                                             <Icon
                                                 icon={item.icon}
                                                 width={20}
                                                 aria-hidden="true"
                                             />
-                                            <span className="text-xs font-medium truncate max-w-full">
+                                            <span className="text-[11px] font-medium truncate max-w-full leading-tight">
                                                 {item.label}
                                             </span>
                                         </span>
@@ -456,10 +455,10 @@ export default function RoleDashboardShell({
                                             aria-current={
                                                 item.active ? "page" : undefined
                                             }
-                                            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl transition-colors min-h-11 ${
+                                            className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-1.5 rounded-full transition-all min-h-11 ${
                                                 item.active
-                                                    ? "text-primary-text font-semibold bg-primary/10"
-                                                    : "text-default-600 hover:text-foreground"
+                                                    ? "text-primary-text font-semibold bg-primary/15"
+                                                    : "text-default-600 hover:text-foreground hover:bg-default-100/70"
                                             }`}
                                         >
                                             <Icon
@@ -467,7 +466,7 @@ export default function RoleDashboardShell({
                                                 width={20}
                                                 aria-hidden="true"
                                             />
-                                            <span className="text-xs truncate max-w-full">
+                                            <span className="text-[11px] truncate max-w-full leading-tight">
                                                 {item.label}
                                             </span>
                                         </Link>
@@ -481,10 +480,10 @@ export default function RoleDashboardShell({
                                         aria-expanded={isMoreOpen}
                                         aria-label="Más secciones del panel"
                                         onClick={() => setIsMoreOpen(true)}
-                                        className={`w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1 rounded-xl transition-colors min-h-11 ${
+                                        className={`w-full flex flex-col items-center justify-center gap-0.5 py-1.5 px-1.5 rounded-full transition-all min-h-11 ${
                                             isOverflowActive
-                                                ? "text-primary-text font-semibold bg-primary/10"
-                                                : "text-default-600 hover:text-foreground"
+                                                ? "text-primary-text font-semibold bg-primary/15"
+                                                : "text-default-600 hover:text-foreground hover:bg-default-100/70"
                                         }`}
                                     >
                                         <Icon
@@ -492,7 +491,7 @@ export default function RoleDashboardShell({
                                             width={20}
                                             aria-hidden="true"
                                         />
-                                        <span className="text-xs truncate max-w-full">
+                                        <span className="text-[11px] truncate max-w-full leading-tight">
                                             Más
                                         </span>
                                     </button>
