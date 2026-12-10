@@ -52,19 +52,26 @@ const AUTH_HEADLINES: Array<{
 function RotatingAuthHeadline() {
     const prefersReducedMotion = useReducedMotion();
     const [index, setIndex] = useState(0);
+    const [isPaused, setIsPaused] = useState(false);
 
     useEffect(() => {
-        if (prefersReducedMotion) return;
+        if (prefersReducedMotion || isPaused) return;
         const interval = window.setInterval(() => {
             setIndex((prev) => (prev + 1) % AUTH_HEADLINES.length);
         }, 3800);
         return () => window.clearInterval(interval);
-    }, [prefersReducedMotion]);
+    }, [prefersReducedMotion, isPaused]);
 
     const current = AUTH_HEADLINES[index];
 
     return (
-        <div className="min-h-[176px] lg:min-h-[190px] flex items-center mb-4">
+        <div
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
+            onFocus={() => setIsPaused(true)}
+            onBlur={() => setIsPaused(false)}
+            className="min-h-[176px] lg:min-h-[190px] flex items-center mb-4"
+        >
             <AnimatePresence mode="wait" initial={false}>
                 <motion.h2
                     key={index}

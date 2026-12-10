@@ -51,17 +51,18 @@ export default function HeroSearchSection({ stats = null }: Props) {
     const prefersReducedMotion = useReducedMotion();
 
     const [headlineIndex, setHeadlineIndex] = useState(0);
+    const [isHeadlinePaused, setIsHeadlinePaused] = useState(false);
     const [location, setLocation] = useState("");
     const [style, setStyle] = useState("");
     const [eventDate, setEventDate] = useState("");
 
     useEffect(() => {
-        if (prefersReducedMotion) return;
+        if (prefersReducedMotion || isHeadlinePaused) return;
         const interval = window.setInterval(() => {
             setHeadlineIndex((prev) => (prev + 1) % HERO_HEADLINES.length);
         }, 3800);
         return () => window.clearInterval(interval);
-    }, [prefersReducedMotion]);
+    }, [prefersReducedMotion, isHeadlinePaused]);
 
     const currentHeadline = HERO_HEADLINES[headlineIndex];
 
@@ -91,7 +92,13 @@ export default function HeroSearchSection({ stats = null }: Props) {
                     Músicos, agrupaciones y DJs verificados en Perú
                 </p>
 
-                <h1 className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.1] mb-3 text-balance text-foreground min-h-[3.4em] sm:min-h-[2.3em] flex items-center justify-center">
+                <h1
+                    onMouseEnter={() => setIsHeadlinePaused(true)}
+                    onMouseLeave={() => setIsHeadlinePaused(false)}
+                    onFocus={() => setIsHeadlinePaused(true)}
+                    onBlur={() => setIsHeadlinePaused(false)}
+                    className="text-4xl sm:text-5xl md:text-6xl lg:text-7xl font-bold tracking-tight leading-[1.1] mb-3 text-balance text-foreground min-h-[3.4em] sm:min-h-[2.3em] flex items-center justify-center"
+                >
                     <AnimatePresence mode="wait" initial={false}>
                         <motion.span
                             key={headlineIndex}

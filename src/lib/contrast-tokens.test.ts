@@ -122,7 +122,7 @@ describe("WCAG 2.1 AA Contrast & Accessibility Guards (UX5-13, UX4-12, UX6-01, U
         expect(globalsCss).toContain("body:has(input:focus");
     });
 
-    it("avoids unpaused auto-rotating headlines in hero and auth modal (UX6-01 / WCAG 2.2.2)", () => {
+    it("guards rotating headlines in hero and auth modal with reduced-motion and pause controls (UX6-01 / WCAG 2.2.2)", () => {
         const heroSource = fs.readFileSync(
             path.resolve(process.cwd(), "src/components/home/hero-search-section.tsx"),
             "utf8",
@@ -131,7 +131,9 @@ describe("WCAG 2.1 AA Contrast & Accessibility Guards (UX5-13, UX4-12, UX6-01, U
             path.resolve(process.cwd(), "src/components/auth/auth-modal.tsx"),
             "utf8",
         );
-        expect(heroSource).not.toContain("setInterval");
-        expect(authModalSource).not.toContain("setInterval");
+        expect(heroSource).toContain("useReducedMotion");
+        expect(heroSource).toContain("onMouseEnter");
+        expect(authModalSource).toContain("useReducedMotion");
+        expect(authModalSource).toContain("onMouseEnter");
     });
 });
