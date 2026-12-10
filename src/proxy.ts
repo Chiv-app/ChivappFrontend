@@ -60,9 +60,12 @@ export function proxy(request: NextRequest) {
 
     // /forgot-password y /reset-password deben permanecer accesibles aunque exista sesión
     // (por ejemplo, cuentas invitadas sin contraseña o usuarios que abren un enlace de recuperación).
+    // /register?step=profile es el Paso 3 del onboarding unificado (ya autenticado).
+    const isRegisterProfileStep =
+        pathname === "/register" && url.searchParams.get("step") === "profile";
     const isAuthRoute =
         pathname.startsWith("/login") ||
-        pathname.startsWith("/register");
+        (pathname.startsWith("/register") && !isRegisterProfileStep);
 
     const isMusicianDashboard =
         pathname === "/musician" || pathname.startsWith("/musician/");

@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { proxy } from "@/proxy";
 import { GET, POST } from "@/app/api/v1/[...path]/route";
 import {
     POST as postCspReport,
@@ -119,5 +120,39 @@ describe("API proxy route handler (WP-11)", () => {
         });
         const blockedRes = await postCspReport(blockedReq);
         expect(blockedRes.status).toBe(429);
+    });
+});
+
+function makeUnsignedJwt(payload: Record<string, unknown>): string {
+    const encode = (obj: Record<string, unknown>) =>
+        Buffer.from(JSON.stringify(obj)).toString("base64url");
+    return `${encode({ alg: "HS256", typ: "JWT" })}.${encode(payload)}.sig`;
+}
+
+describe("Next.js auth proxy routing", () => {
+    it("allows authenticated users on /register?step=profile for Step 3 onboarding", () => {
+        const token = makeUnsignedJwt({
+            sub: "user-1",
+            role: "musician",
+            exp: Math.floor(Date.now() / 1000) + 3600,
+        });
+        const req = new NextRequest("http://localhost:3000/register?step=profile&role=musician", {
+            headers: { cookie: `access_token=${token}` },
+        });
+        const res = proxy(req);
+        expect(res.headers.get("location")).toBeNull();
+    });
+
+    it("redirects authenticated users away from plain /register to /", () => {
+        const token = makeUnsignedJwt({
+            sub: "user-1",
+            role: "musician",
+            exp: Math.floor(Date.now() / 1000) + 3600,
+        });
+        const req = new NextRequest("http://localhost:3000/register", {
+            headers: { cookie: `access_token=${token}` },
+        });
+        const res = proxy(req);
+        expect(res.headers.get("location")).toBe("http://localhost:3000/");
     });
 });

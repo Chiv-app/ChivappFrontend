@@ -12,6 +12,7 @@ import { useAuth } from "@/contexts/auth-context";
 import {
     activateMusicianBasicProfile,
     getMusicianProfile,
+    invalidateProfileVerificationCache,
     updateMusicianProfile,
 } from "@/lib/profiles";
 import { resolveUploadUrl, uploadFile } from "@/lib/uploads";
@@ -187,6 +188,7 @@ export default function MusicianExpressOnboarding({
                 ...(photoUrl ? { profile_image_url: photoUrl } : {}),
             });
             const active = await activateMusicianBasicProfile();
+            invalidateProfileVerificationCache("musician");
             await refreshAuth().catch(() => undefined);
             setActivatedProfile(active);
             addToast({

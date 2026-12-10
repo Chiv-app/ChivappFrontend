@@ -7,7 +7,12 @@ import { Icon } from "@iconify/react";
 import AppLogo from "@/components/layout/app-logo";
 import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api";
-import { getContractorProfile, resolveAuthRedirect, updateContractorProfile } from "@/lib/profiles";
+import {
+    getContractorProfile,
+    invalidateProfileVerificationCache,
+    resolveAuthRedirect,
+    updateContractorProfile,
+} from "@/lib/profiles";
 import { UI } from "@/lib/ui-classes";
 
 type ContractorExpressOnboardingProps = {
@@ -74,6 +79,7 @@ export default function ContractorExpressOnboarding({
                 fullname: cleanName,
                 phone: cleanPhone,
             });
+            invalidateProfileVerificationCache("contractor");
             await refresh().catch(() => undefined);
 
             addToast({

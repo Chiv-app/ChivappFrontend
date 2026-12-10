@@ -114,12 +114,12 @@ export default function RegisterOnboarding() {
 
     // Si ya hay sesión completa y no requiere paso de perfil, redirige a su flujo.
     useEffect(() => {
-        if (isLoading || !user) return;
+        if (isLoading || !user || isSubmitting) return;
         if (step === "profile" || needsMusicianSetup || needsContractorSetup) return;
         router.replace(
             getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member),
         );
-    }, [isLoading, user, step, needsMusicianSetup, needsContractorSetup, router]);
+    }, [isLoading, user, isSubmitting, step, needsMusicianSetup, needsContractorSetup, router]);
 
     function handleSelectRole(selected: OnboardingRole) {
         setRole(selected);
