@@ -11,6 +11,12 @@
     "test": "vitest run --exclude src/__smoke__/**",
     "test:watch": "vitest",
     "test:smoke": "vitest run src/__smoke__",
+    "test:e2e": "playwright test",
+    "test:e2e:desktop": "playwright test --project=desktop-light",
+    "test:e2e:dark": "playwright test --project=desktop-dark",
+    "test:e2e:mobile": "playwright test --project=mobile-light",
+    "test:e2e:ui": "playwright test --ui",
+    "test:e2e:report": "playwright show-report",
     "icons:generate": "node src/lib/generate-icons.mjs"
   },
   "dependencies": {
@@ -36,11 +42,13 @@
     "recharts": "^2.15.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@iconify-json/logos": "^1.2.13",
     "@iconify-json/lucide": "^1.2.164",
     "@iconify-json/material-symbols": "^1.2.89",
     "@iconify-json/mdi": "^1.2.3",
     "@iconify/utils": "^3.1.4",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.2",

@@ -7,9 +7,15 @@ import { Button, Card, CardBody, Chip, Input, Spinner, addToast } from "@heroui/
 import { Icon } from "@iconify/react";
 import AppLogo from "@/components/layout/app-logo";
 import MusicianGuidedOnboarding from "@/components/musician/musician-guided-onboarding";
+import ProfilePreview from "@/components/musician/onboarding-preview/profile-preview";
+import { isSafePhotoSrc, type PreviewDraft } from "@/components/musician/onboarding-preview/types";
 import { CityAutocompleteInput } from "@/components/ui/city-autocomplete-input";
 import { useAuth } from "@/contexts/auth-context";
-import { consumeOnboardingReturnState } from "@/lib/active-profile";
+import {
+    consumeOnboardingReturnState,
+    peekOnboardingReturnState,
+    setActiveProfileId,
+} from "@/lib/active-profile";
 import {
     activateMusicianBasicProfile,
     getMusicianProfile,
@@ -105,6 +111,39 @@ export default function MusicianExpressOnboarding({
         () => (photoUrl ? resolveUploadUrl(photoUrl) : null),
         [photoUrl],
     );
+
+    const previewDraft = useMemo<PreviewDraft>(() => {
+        const safePhoto =
+            photoUrl && isSafePhotoSrc(photoUrl)
+                ? photoUrl
+                : resolvedPhoto && isSafePhotoSrc(resolvedPhoto)
+                  ? resolvedPhoto
+                  : null;
+        return {
+            profileType,
+            groupSize: "",
+            details: {},
+            name: stageName,
+            city: locationCity,
+            price: pricePerEvent,
+            genres: selectedGenres,
+            instruments: [],
+            bio: "",
+            photo: safePhoto,
+        };
+    }, [profileType, stageName, locationCity, pricePerEvent, selectedGenres, photoUrl, resolvedPhoto]);
+
+    function handleCancelOrExit() {
+        const ret = peekOnboardingReturnState();
+        if (ret.hasReturnState || profile?.is_primary === false) {
+            const { previousProfileId, returnPath } = consumeOnboardingReturnState();
+            setActiveProfileId(previousProfileId);
+            invalidateProfileVerificationCache("musician");
+            router.replace(returnPath || "/musician");
+            return;
+        }
+        router.push("/");
+    }
 
     if (isProMode || isEnsembleOnly) {
         return <MusicianGuidedOnboarding />;
@@ -599,6 +638,18 @@ export default function MusicianExpressOnboarding({
                                 >
                                     Activar mi perfil ahora
                                 </Button>
+                                <Button
+                                    type="button"
+                                    variant="light"
+                                    size="sm"
+                                    radius="full"
+                                    className="self-center text-default-600 font-semibold"
+                                    onPress={handleCancelOrExit}
+                                >
+                                    {profile?.is_primary === false
+                                        ? "Cancelar y volver a mi panel"
+                                        : "Completar más tarde"}
+                                </Button>
                                 <p className="text-[11px] text-center text-default-500">
                                     Sin esperas. Tu documento y cuenta bancaria solo se piden cuando solicites un retiro de dinero.
                                 </p>
@@ -607,69 +658,11 @@ export default function MusicianExpressOnboarding({
                     </CardBody>
                 </Card>
 
-                {/* Vista previa en vivo de la tarjeta */}
-                <div className="lg:col-span-5 flex flex-col gap-3 lg:sticky lg:top-8">
-                    <p className="text-xs font-semibold uppercase tracking-wider text-default-500 px-1">
-                        Vista previa de tu tarjeta
-                    </p>
-                    <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl overflow-hidden">
-                        <div className="aspect-[16/10] w-full bg-gradient-to-br from-primary/15 via-secondary/10 to-default-100 flex items-center justify-center relative overflow-hidden">
-                            {resolvedPhoto ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                    src={resolvedPhoto}
-                                    alt={stageName || "Tu perfil"}
-                                    className="w-full h-full object-cover"
-                                />
-                            ) : (
-                                <div className="flex flex-col items-center gap-1.5 text-default-400">
-                                    <Icon icon="lucide:music" width={36} />
-                                    <span className="text-xs font-medium">
-                                        Tu foto aparecerá aquí
-                                    </span>
-                                </div>
-                            )}
-                            <Chip
-                                size="sm"
-                                color="primary"
-                                variant="solid"
-                                className="absolute top-3 left-3 font-semibold"
-                            >
-                                {profileType === "group" ? "Agrupación" : "Solista"}
-                            </Chip>
-                        </div>
-                        <CardBody className="p-5 flex flex-col gap-2.5">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                    <h2 className="text-lg font-bold text-foreground truncate">
-                                        {stageName.trim() || "Tu nombre artístico"}
-                                    </h2>
-                                    <p className="text-xs text-default-500 flex items-center gap-1 mt-0.5">
-                                        <Icon icon="lucide:map-pin" width={13} />
-                                        {locationCity.trim() || "Tu ciudad"}
-                                    </p>
-                                </div>
-                                <div className="text-right shrink-0">
-                                    <p className="text-[10px] text-default-500">Desde</p>
-                                    <p className="text-base font-extrabold text-primary-text whitespace-nowrap tabular-nums">
-                                        {Number(pricePerEvent) > 0
-                                            ? `S/ ${Number(pricePerEvent).toFixed(0)}`
-                                            : "S/ —"}
-                                    </p>
-                                </div>
-                            </div>
-                            <div className="flex flex-wrap gap-1.5 pt-1">
-                                {(selectedGenres.length > 0
-                                    ? selectedGenres
-                                    : ["Tu género musical"]
-                                ).map((g) => (
-                                    <Chip key={g} size="sm" variant="flat" color="default">
-                                        {g}
-                                    </Chip>
-                                ))}
-                            </div>
-                        </CardBody>
-                    </Card>
+                {/* Vista previa real reutilizada: Perfil público, Buscador Chivapp y Redes Sociales */}
+                <div className="lg:col-span-5 flex flex-col gap-3 lg:sticky lg:top-24">
+                    <div className="rounded-3xl border border-default-200/80 bg-content1 p-4 sm:p-5 shadow-soft">
+                        <ProfilePreview draft={previewDraft} focus={null} />
+                    </div>
                 </div>
             </div>
         </div>

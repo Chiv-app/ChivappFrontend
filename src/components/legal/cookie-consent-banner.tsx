@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { Button } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { useIsClient } from "@/hooks/use-is-client";
@@ -21,11 +22,14 @@ function hasConsented(): boolean {
 
 export default function CookieConsentBanner() {
     const isClient = useIsClient();
+    const pathname = usePathname();
     const [dismissed, setDismissed] = useState(false);
     const bannerRef = useRef<HTMLDivElement | null>(null);
-    // Dentro de la vista previa (iframe de la guía) el aviso se muestra solo en la página principal.
+    // Dentro de la vista previa (iframe) o en el embudo enfocado de /register, no obstruimos los CTAs móviles.
     const isEmbedded = isClient && window.self !== window.top;
-    const isVisible = isClient && !dismissed && !isEmbedded && !hasConsented();
+    const isFocusedAuthFlow = pathname === "/register";
+    const isVisible =
+        isClient && !dismissed && !isEmbedded && !isFocusedAuthFlow && !hasConsented();
 
     useEffect(() => {
         if (!isVisible) {

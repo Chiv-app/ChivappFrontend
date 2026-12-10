@@ -249,9 +249,18 @@ export default function RegisterOnboarding() {
                     </Link>
 
                     {step === "profile" ? (
-                        <Chip size="sm" variant="flat" color="primary" className="font-semibold text-primary-text">
-                            Último paso · Tu perfil
-                        </Chip>
+                        <div className="flex items-center gap-2 shrink-0">
+                            <Chip size="sm" variant="flat" color="primary" className="hidden sm:inline-flex font-semibold text-primary-text">
+                                Último paso · Tu perfil
+                            </Chip>
+                            <Link
+                                href="/"
+                                className="inline-flex items-center justify-center gap-1 min-h-9 px-3.5 rounded-full text-xs sm:text-sm font-semibold text-default-600 hover:text-foreground bg-default-100 hover:bg-default-200/80 transition-colors"
+                            >
+                                <Icon icon="lucide:x" width={15} aria-hidden="true" />
+                                Salir
+                            </Link>
+                        </div>
                     ) : (
                         <button
                             type="button"
@@ -265,7 +274,7 @@ export default function RegisterOnboarding() {
             </header>
 
             <main
-                className={`mx-auto w-full ${containerWidthClass} flex-1 px-4 pt-[calc(var(--app-navbar-height)+1.75rem)] pb-14 transition-all`}
+                className={`mx-auto w-full ${containerWidthClass} flex-1 px-4 pt-[calc(var(--app-navbar-height)+1.75rem)] pb-[calc(4rem+var(--cookie-h,0px))] transition-all`}
             >
                 {/* Indicador de progreso continuo de 3 pasos siempre centrado en max-w-xl */}
                 <div className="mx-auto w-full max-w-xl grid gap-2 pb-7">
