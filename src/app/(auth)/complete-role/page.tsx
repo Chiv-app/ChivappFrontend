@@ -48,15 +48,23 @@ export default function CompleteRolePage() {
                 setEmail(pending.email);
                 setProvider(pending.provider);
 
-                // Si el usuario ya eligió su rol en el Paso 1 de /register antes de OAuth,
-                // completamos el registro automáticamente y continuamos directo al Paso 3 en /register.
+                // Si el usuario ya eligió su rol (en /register o al pedir cotización) antes de OAuth,
+                // completamos el registro automáticamente y redirigimos al destino esperado.
                 let preselectedRole: string | null = null;
                 let savedRedirect: string | null = null;
+                let skipOnboarding = false;
                 try {
                     preselectedRole = window.sessionStorage.getItem(ONBOARDING_ROLE_STORAGE_KEY);
                     savedRedirect = window.sessionStorage.getItem(ONBOARDING_REDIRECT_STORAGE_KEY);
+                    skipOnboarding = window.sessionStorage.getItem("chivapp:oauth_skip_onboarding") === "1";
                 } catch {
                     // ignore
+                }
+                if (!savedRedirect) {
+                    const urlRedirect = new URLSearchParams(window.location.search).get("redirect");
+                    if (urlRedirect && urlRedirect.startsWith("/") && !urlRedirect.startsWith("//")) {
+                        savedRedirect = urlRedirect;
+                    }
                 }
                 if (preselectedRole === "musician" || preselectedRole === "contractor") {
                     try {
@@ -67,10 +75,22 @@ export default function CompleteRolePage() {
                         try {
                             window.sessionStorage.removeItem(ONBOARDING_ROLE_STORAGE_KEY);
                             window.sessionStorage.removeItem(ONBOARDING_REDIRECT_STORAGE_KEY);
+                            window.sessionStorage.removeItem("chivapp:oauth_skip_onboarding");
                         } catch {
                             // ignore
                         }
                         await refresh();
+                        if (
+                            skipOnboarding &&
+                            user.role === "contractor" &&
+                            savedRedirect &&
+                            savedRedirect.startsWith("/") &&
+                            !savedRedirect.startsWith("//")
+                        ) {
+                            router.replace(savedRedirect);
+                            router.refresh();
+                            return;
+                        }
                         const params = new URLSearchParams({
                             step: "profile",
                             role: user.role,

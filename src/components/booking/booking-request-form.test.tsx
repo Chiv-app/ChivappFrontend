@@ -1,0 +1,171 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import BookingRequestForm from "./booking-request-form";
+import {
+    ONBOARDING_REDIRECT_STORAGE_KEY,
+    ONBOARDING_ROLE_STORAGE_KEY,
+} from "@/components/auth/register-onboarding";
+
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
+const mockLogout = vi.fn();
+
+let mockUser: {
+    id: string;
+    email: string;
+    fullname: string;
+    role: "contractor" | "musician" | "admin";
+    is_verified: boolean;
+} | null = null;
+
+vi.mock("next/navigation", () => ({
+    useRouter: () => ({ push: mockPush }),
+    usePathname: () => "/mariachi-america-ayacucho",
+}));
+
+vi.mock("@/contexts/auth-context", () => ({
+    useAuth: () => ({
+        user: mockUser,
+        login: vi.fn(),
+        loginWithOtp: vi.fn(),
+        logout: mockLogout,
+        refresh: mockRefresh,
+    }),
+}));
+
+vi.mock("@/lib/availability", () => ({
+    getMusicianAvailability: vi.fn().mockResolvedValue(
+        [0, 1, 2, 3, 4, 5, 6].map((day) => ({
+            id: `slot-${day}`,
+            day_of_week: day,
+            start_time: "00:00:00",
+            end_time: "23:59:00",
+            is_available: true,
+        })),
+    ),
+}));
+
+vi.mock("@/lib/bookings", () => ({
+    createBooking: vi.fn().mockResolvedValue({ id: "booking-123" }),
+}));
+
+vi.mock("@heroui/react", async () => {
+    const actual = await vi.importActual<typeof import("@heroui/react")>(
+        "@heroui/react",
+    );
+    return {
+        ...actual,
+        addToast: vi.fn(),
+    };
+});
+
+describe("BookingRequestForm", () => {
+    const musician = {
+        id: "musician-1",
+        name: "Mariachi América Ayacucho",
+    };
+
+    beforeEach(() => {
+        mockUser = null;
+        mockPush.mockReset();
+        window.sessionStorage.clear();
+    });
+
+    it("renders Google and Facebook OAuth buttons with current-page redirect and persists draft + contractor role", async () => {
+        const user = userEvent.setup();
+        render(<BookingRequestForm musician={musician} />);
+
+        const dateInput = await screen.findByLabelText(/Fecha del evento/i);
+        const timeInput = screen.getByLabelText(/Hora de inicio/i);
+        const cityInput = screen.getByLabelText(/Distrito o ciudad/i);
+
+        // Verify Row 1 grid uses items-start (no justify-center misalignment)
+        const row1Grid = dateInput.closest(".grid");
+        expect(row1Grid?.className).toContain("items-start");
+
+        fireEvent.change(dateInput, { target: { value: "2026-12-17" } });
+        fireEvent.change(timeInput, { target: { value: "12:20" } });
+        fireEvent.change(cityInput, { target: { value: "Miraflores, Lima" } });
+
+        // Select event type
+        const selectTrigger = screen.getByRole("button", { name: /Tipo de evento/i });
+        await user.click(selectTrigger);
+        const serenataOption = await screen.findByRole("option", { name: "Serenata" });
+        await user.click(serenataOption);
+
+        const continueBtn = screen.getByRole("button", { name: /Continuar/i });
+        await user.click(continueBtn);
+
+        const googleEl = await screen.findByText(/Usar Google/i);
+        const facebookEl = screen.getByText(/Usar Facebook/i);
+        const googleLink = googleEl.closest("a");
+        const facebookLink = facebookEl.closest("a");
+
+        const expectedRedirect = encodeURIComponent("/mariachi-america-ayacucho?reservar=1");
+        expect(googleLink?.getAttribute("href")).toContain(
+            `/auth/oauth/google/start?intent=login&redirect=${expectedRedirect}`,
+        );
+        expect(facebookLink?.getAttribute("href")).toContain(
+            `/auth/oauth/facebook/start?intent=login&redirect=${expectedRedirect}`,
+        );
+
+        // Clicking Facebook persists draft and marks contractor auto-return
+        fireEvent.click(facebookLink!);
+
+        expect(window.sessionStorage.getItem(ONBOARDING_ROLE_STORAGE_KEY)).toBe("contractor");
+        expect(window.sessionStorage.getItem(ONBOARDING_REDIRECT_STORAGE_KEY)).toBe(
+            "/mariachi-america-ayacucho?reservar=1",
+        );
+        expect(window.sessionStorage.getItem("chivapp:oauth_skip_onboarding")).toBe("1");
+
+        const savedDraft = JSON.parse(
+            window.sessionStorage.getItem("chivapp:pending_booking_request:musician-1") || "{}",
+        );
+        expect(savedDraft.eventDate).toBe("2026-12-17");
+        expect(savedDraft.startTime).toBe("12:20");
+        expect(savedDraft.eventType).toBe("Serenata");
+        expect(savedDraft.locationCity).toBe("Miraflores, Lima");
+    });
+
+    it("restores saved draft when contractor returns from OAuth ready to submit", async () => {
+        window.sessionStorage.setItem(
+            "chivapp:pending_booking_request:musician-1",
+            JSON.stringify({
+                eventDate: "2026-12-17",
+                startTime: "12:20",
+                eventType: "Serenata",
+                locationCity: "Chorrillos",
+                guestsCount: "60",
+                durationHours: "2",
+                estimatedBudget: "900",
+                eventDescription: "Sorpresa de cumpleaños",
+            }),
+        );
+        mockUser = {
+            id: "contractor-1",
+            email: "cliente@test.com",
+            fullname: "Juan Pérez",
+            role: "contractor",
+            is_verified: true,
+        };
+
+        render(<BookingRequestForm musician={musician} />);
+
+        await waitFor(() => {
+            expect((screen.getByLabelText(/Fecha del evento/i) as HTMLInputElement).value).toBe(
+                "2026-12-17",
+            );
+        });
+        expect((screen.getByLabelText(/Hora de inicio/i) as HTMLInputElement).value).toBe("12:20");
+        expect((screen.getByLabelText(/Distrito o ciudad/i) as HTMLInputElement).value).toBe(
+            "Chorrillos",
+        );
+        expect((screen.getByLabelText(/Invitados/i) as HTMLInputElement).value).toBe("60");
+        expect((screen.getByLabelText(/Duración/i) as HTMLInputElement).value).toBe("2");
+        expect((screen.getByLabelText(/Presupuesto/i) as HTMLInputElement).value).toBe("900");
+        expect(
+            screen.getByRole("button", { name: /Pedir cotización/i }),
+        ).toBeInTheDocument();
+    });
+});

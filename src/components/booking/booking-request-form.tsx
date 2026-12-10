@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/contexts/auth-context";
 import { Icon } from "@iconify/react";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
@@ -16,6 +16,10 @@ import {
   CardBody,
 } from "@heroui/react";
 import { PasswordInput } from "@/components/auth/password-input";
+import {
+  ONBOARDING_REDIRECT_STORAGE_KEY,
+  ONBOARDING_ROLE_STORAGE_KEY,
+} from "@/components/auth/register-onboarding";
 import LocationMapPickerField, {
   type MapLocation,
 } from "@/components/ui/location-map-picker-field";
@@ -103,6 +107,8 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
   const [attemptedGuestSubmit, setAttemptedGuestSubmit] = useState(false);
 
   const router = useRouter();
+  const pathname = usePathname();
+  const oauthReturnPath = `${pathname || `/musicians/${musician.id}`}?reservar=1`;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [slots, setSlots] = useState<AvailabilityOut[]>([]);
   const [isLoadingSlots, setIsLoadingSlots] = useState(true);
@@ -182,6 +188,18 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
       // Ignore storage errors
     }
   }, [draftStorageKey]);
+
+  const prepareOAuthReturn = useCallback(() => {
+    persistDraft();
+    if (typeof window === "undefined") return;
+    try {
+      window.sessionStorage.setItem(ONBOARDING_ROLE_STORAGE_KEY, "contractor");
+      window.sessionStorage.setItem(ONBOARDING_REDIRECT_STORAGE_KEY, oauthReturnPath);
+      window.sessionStorage.setItem("chivapp:oauth_skip_onboarding", "1");
+    } catch {
+      // Ignore storage errors
+    }
+  }, [persistDraft, oauthReturnPath]);
 
   const todayIso = useMemo(() => todayPeruIso(), []);
   const [showMapPicker, setShowMapPicker] = useState(false);
@@ -591,69 +609,65 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
         {".hide-scroll::-webkit-scrollbar { display: none !important; }"}
       </style>
       {/* Row 1 */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-start">
         {/* 1. Fecha */}
-        <div className="flex flex-col justify-center">
-          <Input
-            type="date"
-            label="Fecha del evento"
-            variant="bordered"
-            radius="lg"
-            isRequired
-            min={todayIso}
-            value={eventDate}
-            onValueChange={(val) => {
-              setEventDate(val);
-            }}
-            isDisabled={isLoadingSlots}
-            isInvalid={
-              Boolean(availabilityMismatch) || (attemptedSubmit && !eventDate)
-            }
-            errorMessage={
-              attemptedSubmit && !eventDate ? "Selecciona la fecha" : undefined
-            }
-            classNames={{
-              label: "font-semibold text-xs",
-              input: "font-semibold text-base sm:text-sm",
-            }}
-          />
-        </div>
+        <Input
+          type="date"
+          label="Fecha del evento"
+          variant="bordered"
+          radius="lg"
+          isRequired
+          min={todayIso}
+          value={eventDate}
+          onValueChange={(val) => {
+            setEventDate(val);
+          }}
+          isDisabled={isLoadingSlots}
+          isInvalid={
+            Boolean(availabilityMismatch) || (attemptedSubmit && !eventDate)
+          }
+          errorMessage={
+            attemptedSubmit && !eventDate ? "Selecciona la fecha" : undefined
+          }
+          classNames={{
+            label: "font-semibold text-xs",
+            input: "font-semibold text-base sm:text-sm",
+          }}
+        />
 
         {/* 2. Hora */}
-        <div className="flex flex-col justify-center">
-          <Input
-            type="time"
-            label="Hora de inicio"
-            variant="bordered"
-            radius="lg"
-            isRequired
-            value={startTime}
-            onValueChange={(val) => {
-              setStartTime(val);
-            }}
-            isDisabled={isLoadingSlots}
-            isInvalid={
-              Boolean(availabilityMismatch) || (attemptedSubmit && !startTime)
-            }
-            errorMessage={
-              attemptedSubmit && !startTime ? "Selecciona la hora" : undefined
-            }
-            description={
-              daySlots.length > 0
-                ? `Disp: ${daySlots
-                    .map(
-                      (s) =>
-                        `${formatTimeLabel(s.start_time)} - ${formatTimeLabel(s.end_time)}`,
-                    )
-                    .join(", ")}`
-                : undefined
-            }
-            classNames={{
-              label: "font-semibold text-xs",
-              input: "font-semibold text-base sm:text-sm",
-            }}
-          />
-        </div>
+        <Input
+          type="time"
+          label="Hora de inicio"
+          variant="bordered"
+          radius="lg"
+          isRequired
+          value={startTime}
+          onValueChange={(val) => {
+            setStartTime(val);
+          }}
+          isDisabled={isLoadingSlots}
+          isInvalid={
+            Boolean(availabilityMismatch) || (attemptedSubmit && !startTime)
+          }
+          errorMessage={
+            attemptedSubmit && !startTime ? "Selecciona la hora" : undefined
+          }
+          description={
+            daySlots.length > 0
+              ? `Disp: ${daySlots
+                  .map(
+                    (s) =>
+                      `${formatTimeLabel(s.start_time)} - ${formatTimeLabel(s.end_time)}`,
+                  )
+                  .join(", ")}`
+              : undefined
+          }
+          classNames={{
+            label: "font-semibold text-xs",
+            input: "font-semibold text-base sm:text-sm",
+          }}
+        />
 
         {/* 3. Tipo de evento */}
         <Select
@@ -709,7 +723,7 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
       )}
 
       {/* Row 2: Distrito/ciudad + Campos opcionales (invitados, duración, presupuesto) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 items-start">
         <Input
           label="Distrito o ciudad"
           placeholder="Ej. Miraflores, Lima"
@@ -881,35 +895,52 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
 
       {!user && showAuthSection && (
         <div className="flex flex-col gap-3 mt-2 border-t border-divider pt-4 animate-appearance-in">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Icon icon="lucide:user-circle" className="text-primary w-5 h-5" />
               <h3 className="text-sm font-bold m-0">
                 Tus datos de contacto
               </h3>
             </div>
-            <Button
-              as="a"
-              href={
-                (process.env.NEXT_PUBLIC_API_URL || "/api/v1") +
-                `/auth/oauth/google/start?intent=login&redirect=${encodeURIComponent(`/musicians/${musician.id}?reservar=1`)}`
-              }
-              onClick={persistDraft}
-              variant="flat"
-              radius="md"
-              size="sm"
-              className="bg-default-100 text-foreground font-bold shadow-sm min-h-10"
-              startContent={<Icon icon="logos:google-icon" width={14} />}
-            >
-              Usar Google
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                as="a"
+                href={
+                  (process.env.NEXT_PUBLIC_API_URL || "/api/v1") +
+                  `/auth/oauth/google/start?intent=login&redirect=${encodeURIComponent(oauthReturnPath)}`
+                }
+                onClick={prepareOAuthReturn}
+                variant="flat"
+                radius="md"
+                size="sm"
+                className="bg-default-100 text-foreground font-bold shadow-sm min-h-10"
+                startContent={<Icon icon="logos:google-icon" width={14} />}
+              >
+                Usar Google
+              </Button>
+              <Button
+                as="a"
+                href={
+                  (process.env.NEXT_PUBLIC_API_URL || "/api/v1") +
+                  `/auth/oauth/facebook/start?intent=login&redirect=${encodeURIComponent(oauthReturnPath)}`
+                }
+                onClick={prepareOAuthReturn}
+                variant="flat"
+                radius="md"
+                size="sm"
+                className="bg-default-100 text-foreground font-bold shadow-sm min-h-10"
+                startContent={<Icon icon="logos:facebook" width={15} />}
+              >
+                Usar Facebook
+              </Button>
+            </div>
           </div>
 
           <Card className="bg-default-50/50 border border-default-200 shadow-none overflow-visible">
             <CardBody className="p-4 flex flex-col gap-3 relative overflow-hidden">
               <div className="absolute -top-10 -right-10 w-32 h-32 bg-primary/10 rounded-full blur-3xl pointer-events-none" />
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-start">
                 <Input
                   label="Nombre completo"
                   placeholder="Ej. Juan Pérez"
