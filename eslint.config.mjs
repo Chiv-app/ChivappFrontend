@@ -19,6 +19,13 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    files: ["e2e/**"],
+    rules: {
+      // Playwright fixture callbacks use a parameter named `use`, which React 19's rules-of-hooks mistakes for `React.use`.
+      "react-hooks/rules-of-hooks": "off",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
@@ -26,6 +33,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    "playwright-report/**",
+    "test-results/**",
   ]),
 ]);
 
