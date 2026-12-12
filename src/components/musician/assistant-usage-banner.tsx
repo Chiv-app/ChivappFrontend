@@ -122,7 +122,7 @@ export default function AssistantUsageBanner({
         ) : (
           <>
             <span>
-              {usage.ai_calls_used}/{usage.ai_calls_limit} WA
+              {usage.ai_calls_used}/{usage.ai_calls_limit} respuestas
             </span>
             <span aria-hidden="true" className="opacity-45">
               ·
@@ -134,7 +134,7 @@ export default function AssistantUsageBanner({
               ·
             </span>
             <span className="hidden sm:inline">
-              {simUsed}/{simLimit} sim
+              {simUsed}/{simLimit} pruebas
             </span>
           </>
         )}

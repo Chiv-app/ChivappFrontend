@@ -689,7 +689,7 @@ export default function MusicianAssistantView() {
       setWaAccessToken("");
       addToast({
         title: "Configuración de WhatsApp actualizada",
-        description: "Tus reglas y credenciales de Meta Cloud API se guardaron.",
+        description: "Los cambios de tu conexión de WhatsApp se guardaron.",
         color: "success",
       });
     } catch (err: unknown) {
@@ -2107,8 +2107,8 @@ export default function MusicianAssistantView() {
                     variant="flat"
                   >
                     {waChannel?.phone_number_id
-                      ? "Vinculado"
-                      : "Pendiente de vincular"}
+                      ? "Conectado"
+                      : "Sin conectar"}
                   </Chip>
                 </div>
 
@@ -2156,8 +2156,8 @@ export default function MusicianAssistantView() {
                             aria-hidden="true"
                           />
                           <span>
-                            <strong className="text-foreground">Webhook activo:</strong>{" "}
-                            texto, audios, fotos y ubicación
+                            <strong className="text-foreground">Entiende a tus clientes:</strong>{" "}
+                            mensajes de texto, audios, ubicación y fotos con descripción
                           </span>
                         </div>
                         <div className="flex items-start gap-2">
@@ -2168,8 +2168,8 @@ export default function MusicianAssistantView() {
                             aria-hidden="true"
                           />
                           <span>
-                            <strong className="text-foreground">Agrupación (3.5 s):</strong>{" "}
-                            une ráfagas antes de responder
+                            <strong className="text-foreground">Junta mensajes seguidos:</strong>{" "}
+                            espera unos segundos y responde todo de una vez
                           </span>
                         </div>
                         <div className="flex items-start gap-2">
@@ -2180,8 +2180,8 @@ export default function MusicianAssistantView() {
                             aria-hidden="true"
                           />
                           <span>
-                            <strong className="text-foreground">Escribiendo… y ✓✓:</strong>{" "}
-                            feedback natural en vivo
+                            <strong className="text-foreground">Atención visible:</strong>{" "}
+                            marca los mensajes como leídos y muestra «escribiendo…»
                           </span>
                         </div>
                         <div className="flex items-start gap-2">
@@ -2192,8 +2192,8 @@ export default function MusicianAssistantView() {
                             aria-hidden="true"
                           />
                           <span>
-                            <strong className="text-foreground">Portafolio y botones:</strong>{" "}
-                            fotos, GPS y enlace de pago
+                            <strong className="text-foreground">Comparte lo necesario:</strong>{" "}
+                            fotos, ubicación y el enlace de pago
                           </span>
                         </div>
                       </div>
@@ -2250,14 +2250,16 @@ export default function MusicianAssistantView() {
                   </div>
                 ) : (
                   <p className="text-xs text-default-500">
-                    La conexión automática aún no está habilitada. Pronto podrás
-                    conectar tu número con un solo botón.
+                    Estamos activando la conexión con WhatsApp. Te avisaremos
+                    cuando puedas conectar tu número.
                   </p>
                 )}
 
+                {/* Solo para pruebas internas: en producción la variable no existe y los músicos no lo ven. */}
+                {process.env.NEXT_PUBLIC_WHATSAPP_MANUAL_CONNECT === "true" && (
                 <details className="group">
                   <summary className="cursor-pointer text-xs font-semibold text-default-500 select-none">
-                    Conexión manual (avanzado)
+                    Conexión manual (solo pruebas internas)
                   </summary>
                   <div className="flex flex-col gap-4 pt-3">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -2313,55 +2315,6 @@ export default function MusicianAssistantView() {
                   />
                 </div>
 
-                {waChannel && (
-                  <div className="rounded-xl border border-default-200 bg-default-50 p-3.5 flex flex-col gap-2">
-                    <p className="text-xs font-bold text-foreground">
-                      Datos de Webhook para tu panel de Meta Developers:
-                    </p>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="text-default-600 truncate">
-                        <strong>Callback URL:</strong> {waChannel.webhook_url}
-                      </span>
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        onPress={() => {
-                          navigator.clipboard.writeText(waChannel.webhook_url);
-                          addToast({
-                            title: "URL de Webhook copiada",
-                            color: "success",
-                          });
-                        }}
-                      >
-                        Copiar URL
-                      </Button>
-                    </div>
-                    {waChannel.webhook_verify_token && (
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="text-default-600 truncate">
-                          <strong>Verify Token:</strong>{" "}
-                          {waChannel.webhook_verify_token}
-                        </span>
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          onPress={() => {
-                            navigator.clipboard.writeText(
-                              waChannel.webhook_verify_token || "",
-                            );
-                            addToast({
-                              title: "Verify Token copiado",
-                              color: "success",
-                            });
-                          }}
-                        >
-                          Copiar Token
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-
                 <div className="flex justify-end pt-2">
                   <Button
                     color="primary"
@@ -2373,6 +2326,7 @@ export default function MusicianAssistantView() {
                 </div>
                   </div>
                 </details>
+                )}
               </CardBody>
             </Card>
 

@@ -90,9 +90,9 @@ export default function PrivacyPage() {
                     </li>
                     <li>
                         <strong className="text-foreground">Datos del asistente de WhatsApp (músicos y sus clientes):</strong>{" "}
-                        si un músico conecta su número de WhatsApp Business, recibimos a través de Meta los mensajes de texto y notas de voz
-                        que sus clientes le envían, el número de teléfono y el nombre de perfil de WhatsApp de esos clientes, y las respuestas
-                        que genera el asistente. Del músico guardamos el identificador y el número conectados y un token de acceso, almacenado cifrado.
+                        si un músico conecta su número de WhatsApp Business, recibimos a través de Meta los mensajes de texto, las notas de voz,
+                        las ubicaciones compartidas y los pies de foto de imágenes que sus clientes le envían, el número de teléfono y el nombre de
+                        perfil de WhatsApp de esos clientes, y las respuestas que genera el asistente. Del músico guardamos el identificador y el número conectados y un token de acceso, almacenado cifrado.
                         Más detalle en la sección 5.
                     </li>
                     <li>
@@ -158,8 +158,9 @@ export default function PrivacyPage() {
                     se pausa en esa conversación, y el músico puede desactivarlo en cualquier momento.
                 </p>
                 <p>
-                    <strong className="text-foreground">Datos que recibimos de Meta (WhatsApp Business Platform):</strong> los mensajes de texto
-                    y las notas de voz que los clientes envían al número conectado, su número de teléfono y su nombre de perfil de WhatsApp. Los usamos
+                    <strong className="text-foreground">Datos que recibimos de Meta (WhatsApp Business Platform):</strong> los mensajes de texto,
+                    las notas de voz, las ubicaciones compartidas y los pies de foto de las imágenes que los clientes envían al número conectado
+                    (las imágenes en sí no se descargan), su número de teléfono y su nombre de perfil de WhatsApp. Los usamos
                     únicamente para responder esa consulta, calcular la cotización según las tarifas que el músico configuró en {SITE_NAME} y
                     generar el enlace de reserva y pago. Al conectar una cuenta, Meta puede enviarnos además el historial reciente de chats y
                     la lista de contactos de la app; {SITE_NAME} no los guarda ni los utiliza.
