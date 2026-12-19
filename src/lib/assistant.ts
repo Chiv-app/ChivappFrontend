@@ -163,6 +163,8 @@ export type AssistantConversationOut = {
   client_phone?: string | null;
   client_name?: string | null;
   status: "bot_active" | "paused_by_musician" | "needs_musician" | "ignored_personal" | "completed" | string;
+  /** Si la IA se pausó porque el músico escribió: cuándo vuelve sola (UTC). */
+  paused_until?: string | null;
   escalation_reason?: string | null;
   extracted_data: Record<string, unknown>;
   messages: AssistantMessageItem[];

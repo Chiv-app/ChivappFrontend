@@ -51,6 +51,7 @@ import {
   type AssistantConversationOut,
 } from "@/lib/assistant";
 import { formatCurrency } from "@/lib/booking-labels";
+import { parseUtcDate } from "@/lib/date-utils";
 import {
   EmbeddedSignupCancelled,
   preloadFacebookSdk,
@@ -132,6 +133,15 @@ const TRAINING_SUB_TABS: { key: AssistantTabKey; label: string; icon: string }[]
 ];
 
 const TRAINING_GROUP_KEYS: AssistantTabKey[] = TRAINING_SUB_TABS.map((t) => t.key);
+
+/** "vuelve a las 15:42" si la IA está pausada porque el músico escribió y la pausa aún no vence. */
+function pausedUntilLabel(conv: AssistantConversationOut): string | null {
+  if (!conv.paused_until) return null;
+  const until = parseUtcDate(conv.paused_until);
+  if (Number.isNaN(until.getTime()) || until.getTime() <= Date.now()) return null;
+  const time = until.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
+  return `vuelve a las ${time}`;
+}
 
 export default function MusicianAssistantView() {
   const pathname = usePathname();
@@ -2426,8 +2436,8 @@ export default function MusicianAssistantView() {
                       celular
                     </span>
                     <span className="text-[11px] text-default-500">
-                      Si intervienes manualmente en un chat, el bot se silencia
-                      en esa conversación.
+                      Si escribes en un chat, el bot se silencia ahí por 10
+                      minutos. Puedes reactivarlo antes desde Conversaciones.
                     </span>
                   </div>
                 </Switch>
@@ -2597,7 +2607,9 @@ export default function MusicianAssistantView() {
                               {conv.status === "needs_musician"
                                 ? "Requiere atención"
                                 : conv.status === "paused_by_musician"
-                                  ? "Pausado por ti"
+                                  ? pausedUntilLabel(conv)
+                                    ? `Pausado · ${pausedUntilLabel(conv)}`
+                                    : "Pausado por ti"
                                   : conv.status === "ignored_personal"
                                     ? "Ignorado"
                                     : conv.status === "link_sent"
@@ -2740,6 +2752,15 @@ export default function MusicianAssistantView() {
                         </Button>
                       </div>
                     </div>
+
+                    {selectedConversation.status === "paused_by_musician" &&
+                      pausedUntilLabel(selectedConversation) && (
+                        <div className="rounded-2xl bg-default-100 border border-default-200 p-3 text-xs text-default-700">
+                          Escribiste en este chat: la IA está en pausa y{" "}
+                          {pausedUntilLabel(selectedConversation)}. Si quieres que responda
+                          antes, pulsa «Reactivar IA».
+                        </div>
+                      )}
 
                     {selectedConversation.escalation_reason && (
                       <div className="rounded-2xl bg-warning/15 border border-warning/30 p-3 text-xs text-warning-text">
@@ -2986,6 +3007,15 @@ export default function MusicianAssistantView() {
                           </Button>
                         </div>
                       </div>
+
+                      {selectedConversation.status === "paused_by_musician" &&
+                        pausedUntilLabel(selectedConversation) && (
+                          <div className="rounded-2xl bg-default-100 border border-default-200 p-3 text-xs text-default-700">
+                            Escribiste en este chat: la IA está en pausa y{" "}
+                            {pausedUntilLabel(selectedConversation)}. Si quieres que responda
+                            antes, pulsa «Reactivar IA».
+                          </div>
+                        )}
 
                       {selectedConversation.escalation_reason && (
                         <div className="rounded-2xl bg-warning/15 border border-warning/30 p-3 text-xs text-warning-text">
