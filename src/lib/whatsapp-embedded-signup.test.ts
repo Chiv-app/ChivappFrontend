@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { parseSignupMessage } from "./whatsapp-embedded-signup";
 
@@ -40,5 +40,44 @@ describe("parseSignupMessage", () => {
     expect(parseSignupMessage(FB, JSON.stringify({ type: "OTRA_COSA", event: "FINISH" }))).toBeNull();
     expect(parseSignupMessage(FB, "no es json")).toBeNull();
     expect(parseSignupMessage(FB, msg("FINISH", { waba_id: "../../me" }))).toBeNull();
+  });
+});
+
+describe("runEmbeddedSignup: ventana de Meta", () => {
+  const params = { appId: "1", configId: "2" };
+
+  function fakeSdk(login: (cb: (r: { authResponse?: { code?: string } | null }) => void) => void) {
+    window.FB = { init: () => {}, login: (cb) => login(cb) };
+  }
+
+  const realOpen = window.open;
+  afterEach(() => {
+    vi.useRealTimers();
+    window.open = realOpen;
+  });
+
+  it("avisa si el navegador bloquea la ventana", async () => {
+    window.open = (() => null) as typeof window.open;
+    fakeSdk(() => {
+      window.open("https://www.facebook.com/dialog/oauth");
+    });
+    const { runEmbeddedSignup } = await import("./whatsapp-embedded-signup");
+    await expect(runEmbeddedSignup(params)).rejects.toThrow(/bloqueó la ventana/);
+  });
+
+  it("deja de esperar si la ventana se cierra sin terminar", async () => {
+    vi.useFakeTimers();
+    const popup = { closed: false } as Window;
+    window.open = (() => popup) as typeof window.open;
+    fakeSdk(() => {
+      window.open("https://www.facebook.com/dialog/oauth");
+    });
+    const { runEmbeddedSignup, EmbeddedSignupCancelled } = await import("./whatsapp-embedded-signup");
+    const result = runEmbeddedSignup(params);
+    const assertion = expect(result).rejects.toBeInstanceOf(EmbeddedSignupCancelled);
+    await vi.advanceTimersByTimeAsync(600);
+    (popup as { closed: boolean }).closed = true;
+    await vi.advanceTimersByTimeAsync(5_000);
+    await assertion;
   });
 });

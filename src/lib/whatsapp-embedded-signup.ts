@@ -12,6 +12,8 @@ const GRAPH_VERSION = "v25.0";
 const SESSION_INFO_WAIT_MS = 15_000;
 /** El flujo completo (el músico lee, acepta, escanea) puede tardar. */
 const FLOW_TIMEOUT_MS = 10 * 60_000;
+/** Si la ventana de Meta se cerró sin entregar el `code` en este tiempo, se da por cancelado. */
+const POPUP_CLOSED_GRACE_MS = 4_000;
 
 export type EmbeddedSignupResult = {
   code: string;
@@ -145,10 +147,15 @@ export async function runEmbeddedSignup(params: {
 
     const flowTimeout = setTimeout(() => finish(new Error("La conexión tardó demasiado. Inténtalo de nuevo.")), FLOW_TIMEOUT_MS);
 
+    let popupWatch: ReturnType<typeof setInterval> | null = null;
+    let closedGrace: ReturnType<typeof setTimeout> | null = null;
+
     const cleanup = () => {
       window.removeEventListener("message", onMessage);
       clearTimeout(flowTimeout);
       if (sessionWait) clearTimeout(sessionWait);
+      if (popupWatch) clearInterval(popupWatch);
+      if (closedGrace) clearTimeout(closedGrace);
     };
 
     function finish(outcome: EmbeddedSignupResult | Error) {
@@ -183,29 +190,78 @@ export async function runEmbeddedSignup(params: {
 
     window.addEventListener("message", onMessage);
 
-    fb.login(
-      (response) => {
-        const received = response.authResponse?.code;
-        if (!received) {
-          // Sin código: el músico cerró la ventana o no aceptó. Si ya llegó un error/cancelación, ya se resolvió.
-          // Si el SDK se cargó en este mismo clic, lo más probable es que el navegador (sobre todo en celular)
-          // bloqueó la ventana: ya está cargado, así que el segundo intento la abre.
-          finish(
-            loadedDuringClick
-              ? new Error("Tu navegador no abrió la ventana de Facebook. Pulsa «Conectar WhatsApp» otra vez.")
-              : new EmbeddedSignupCancelled(),
-          );
+    // El SDK no siempre llama al callback si el navegador bloquea la ventana o si el músico la cierra
+    // (pasa sobre todo en celular, donde se abre como pestaña). Se captura la ventana que abre FB.login
+    // para vigilarla y no dejar el botón cargando.
+    let popupRequested = false;
+    let popup: Window | null = null;
+    const originalOpen = window.open;
+    window.open = function (...args: Parameters<typeof window.open>) {
+      popupRequested = true;
+      popup = originalOpen.apply(window, args);
+      return popup;
+    };
+    try {
+      fb.login(
+        (response) => {
+          const received = response.authResponse?.code;
+          if (!received) {
+            // Sin código: el músico cerró la ventana o no aceptó. Si ya llegó un error/cancelación, ya se resolvió.
+            // Si el SDK se cargó en este mismo clic, lo más probable es que el navegador (sobre todo en celular)
+            // bloqueó la ventana: ya está cargado, así que el segundo intento la abre.
+            finish(
+              loadedDuringClick
+                ? new Error("Tu navegador no abrió la ventana de Facebook. Pulsa «Conectar WhatsApp» otra vez.")
+                : new EmbeddedSignupCancelled(),
+            );
+            return;
+          }
+          code = received;
+          tryComplete();
+        },
+        {
+          config_id: params.configId,
+          response_type: "code",
+          override_default_response_type: true,
+          extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+        },
+      );
+    } finally {
+      window.open = originalOpen;
+    }
+
+    // TS no ve la asignación hecha dentro del window.open sustituido.
+    const opened = popup as Window | null;
+    if (popupRequested && !opened) {
+      finish(
+        new Error(
+          "Tu navegador bloqueó la ventana de Facebook. Pulsa «Conectar WhatsApp» otra vez; si sigue pasando, permite ventanas emergentes para chiv.app.",
+        ),
+      );
+      return;
+    }
+    if (opened) {
+      // Solo se da por cerrada si antes se vio abierta: si Meta corta la referencia, `closed` es true desde el inicio.
+      let seenOpen = false;
+      popupWatch = setInterval(() => {
+        let closed: boolean;
+        try {
+          closed = opened.closed;
+        } catch {
           return;
         }
-        code = received;
-        tryComplete();
-      },
-      {
-        config_id: params.configId,
-        response_type: "code",
-        override_default_response_type: true,
-        extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
-      },
-    );
+        if (!closed) {
+          seenOpen = true;
+          return;
+        }
+        if (!seenOpen || closedGrace) return;
+        if (popupWatch) clearInterval(popupWatch);
+        popupWatch = null;
+        // Al terminar bien, el código y la cuenta llegan justo al cerrarse la ventana: se les da un margen.
+        closedGrace = setTimeout(() => {
+          if (!code) finish(new EmbeddedSignupCancelled());
+        }, POPUP_CLOSED_GRACE_MS);
+      }, 500);
+    }
   });
 }
