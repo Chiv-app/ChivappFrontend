@@ -8,6 +8,20 @@ const msg = (event: string, data: Record<string, unknown> = {}) =>
   JSON.stringify({ type: "WA_EMBEDDED_SIGNUP", event, data });
 
 describe("parseSignupMessage", () => {
+  it("v5: toma la cuenta de messaging_account_ids", () => {
+    expect(
+      parseSignupMessage(
+        FB,
+        msg("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", {
+          phone_number_id: "555",
+          is_on_biz_app: true,
+          messaging_account_ids: ["999"],
+          business_id: "111",
+        }),
+      ),
+    ).toEqual({ kind: "finish", waba_id: "999", phone_number_id: "555" });
+  });
+
   it("la coexistencia entrega solo la cuenta (WABA)", () => {
     expect(
       parseSignupMessage(FB, msg("FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING", { waba_id: "222333" })),

@@ -70,7 +70,9 @@ export function parseSignupMessage(origin: string, rawData: unknown): SignupSess
     return { kind: "error", message: String(info.error_message ?? "Meta no pudo completar la conexión.") };
   }
   if (event.startsWith("FINISH")) {
-    const waba = String(info.waba_id ?? "");
+    // v5 entrega la cuenta en `messaging_account_ids` (mismo ID numérico que el WABA); antes venía en `waba_id`.
+    const accounts = Array.isArray(info.messaging_account_ids) ? info.messaging_account_ids : [];
+    const waba = String(info.waba_id ?? accounts[0] ?? "");
     if (!/^\d+$/.test(waba)) return null;
     const phone = String(info.phone_number_id ?? "");
     return { kind: "finish", waba_id: waba, phone_number_id: /^\d+$/.test(phone) ? phone : null };
@@ -223,7 +225,9 @@ export async function runEmbeddedSignup(params: {
           config_id: params.configId,
           response_type: "code",
           override_default_response_type: true,
-          extras: { setup: {}, featureType: "whatsapp_business_app_onboarding", sessionInfoVersion: "3" },
+          // v5 (v2/v3 se retiraron el 2026-10-15): la coexistencia con la app WhatsApp Business viene activada
+          // por defecto. El formato anterior (featureType + sessionInfoVersion) dejaba el flujo de número nuevo.
+          extras: { version: "v5" },
         },
       );
     } finally {
