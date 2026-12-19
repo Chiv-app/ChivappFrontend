@@ -7,7 +7,7 @@
  */
 
 const SDK_URL = "https://connect.facebook.net/en_US/sdk.js";
-const GRAPH_VERSION = "v25.0";
+const GRAPH_VERSION = "v27.0"; // la que la guía de Embedded Signup indica como más reciente (2026-12)
 /** Tras recibir el `code`, tiempo máximo para recibir la cuenta conectada. */
 const SESSION_INFO_WAIT_MS = 15_000;
 /** El flujo completo (el músico lee, acepta, escanea) puede tardar. */
