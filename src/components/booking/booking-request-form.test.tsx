@@ -7,6 +7,14 @@ import {
     ONBOARDING_ROLE_STORAGE_KEY,
 } from "@/components/auth/register-onboarding";
 
+// Fecha siempre futura: el formulario no acepta fechas pasadas (`min` = hoy).
+const EVENT_DATE = (() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 30);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+})();
+
 const mockPush = vi.fn();
 const mockRefresh = vi.fn();
 const mockLogout = vi.fn();
@@ -84,7 +92,7 @@ describe("BookingRequestForm", () => {
         const row1Grid = dateInput.closest(".grid");
         expect(row1Grid?.className).toContain("items-start");
 
-        fireEvent.change(dateInput, { target: { value: "2026-12-17" } });
+        fireEvent.change(dateInput, { target: { value: EVENT_DATE } });
         fireEvent.change(timeInput, { target: { value: "12:20" } });
         fireEvent.change(cityInput, { target: { value: "Miraflores, Lima" } });
 
@@ -122,7 +130,7 @@ describe("BookingRequestForm", () => {
         const savedDraft = JSON.parse(
             window.sessionStorage.getItem("chivapp:pending_booking_request:musician-1") || "{}",
         );
-        expect(savedDraft.eventDate).toBe("2026-12-17");
+        expect(savedDraft.eventDate).toBe(EVENT_DATE);
         expect(savedDraft.startTime).toBe("12:20");
         expect(savedDraft.eventType).toBe("Serenata");
         expect(savedDraft.locationCity).toBe("Miraflores, Lima");
@@ -132,7 +140,7 @@ describe("BookingRequestForm", () => {
         window.sessionStorage.setItem(
             "chivapp:pending_booking_request:musician-1",
             JSON.stringify({
-                eventDate: "2026-12-17",
+                eventDate: EVENT_DATE,
                 startTime: "12:20",
                 eventType: "Serenata",
                 locationCity: "Chorrillos",
@@ -154,7 +162,7 @@ describe("BookingRequestForm", () => {
 
         await waitFor(() => {
             expect((screen.getByLabelText(/Fecha del evento/i) as HTMLInputElement).value).toBe(
-                "2026-12-17",
+                EVENT_DATE,
             );
         });
         expect((screen.getByLabelText(/Hora de inicio/i) as HTMLInputElement).value).toBe("12:20");
