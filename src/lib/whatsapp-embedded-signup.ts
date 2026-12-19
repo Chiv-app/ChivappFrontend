@@ -77,6 +77,18 @@ export function parseSignupMessage(origin: string, rawData: unknown): SignupSess
 }
 
 let sdkPromise: Promise<FacebookSdk> | null = null;
+/** SDK ya cargado e inicializado: permite abrir la ventana de Meta en el mismo clic, sin esperas. */
+let loadedSdk: FacebookSdk | null = null;
+
+/**
+ * Carga el SDK antes de que el músico pulse el botón. Los navegadores móviles solo dejan abrir
+ * la ventana de Meta si FB.login se llama dentro del clic; si el SDK se descarga en ese momento, la bloquean.
+ */
+export function preloadFacebookSdk(appId: string): void {
+  loadFacebookSdk(appId).catch(() => {
+    // Se reintenta al pulsar el botón.
+  });
+}
 
 function loadFacebookSdk(appId: string): Promise<FacebookSdk> {
   if (sdkPromise) return sdkPromise;
@@ -87,6 +99,7 @@ function loadFacebookSdk(appId: string): Promise<FacebookSdk> {
         return;
       }
       window.FB.init({ appId, autoLogAppEvents: true, xfbml: false, version: GRAPH_VERSION });
+      loadedSdk = window.FB;
       resolve(window.FB);
     };
     if (window.FB) {
@@ -120,7 +133,9 @@ export async function runEmbeddedSignup(params: {
   appId: string;
   configId: string;
 }): Promise<EmbeddedSignupResult> {
-  const fb = await loadFacebookSdk(params.appId);
+  // Con el SDK ya cargado no hay ningún await antes de FB.login: la ventana se abre dentro del clic.
+  const loadedDuringClick = !loadedSdk;
+  const fb = loadedSdk ?? (await loadFacebookSdk(params.appId));
 
   return new Promise<EmbeddedSignupResult>((resolve, reject) => {
     let code: string | null = null;
@@ -173,7 +188,13 @@ export async function runEmbeddedSignup(params: {
         const received = response.authResponse?.code;
         if (!received) {
           // Sin código: el músico cerró la ventana o no aceptó. Si ya llegó un error/cancelación, ya se resolvió.
-          finish(new EmbeddedSignupCancelled());
+          // Si el SDK se cargó en este mismo clic, lo más probable es que el navegador (sobre todo en celular)
+          // bloqueó la ventana: ya está cargado, así que el segundo intento la abre.
+          finish(
+            loadedDuringClick
+              ? new Error("Tu navegador no abrió la ventana de Facebook. Pulsa «Conectar WhatsApp» otra vez.")
+              : new EmbeddedSignupCancelled(),
+          );
           return;
         }
         code = received;

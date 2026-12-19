@@ -53,6 +53,7 @@ import {
 import { formatCurrency } from "@/lib/booking-labels";
 import {
   EmbeddedSignupCancelled,
+  preloadFacebookSdk,
   runEmbeddedSignup,
 } from "@/lib/whatsapp-embedded-signup";
 import AssistantUsageBanner from "@/components/musician/assistant-usage-banner";
@@ -351,6 +352,12 @@ export default function MusicianAssistantView() {
   useEffect(() => {
     void Promise.resolve().then(() => loadAll());
   }, [loadAll]);
+
+  // En celular la ventana de Meta solo se abre si el SDK ya está cargado al pulsar "Conectar WhatsApp".
+  const metaAppId = waChannel?.meta_app_id;
+  useEffect(() => {
+    if (metaAppId) preloadFacebookSdk(metaAppId);
+  }, [metaAppId]);
 
   useEffect(() => {
     const handleProfileSwitch = () => {
