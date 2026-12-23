@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Icon } from "@iconify/react";
+import { POPULAR_GENRES } from "@/lib/genres";
 import { useRouter } from "next/navigation";
 import { todayPeruIso } from "@/lib/date-utils";
 import type { PlatformStatsOut } from "@/types/api";
@@ -24,7 +25,7 @@ const HERO_HEADLINES: Array<{
     },
     {
         prefix: "",
-        highlight: "Servicios musicales verificados",
+        highlight: "Servicios musicales",
         suffix: " para tu evento",
     },
     {
@@ -40,7 +41,6 @@ const HERO_HEADLINES: Array<{
 ];
 
 const HERO_CITIES = ["Lima", "Arequipa", "Cusco", "Trujillo", "Piura", "Chiclayo"];
-const HERO_STYLES = ["Mariachi", "Orquesta", "Salsa", "Cumbia", "DJ", "Rock", "Jazz", "Música criolla"];
 
 type Props = {
     stats?: PlatformStatsOut | null;
@@ -89,7 +89,7 @@ export default function HeroSearchSection({ stats = null }: Props) {
 
             <div className="relative z-20 max-w-5xl mx-auto flex flex-col items-center w-full">
                 <p className="inline-flex items-center gap-2 rounded-full bg-primary/15 px-3.5 py-1 text-xs font-semibold text-primary-text mb-4">
-                    Músicos, agrupaciones y DJs verificados en Perú
+                    Músicos, agrupaciones y DJs en Perú
                 </p>
 
                 <h1
@@ -203,7 +203,7 @@ export default function HeroSearchSection({ stats = null }: Props) {
                                 className="bg-transparent border-none text-base sm:text-sm text-foreground w-full p-0 m-0 focus-visible:outline-none"
                             />
                             <datalist id="hero-style-suggestions">
-                                {HERO_STYLES.map((s) => (
+                                {POPULAR_GENRES.map((s) => (
                                     <option key={s} value={s} />
                                 ))}
                             </datalist>
@@ -256,7 +256,7 @@ export default function HeroSearchSection({ stats = null }: Props) {
                         {stats.musicians_count > 0 && (
                             <span className="inline-flex items-center gap-1.5 font-medium">
                                 <strong className="font-bold text-foreground">{stats.musicians_count}</strong>{" "}
-                                {stats.musicians_count === 1 ? "artista verificado" : "artistas verificados"}
+                                {stats.musicians_count === 1 ? "artista publicado" : "artistas publicados"}
                             </span>
                         )}
                         {stats.completed_bookings_count > 0 && (

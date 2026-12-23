@@ -50,7 +50,7 @@ export default function ProfessionalProfileBar() {
             key: "video",
             label: "Video de muestra",
             done: Boolean(profile.videos && profile.videos.length > 0),
-            href: "/musician/profile",
+            href: "/musician/profile?section=media",
         },
         {
             key: "repertoire",
@@ -59,11 +59,11 @@ export default function ProfessionalProfileBar() {
                 (profile.repertoire && profile.repertoire.length > 0) ||
                     (profile.songs && profile.songs.length > 0),
             ),
-            href: "/musician/profile",
+            href: "/musician/profile?section=repertoire",
         },
         {
             key: "identity",
-            label: "Documento (para retiros)",
+            label: "Documento (etiqueta «Verificado»)",
             done: Boolean(profile.id_document_url),
             href: "/musician/onboarding?mode=pro&step=dni",
         },

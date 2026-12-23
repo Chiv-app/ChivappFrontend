@@ -131,10 +131,10 @@ export default function AssistantVersionsTab({
               {confirming === v.number && (
                 <div className="flex flex-col gap-3 rounded-xl border border-warning-200 bg-warning-50 p-3.5">
                   <p className="text-xs text-warning-700 sm:text-sm">
-                    ¿Restaurar la versión {v.number}? Tus precios, tono y reglas
+                    ¿Restaurar la versión {v.number}? Tus precios, zonas, tono y reglas
                     vuelven a como estaban entonces. Se guarda como una versión
                     nueva y las demás se conservan. Si tienes cambios sin guardar
-                    en «Entrenamiento y Simulador», se descartan.
+                    en precios, zonas, estilo o avisos, se descartan.
                   </p>
                   {restoreError && <InlineNotice>{restoreError}</InlineNotice>}
                   <div className="flex flex-wrap gap-2">

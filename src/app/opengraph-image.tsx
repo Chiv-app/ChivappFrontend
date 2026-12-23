@@ -84,7 +84,7 @@ export default function OpenGraphImage() {
                             lineHeight: 1.35,
                         }}
                     >
-                        Perfiles verificados · Pago protegido · Reserva directa en minutos
+                        Precios claros · Pago protegido · Reserva directa en minutos
                     </div>
                 </div>
 

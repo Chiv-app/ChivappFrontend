@@ -29,7 +29,7 @@ import {
 } from "@/lib/booking-links";
 import { formatCurrency } from "@/lib/booking-labels";
 import { parseUtcDate } from "@/lib/date-utils";
-import { formatDateTime } from "@/lib/date-utils";
+import { formatDateTime, formatPeruDate } from "@/lib/date-utils";
 
 const FUNNEL_STEPS = [
     { step: 1, short: "Evento", label: "Datos del evento" },
@@ -144,7 +144,7 @@ export default function MusicianLinksView() {
                 const message =
                     error instanceof Error && error.message
                         ? error.message
-                        : "No se pudieron cargar los links de pago.";
+                        : "No se pudieron cargar los enlaces de pago.";
                 setLoadError(message);
                 addToast({
                     title: "Error",
@@ -277,7 +277,7 @@ export default function MusicianLinksView() {
                             startContent={<Icon icon="material-symbols:add" width={18} />}
                             onPress={() => setIsCreateOpen(true)}
                         >
-                            Nuevo link de pago
+                            Nuevo enlace de pago
                         </Button>
                     </>
                 }
@@ -324,17 +324,15 @@ export default function MusicianLinksView() {
                     {(onClose) => (
                         <>
                             <ModalHeader className="flex flex-col items-start gap-1 pb-2">
-                                <span className="text-xl font-bold">Nuevo link de pago</span>
+                                <span className="text-xl font-bold">Nuevo enlace de pago</span>
                                 <span className="text-sm font-normal text-default-500">
-                                    Dicta por voz o escribe lo que acordaste y genera el enlace pre-llenado para cobrar por Chivapp.
+                                    Solo el monto es obligatorio. Tu cliente completa lo demás y confirma.
                                 </span>
                             </ModalHeader>
                             <ModalBody className="pb-6">
                                 <MusicianCreateLinkForm
-                                    onSuccess={() => {
-                                        onClose();
-                                        void loadLinks();
-                                    }}
+                                    onCreated={() => void loadLinks({ silent: true })}
+                                    onClose={onClose}
                                 />
                             </ModalBody>
                         </>
@@ -351,7 +349,7 @@ export default function MusicianLinksView() {
                             className="mx-auto text-danger"
                         />
                         <p className="font-semibold text-danger">
-                            No se pudieron cargar los links de pago
+                            No se pudieron cargar los enlaces de pago
                         </p>
                         <p className="text-sm text-default-600">{loadError}</p>
                         <div>
@@ -388,7 +386,7 @@ export default function MusicianLinksView() {
                                 startContent={<Icon icon="material-symbols:add" width={18} />}
                                 onPress={() => setIsCreateOpen(true)}
                             >
-                                Nuevo link de pago
+                                Nuevo enlace de pago
                             </Button>
                         </div>
                     </CardBody>
@@ -665,7 +663,7 @@ export default function MusicianLinksView() {
                                                     <p className="truncate">
                                                         📅{" "}
                                                         {[
-                                                            mergedEventDate,
+                                                            mergedEventDate ? formatPeruDate(mergedEventDate) : null,
                                                             mergedStartTime?.slice(0, 5),
                                                         ]
                                                             .filter(Boolean)
@@ -737,7 +735,7 @@ export default function MusicianLinksView() {
                                                     className="flex-1 font-semibold"
                                                     startContent={
                                                         <Icon
-                                                            icon="ic:baseline-whatsapp"
+                                                            icon="mdi:whatsapp"
                                                             width={17}
                                                         />
                                                     }

@@ -76,7 +76,7 @@ export default async function MusiciansPage({ searchParams }: { searchParams: Se
                     Contratar músicos, bandas y grupos musicales para tu evento
                 </h1>
                 <p className="text-sm sm:text-base text-default-600 mt-1">
-                    Servicios musicales para cumpleaños, bodas, serenatas y fiestas: encuentra banda de rock, mariachis, orquestas y DJs verificados en todo el Perú.
+                    Servicios musicales para cumpleaños, bodas, serenatas y fiestas: encuentra banda de rock, mariachis, orquestas y DJs en todo el Perú.
                 </p>
             </header>
             <MusiciansBrowseView

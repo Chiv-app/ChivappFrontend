@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { isAllowedAfterLogin } from "@/lib/safe-redirect";
 
 type JWTPayload = {
     sub?: string;
@@ -99,6 +100,10 @@ export function proxy(request: NextRequest) {
 
     // Redirigir usuarios autenticados que visitan login/registro
     if (isAuthRoute && isAuthenticated) {
+        const requested = url.searchParams.get("redirect");
+        if (userRole && isAllowedAfterLogin(userRole, requested)) {
+            return NextResponse.redirect(new URL(requested, request.url));
+        }
         if (userRole === "admin") {
             return NextResponse.redirect(new URL("/admin", request.url));
         }

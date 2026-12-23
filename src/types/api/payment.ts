@@ -88,15 +88,21 @@ export type MusicianEarningsItem = {
     retained_at: string | null;
     released_at: string | null;
     created_at: string;
+    /** Parte que se devolverá al cliente: no es ingreso. */
+    refund_in_review?: number;
 };
 
 export type PayoutRequestOut = {
     id: string;
     musician_id: string;
     amount: number;
-    status: "pending" | "processed" | "rejected" | string;
+    status: "pending" | "processed" | "rejected" | "closed" | string;
     created_at: string;
     processed_at?: string | null;
+    destination?: string | null;
+    payout_reference?: string | null;
+    rejection_reason?: string | null;
+    bookings_count?: number;
 };
 
 export type AdminPayoutRequestOut = {
@@ -106,11 +112,107 @@ export type AdminPayoutRequestOut = {
     musician_email: string | null;
     musician_phone?: string | null;
     amount: number;
-    status: "pending" | "processed" | "rejected" | string;
+    status: "pending" | "processed" | "rejected" | "closed" | string;
     notes?: string | null;
     created_at: string;
     processed_at?: string | null;
     musician_payout_info?: MusicianPayoutInfoOut | null;
+    destination?: string | null;
+    payout_reference?: string | null;
+    payout_evidence_url?: string | null;
+    rejection_reason?: string | null;
+};
+
+export type AdminPayableShow = {
+    booking_id: string;
+    event_type: string;
+    event_date: string;
+    location_city: string | null;
+    contractor_name: string | null;
+    amount: number;
+    gross: number;
+    held_reason: "complaint" | "mediation" | "refund_review" | "claim_window" | string | null;
+    held_detail: string | null;
+    available_at: string | null;
+};
+
+/** Una fila de «Por pagar»: todo lo que se le debe a un músico. */
+export type AdminPayableMusician = {
+    musician_id: string;
+    musician_name: string;
+    musician_email: string | null;
+    musician_phone: string | null;
+    shows: AdminPayableShow[];
+    held: AdminPayableShow[];
+    gross_amount: number;
+    chargeback_debt: number;
+    net_amount: number;
+    destination: string | null;
+    payout_info: MusicianPayoutInfoOut;
+    account_requested_at: string | null;
+    pending_request: { id: string; amount: number; created_at: string } | null;
+};
+
+export type AdminRegisterPayoutOut = {
+    payout_request_id: string | null;
+    amount: number;
+    booking_ids: string[];
+    reference: string;
+    already_registered: boolean;
+};
+
+export type AdminRefundKind =
+    | "cancellation_approval"
+    | "cancellation_transfer"
+    | "complaint_transfer"
+    | "payment_return";
+
+export type AdminRefundTask = {
+    id: string;
+    kind: AdminRefundKind;
+    booking_id: string;
+    payment_id: string | null;
+    event_type: string;
+    event_date: string;
+    contractor_name: string | null;
+    contractor_email: string | null;
+    contractor_phone: string | null;
+    musician_name: string | null;
+    amount: number;
+    detail: string | null;
+    since: string;
+};
+
+export type AdminTodoKind =
+    | "payment_verify"
+    | "refund_transfer"
+    | "refund_approval"
+    | "musician_payout"
+    | "payout_request"
+    | "complaint"
+    | "document_review"
+    | "support_ticket";
+
+export type AdminTodoItem = {
+    id: string;
+    kind: AdminTodoKind;
+    title: string;
+    subtitle: string;
+    amount: number | null;
+    since: string;
+    href: string;
+    booking_id: string | null;
+    payment_id: string | null;
+    musician_id: string | null;
+    refund_kind: AdminRefundKind | null;
+    has_destination: boolean | null;
+    account_requested_at: string | null;
+};
+
+export type AdminTodo = {
+    total: number;
+    counts: Partial<Record<AdminTodoKind, number>>;
+    items: AdminTodoItem[];
 };
 
 export type MusicianDebtItem = {
@@ -133,6 +235,8 @@ export type MusicianDebtItem = {
     admin_contractor_refund: number | null;
     released_at?: string | null;
     payout_reference?: string | null;
+    /** Parte que se devolverá al cliente por una cancelación sin resolver. */
+    refund_in_review?: number;
 };
 
 export type MusicianEarningsSummary = {
@@ -151,6 +255,10 @@ export type MusicianEarningsSummary = {
     items: MusicianEarningsItem[];
     debts?: MusicianDebtItem[];
     pending_payout_request?: PayoutRequestOut | null;
+    total_refund_in_review?: number;
+    /** Cuenta de cobro en una línea; null si falta. */
+    payout_destination?: string | null;
+    payout_history?: PayoutRequestOut[];
 };
 
 export type PlatformPaymentInstructions = {

@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { isAllowedAfterLogin } from "@/lib/safe-redirect";
 import type {
     ContractorContractGenerateOut,
     ContractorProfileOut,
@@ -136,15 +137,6 @@ export function generateContractorContractPdf() {
     });
 }
 
-function isSafeInternalPath(path: string): boolean {
-    // "/\evil.com" lo normalizan los navegadores a "//evil.com".
-    return path.startsWith("/") && !path.startsWith("//") && !path.includes("\\");
-}
-
-function matchesPathPrefix(path: string, prefix: string): boolean {
-    return path === prefix || path.startsWith(`${prefix}/`);
-}
-
 /**
  * Destino por defecto tras login/registro según rol.
  *
@@ -166,8 +158,8 @@ export function getPostLoginPath(role: string, isVerified = true, _isEnsembleMem
 }
 
 /**
- * Resuelve el redirect post-auth: respeta `?redirect=` solo si es seguro
- * y compatible con el rol (evita paneles ajenos → pantalla vacía).
+ * Resuelve el redirect post-auth: respeta `?redirect=` si es una página de este sitio
+ * y no es el panel de otro rol.
  */
 export function resolveAuthRedirect(
     role: string,
@@ -175,56 +167,11 @@ export function resolveAuthRedirect(
     isVerified = true,
     isEnsembleMember = false,
 ): string {
-    const fallback = getPostLoginPath(role, isVerified, isEnsembleMember);
-    if (!requestedRedirect) return fallback;
-    if (!isSafeInternalPath(requestedRedirect)) return fallback;
-
-    const pathOnly = requestedRedirect.split(/[?#]/)[0] || "/";
-
-    if (pathOnly === "/") {
-        // Home o home con hash/query (ej. /#musicians).
-        if (
-            requestedRedirect !== "/" &&
-            (role === "musician" || role === "contractor")
-        ) {
-            return requestedRedirect;
-        }
-        return fallback;
+    // El inicio a secas no es un destino elegido: manda el destino por defecto del rol.
+    if (requestedRedirect === "/" || !isAllowedAfterLogin(role, requestedRedirect)) {
+        return getPostLoginPath(role, isVerified, isEnsembleMember);
     }
-
-    if (role === "admin") {
-        return matchesPathPrefix(pathOnly, "/admin") ? requestedRedirect : fallback;
-    }
-
-    if (role === "musician") {
-        if (matchesPathPrefix(pathOnly, "/musician")) {
-            return requestedRedirect;
-        }
-        if (
-            matchesPathPrefix(pathOnly, "/musicians") ||
-            matchesPathPrefix(pathOnly, "/contractors") ||
-            matchesPathPrefix(pathOnly, "/share")
-        ) {
-            return requestedRedirect;
-        }
-        return fallback;
-    }
-
-    if (role === "contractor") {
-        if (matchesPathPrefix(pathOnly, "/contractor") || matchesPathPrefix(pathOnly, "/pay")) {
-            return requestedRedirect;
-        }
-        if (
-            matchesPathPrefix(pathOnly, "/musicians") ||
-            matchesPathPrefix(pathOnly, "/contractors") ||
-            matchesPathPrefix(pathOnly, "/share")
-        ) {
-            return requestedRedirect;
-        }
-        return fallback;
-    }
-
-    return fallback;
+    return requestedRedirect;
 }
 
 export async function checkUsername(username: string): Promise<{ available: boolean; message: string; normalized?: string }> {

@@ -1,30 +1,18 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Button, Checkbox, Chip, Input, Textarea, addToast } from "@heroui/react";
+import { useEffect, useRef, useState } from "react";
+import { Button, Checkbox, Chip, Input, Textarea } from "@heroui/react";
 import { Icon } from "@iconify/react";
-import {
-  createAssistantKnowledge,
-  extractAssistantTraining,
-  saveAssistantConfigChange,
-  type AssistantKnowledgeEntry,
-  type MusicianAssistantConfigOut,
-} from "@/lib/assistant";
+import { extractAssistantTraining } from "@/lib/assistant";
 import { startVoiceDictation, type VoiceDictationSession } from "@/lib/voice-dictation";
 import { InlineNotice, SectionCard, errorText } from "./shared";
-
-type DraftItem = {
-  id: string;
-  question: string;
-  answer: string;
-  selected: boolean;
-};
-
-type DraftVoice = {
-  id: string;
-  text: string;
-  selected: boolean;
-};
+import {
+  MAX_ANSWER,
+  MAX_QUESTION,
+  type KnowledgeDraft,
+  type NewEntryDraft,
+} from "./training-draft";
+import type { Training } from "./use-training";
 
 const RUBRO_TEMPLATES: {
   key: string;
@@ -126,28 +114,56 @@ const RUBRO_TEMPLATES: {
   },
 ];
 
+/** Suma propuestas sin repetir preguntas ni pisar lo que ya se revisó. */
+function addProposals(
+  list: NewEntryDraft[],
+  items: { question: string; answer: string }[],
+  prefix: string,
+): NewEntryDraft[] {
+  const known = new Set(list.map((e) => e.question.trim().toLowerCase()));
+  const stamp = Date.now();
+  return [
+    ...list,
+    ...items
+      .filter((i) => !known.has(i.question.trim().toLowerCase()))
+      .map((i, idx) => ({
+        id: `${prefix}-${stamp}-${idx}`,
+        question: i.question,
+        answer: i.answer,
+        source: "tu" as const,
+        selected: true,
+      })),
+  ];
+}
+
 export default function SmartImportCard({
   profileId,
-  config,
   disabled,
-  onConfigSaved,
-  onEntriesAdded,
+  draft,
+  onChange,
+  errors,
 }: {
   profileId: string | null;
-  config?: MusicianAssistantConfigOut | null;
   disabled: boolean;
-  onConfigSaved?: (config: MusicianAssistantConfigOut) => void;
-  onEntriesAdded: (entries: AssistantKnowledgeEntry[]) => void;
+  draft: KnowledgeDraft;
+  onChange: Training["setKnowledge"];
+  errors: Record<string, string>;
 }) {
-  const [rawText, setRawText] = useState("");
   const [recording, setRecording] = useState(false);
   const [extracting, setExtracting] = useState(false);
-  const [savingAll, setSavingAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [draftItems, setDraftItems] = useState<DraftItem[]>([]);
-  const [draftVoices, setDraftVoices] = useState<DraftVoice[]>([]);
-  const [activeRubro, setActiveRubro] = useState<string | null>(null);
   const dictationRef = useRef<VoiceDictationSession | null>(null);
+
+  useEffect(() => () => dictationRef.current?.stop(), []);
+
+  const setRawText = (rawText: string) => onChange((k) => ({ ...k, rawText }));
+  const setEntry = (id: string, patch: Partial<NewEntryDraft>) =>
+    onChange((k) => ({
+      ...k,
+      newEntries: k.newEntries.map((e) =>
+        e.id === id ? { ...e, ...patch } : e,
+      ),
+    }));
 
   const toggleRecording = async () => {
     if (recording) {
@@ -158,15 +174,14 @@ export default function SmartImportCard({
     }
     setError(null);
     try {
-      const session = await startVoiceDictation({
-        initialText: rawText,
-        onTranscriptChange: (text) => setRawText(text),
+      dictationRef.current = await startVoiceDictation({
+        initialText: draft.rawText,
+        onTranscriptChange: setRawText,
         onComplete: (res) => {
           if (res.transcriptText.trim()) setRawText(res.transcriptText.trim());
           setRecording(false);
         },
       });
-      dictationRef.current = session;
       setRecording(true);
     } catch (err: unknown) {
       setError(errorText(err, "No se pudo iniciar el micrófono."));
@@ -174,173 +189,70 @@ export default function SmartImportCard({
     }
   };
 
-  const handleExtract = async () => {
-    const clean = rawText.trim();
-    if (clean.length < 15) {
-      setError("Escribe o dicta al menos una frase completa (15 caracteres o más).");
-      return;
-    }
+  const extract = async () => {
+    const clean = draft.rawText.trim();
     setExtracting(true);
     setError(null);
-    setActiveRubro(null);
     try {
       const res = await extractAssistantTraining(clean, profileId);
-      setDraftItems(
-        res.knowledge_items.map((item, idx) => ({
-          id: `ext-${idx}-${Date.now()}`,
-          question: item.question,
-          answer: item.answer,
-          selected: true,
-        })),
-      );
-      setDraftVoices(
-        res.voice_examples.map((text, idx) => ({
-          id: `v-${idx}-${Date.now()}`,
-          text,
-          selected: true,
-        })),
-      );
       if (res.knowledge_items.length === 0 && res.voice_examples.length === 0) {
-        setError("No encontramos datos claros para extraer. Prueba agregando más detalles de tu show.");
+        setError(
+          "No encontramos datos claros en el texto. Agrega más detalles de tu show y prueba otra vez.",
+        );
+        return;
       }
+      onChange((k) => ({
+        ...k,
+        // El texto ya se convirtió en propuestas; si se siguió escribiendo, se conserva.
+        rawText: k.rawText.trim() === clean ? "" : k.rawText,
+        newEntries: addProposals(k.newEntries, res.knowledge_items, "ia"),
+        voices: [
+          ...k.voices,
+          ...res.voice_examples
+            .filter((text) => !k.voices.some((v) => v.text === text))
+            .map((text, idx) => ({
+              id: `voz-${Date.now()}-${idx}`,
+              text,
+              selected: true,
+            })),
+        ],
+      }));
     } catch (err: unknown) {
-      setError(errorText(err, "No se pudo analizar el texto. Intenta nuevamente."));
+      setError(
+        errorText(err, "No se pudo analizar el texto. Intenta nuevamente."),
+      );
     } finally {
       setExtracting(false);
     }
   };
 
-  const loadRubroTemplate = (key: string) => {
-    const pack = RUBRO_TEMPLATES.find((r) => r.key === key);
-    if (!pack) return;
-    setActiveRubro(key);
-    setError(null);
-    setDraftVoices([]);
-    setDraftItems(
-      pack.items.map((item, idx) => ({
-        id: `tpl-${key}-${idx}`,
-        question: item.question,
-        answer: item.answer,
-        selected: true,
-      })),
-    );
-  };
-
-  const selectedItems = draftItems.filter((i) => i.selected && i.question.trim().length >= 3 && i.answer.trim().length >= 3);
-  const selectedVoices = draftVoices.filter((v) => v.selected && v.text.trim().length >= 3);
-  const totalSelected = selectedItems.length + selectedVoices.length;
-
-  const saveSelected = async () => {
-    if (totalSelected === 0 || savingAll) return;
-    setSavingAll(true);
-    setError(null);
-    const created: AssistantKnowledgeEntry[] = [];
-    let failedCount = 0;
-
-    try {
-      for (const item of selectedItems) {
-        try {
-          const saved = await createAssistantKnowledge(
-            {
-              question: item.question.trim(),
-              answer: item.answer.trim(),
-              source: "tu",
-            },
-            profileId,
-          );
-          created.push(saved);
-        } catch {
-          failedCount += 1;
-        }
-      }
-
-      if (created.length > 0) {
-        onEntriesAdded(created);
-      }
-
-      if (selectedVoices.length > 0 && config && onConfigSaved) {
-        const merged = [
-          ...(config.voice_examples ?? []),
-          ...selectedVoices.map((v) => v.text.trim()),
-        ].slice(0, 10);
-        try {
-          const updated = await saveAssistantConfigChange(
-            config,
-            { voice_examples: merged },
-            profileId,
-          );
-          onConfigSaved(updated);
-        } catch {
-          // No bloquear si falló el guardado de voz
-        }
-      }
-
-      setDraftItems([]);
-      setDraftVoices([]);
-      setRawText("");
-      setActiveRubro(null);
-
-      addToast({
-        title: "Entrenamiento guardado",
-        description:
-          failedCount > 0
-            ? `Se guardaron ${created.length} respuestas (${failedCount} se omitieron por ser temas de contrato).`
-            : `Tu asistente aprendió ${created.length} respuestas nuevas${selectedVoices.length ? ` y ${selectedVoices.length} ejemplos de voz` : ""}.`,
-        color: "success",
-      });
-    } finally {
-      setSavingAll(false);
-    }
-  };
+  const total =
+    draft.newEntries.filter((e) => e.selected).length +
+    draft.voices.filter((v) => v.selected).length;
 
   return (
     <SectionCard
-      title="Entrenamiento inteligente (voz, WhatsApp o plantilla)"
+      title="Enséñale rápido"
       icon="material-symbols:auto-awesome-outline"
-      subtitle="Dicta cómo trabajas, pega tu mensaje típico de WhatsApp o elige una plantilla de tu rubro. La IA organiza todo para que solo apruebes en 1 clic."
+      subtitle="Dicta cómo trabajas, pega el mensaje que sueles enviar por WhatsApp o parte de una plantilla. Tú revisas todo antes de guardar."
     >
       <div className="flex flex-col gap-3">
-        {/* Plantillas por rubro */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-semibold text-default-500">
-            Plantillas por rubro:
-          </span>
-          {RUBRO_TEMPLATES.map((pack) => (
-            <Button
-              key={pack.key}
-              size="sm"
-              radius="full"
-              variant={activeRubro === pack.key ? "solid" : "flat"}
-              color={activeRubro === pack.key ? "primary" : "default"}
-              isDisabled={disabled || savingAll}
-              startContent={<Icon icon={pack.icon} width={15} aria-hidden="true" />}
-              onPress={() => loadRubroTemplate(pack.key)}
-            >
-              {pack.label}
-            </Button>
-          ))}
-        </div>
-
-        {/* Texto o dictado por voz */}
         <Textarea
           aria-label="Dicta o pega información de tu servicio"
-          placeholder="Ej. Hola, somos Mariachi América. La serenata incluye 8 canciones con 6 integrantes en traje de charro y sonido propio. Aceptamos canciones especiales avisando 3 días antes..."
+          placeholder="Ej. Tocamos 1 hora con 4 músicos y sonido propio. Aceptamos canciones especiales avisando 3 días antes..."
           minRows={3}
           maxLength={4000}
           variant="bordered"
-          value={rawText}
+          value={draft.rawText}
           onValueChange={setRawText}
-          isDisabled={disabled || extracting || savingAll}
+          isDisabled={disabled || extracting}
         />
-
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
           <Button
-            type="button"
-            size="sm"
-            radius="full"
             variant={recording ? "solid" : "bordered"}
             color={recording ? "danger" : "default"}
-            isDisabled={disabled || extracting || savingAll}
+            className="min-h-11"
+            isDisabled={disabled || extracting}
             startContent={
               <Icon
                 icon={recording ? "material-symbols:stop-circle-outline" : "material-symbols:mic-outline"}
@@ -350,132 +262,136 @@ export default function SmartImportCard({
             }
             onPress={() => void toggleRecording()}
           >
-            {recording ? "Detener dictado" : "Dictar por voz"}
+            {recording ? "Detener" : "Dictar"}
           </Button>
           <Button
-            type="button"
-            size="sm"
-            radius="full"
             color="primary"
+            variant="flat"
+            className="min-h-11 font-semibold"
             isLoading={extracting}
-            isDisabled={disabled || rawText.trim().length < 15 || savingAll}
-            startContent={
-              !extracting ? (
-                <Icon icon="material-symbols:auto-awesome" width={16} aria-hidden="true" />
-              ) : undefined
-            }
-            onPress={() => void handleExtract()}
+            isDisabled={disabled || recording || draft.rawText.trim().length < 15}
+            onPress={() => void extract()}
           >
             Organizar con IA
           </Button>
         </div>
 
+        <div className="flex flex-col gap-2">
+          <p className="text-xs font-semibold text-default-600">
+            O parte de una plantilla y corrígela
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {RUBRO_TEMPLATES.map((pack) => (
+              <Button
+                key={pack.key}
+                radius="full"
+                variant="flat"
+                className="min-h-11"
+                isDisabled={disabled}
+                startContent={<Icon icon={pack.icon} width={16} aria-hidden="true" />}
+                onPress={() =>
+                  onChange((k) => ({
+                    ...k,
+                    newEntries: addProposals(k.newEntries, pack.items, pack.key),
+                  }))
+                }
+              >
+                {pack.label}
+              </Button>
+            ))}
+          </div>
+        </div>
+
         {error && <InlineNotice>{error}</InlineNotice>}
 
-        {/* Vista previa editable con checkboxes */}
-        {(draftItems.length > 0 || draftVoices.length > 0) && (
+        {(draft.newEntries.length > 0 || draft.voices.length > 0) && (
           <div className="mt-1 flex flex-col gap-3 rounded-2xl border border-primary/30 bg-primary/[0.04] p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-bold text-foreground">
-                Revisa y aprueba lo que aprenderá tu asistente
+                Revisa lo que aprenderá tu asistente
               </p>
               <Chip size="sm" color="primary" variant="flat">
-                {totalSelected} seleccionados
+                {total} por guardar
               </Chip>
             </div>
+            <p className="text-xs text-default-600">
+              Corrige lo que no sea tuyo y desmarca lo que no quieras. Se guarda
+              con «Guardar y probar».
+            </p>
 
-            {draftItems.map((item) => (
+            {draft.newEntries.map((item) => (
               <div
                 key={item.id}
                 className="flex flex-col gap-2 rounded-xl border border-default-200 bg-content1 p-3"
               >
                 <div className="flex items-start gap-2">
                   <Checkbox
+                    className="min-h-11"
                     isSelected={item.selected}
-                    onValueChange={(checked) =>
-                      setDraftItems((prev) =>
-                        prev.map((x) => (x.id === item.id ? { ...x, selected: checked } : x)),
-                      )
-                    }
-                    aria-label={item.question}
+                    onValueChange={(selected) => setEntry(item.id, { selected })}
+                    aria-label={`Guardar: ${item.question}`}
                   />
-                  <div className="flex flex-1 flex-col gap-2">
+                  <div className="flex min-w-0 flex-1 flex-col gap-2">
                     <Input
-                      size="sm"
                       variant="bordered"
+                      classNames={{ inputWrapper: "min-h-11" }}
                       aria-label="Pregunta propuesta"
+                      maxLength={MAX_QUESTION}
                       value={item.question}
-                      onValueChange={(val) =>
-                        setDraftItems((prev) =>
-                          prev.map((x) => (x.id === item.id ? { ...x, question: val } : x)),
-                        )
+                      onValueChange={(question) =>
+                        setEntry(item.id, { question })
                       }
                     />
                     <Textarea
-                      size="sm"
                       minRows={1}
                       variant="bordered"
                       aria-label="Respuesta propuesta"
+                      maxLength={MAX_ANSWER}
                       value={item.answer}
-                      onValueChange={(val) =>
-                        setDraftItems((prev) =>
-                          prev.map((x) => (x.id === item.id ? { ...x, answer: val } : x)),
-                        )
-                      }
+                      onValueChange={(answer) => setEntry(item.id, { answer })}
                     />
                   </div>
                 </div>
+                {errors[`new:${item.id}`] && (
+                  <InlineNotice>{errors[`new:${item.id}`]}</InlineNotice>
+                )}
               </div>
             ))}
 
-            {draftVoices.length > 0 && (
+            {draft.voices.length > 0 && (
               <div className="flex flex-col gap-2">
                 <p className="text-xs font-semibold text-default-600">
-                  Ejemplos de tu forma de saludar / escribir (se suman a «Cómo habla»)
+                  Mensajes con tu estilo (se suman a «Cómo habla»)
                 </p>
-                {draftVoices.map((v) => (
-                  <div
+                {draft.voices.map((v) => (
+                  <Checkbox
                     key={v.id}
-                    className="flex items-center gap-2 rounded-xl border border-default-200 bg-content1 px-3 py-2"
+                    className="min-h-11"
+                    isSelected={v.selected}
+                    onValueChange={(selected) =>
+                      onChange((k) => ({
+                        ...k,
+                        voices: k.voices.map((x) =>
+                          x.id === v.id ? { ...x, selected } : x,
+                        ),
+                      }))
+                    }
                   >
-                    <Checkbox
-                      isSelected={v.selected}
-                      onValueChange={(checked) =>
-                        setDraftVoices((prev) =>
-                          prev.map((x) => (x.id === v.id ? { ...x, selected: checked } : x)),
-                        )
-                      }
-                      aria-label={v.text}
-                    />
-                    <span className="text-xs text-foreground">«{v.text}»</span>
-                  </div>
+                    <span className="text-sm">«{v.text}»</span>
+                  </Checkbox>
                 ))}
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              <Button
-                color="primary"
-                size="sm"
-                radius="full"
-                className="font-semibold"
-                isLoading={savingAll}
-                isDisabled={totalSelected === 0}
-                onPress={() => void saveSelected()}
-              >
-                Guardar seleccionados ({totalSelected})
-              </Button>
+            <div>
               <Button
                 variant="light"
-                size="sm"
-                isDisabled={savingAll}
-                onPress={() => {
-                  setDraftItems([]);
-                  setDraftVoices([]);
-                  setActiveRubro(null);
-                }}
+                className="min-h-11"
+                onPress={() =>
+                  onChange((k) => ({ ...k, newEntries: [], voices: [] }))
+                }
               >
-                Descartar
+                Descartar estas propuestas
               </Button>
             </div>
           </div>

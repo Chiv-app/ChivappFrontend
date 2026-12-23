@@ -39,7 +39,9 @@ import { sanitizeContractHtml } from "@/lib/sanitize-html";
 import { useIsClient } from "@/hooks/use-is-client";
 import { getVideoEmbedUrl, isSupportedVideoUrl } from "@/lib/video-urls";
 import { useAuth } from "@/contexts/auth-context";
-import BookingMercadoPagoModal from "@/components/booking/booking-mercadopago-modal";
+import BookingMercadoPagoModal, {
+  type PreparedPayment,
+} from "@/components/booking/booking-mercadopago-modal";
 import BookingAchievementShareModal from "@/components/booking/booking-achievement-share-modal";
 import type { BookingOut } from "@/types/api";
 import { contractorPayableTotal, estimateNormalServiceFee, platformFeeAmount } from "@/lib/platform-fee";
@@ -307,7 +309,12 @@ export default function CheckoutClient({
   >("idle");
   const [identityMessage, setIdentityMessage] = useState<string | null>(null);
   const [isCheckingIdentity, setIsCheckingIdentity] = useState(false);
-  const [, setLastOtpSentEmail] = useState<string | null>(null);
+  const [otpDelivery, setOtpDelivery] = useState<{
+    status: "idle" | "sending" | "sent" | "error";
+    message: string | null;
+  }>({ status: "idle", message: null });
+  // Un solo envío automático por correo; los demás los pide la persona.
+  const autoOtpEmailRef = useRef<string | null>(null);
   const [otp, setOtp] = useState("");
   const [password, setPassword] = useState("");
 
@@ -355,7 +362,7 @@ export default function CheckoutClient({
     paymentId: string | null;
     message: string;
   } | null>(null);
-  const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [hasReachedPayment, setHasReachedPayment] = useState(false);
   const [paymentCompleted, setPaymentCompleted] = useState(false);
   const [postPayNotes, setPostPayNotes] = useState(
     linkData.event_description || draft.event_description || "",
@@ -382,7 +389,7 @@ export default function CheckoutClient({
   const buildProgressPayload = useCallback(
     (options?: { recordOpen?: boolean }) => ({
       record_open: Boolean(options?.recordOpen),
-      current_step: isPaymentModalOpen ? 4 : activeStep,
+      current_step: hasReachedPayment ? 4 : activeStep,
       event_date: eventDate || null,
       start_time: startTime || null,
       event_type: eventType.trim() || null,
@@ -399,7 +406,7 @@ export default function CheckoutClient({
       client_phone: phone.trim() || null,
       client_document_number: documentNumber.trim() || null,
       has_signature: Boolean(signature || uploadedSignatureUrl),
-      payment_modal_opened: isPaymentModalOpen,
+      payment_modal_opened: hasReachedPayment,
     }),
     [
       activeStep,
@@ -408,7 +415,7 @@ export default function CheckoutClient({
       eventDate,
       eventType,
       fullname,
-      isPaymentModalOpen,
+      hasReachedPayment,
       location,
       phone,
       signature,
@@ -481,7 +488,7 @@ export default function CheckoutClient({
     eventType,
     fullname,
     isClient,
-    isPaymentModalOpen,
+    hasReachedPayment,
     location,
     paymentCompleted,
     persistProgress,
@@ -537,7 +544,9 @@ export default function CheckoutClient({
       ),
       "{{hora_evento}}": escapeHtml(startTime || "Por definir"),
       "{{hora_inicio}}": escapeHtml(startTime || "Por definir"),
-      "{{hora_fin}}": "Según duración acordada",
+      "{{hora_fin}}": escapeHtml(
+        linkData.end_time?.slice(0, 5) || "Según duración acordada",
+      ),
       "{{lugar_evento}}": escapeHtml(
         location?.address || "Dirección por definir",
       ),
@@ -583,6 +592,7 @@ export default function CheckoutClient({
     linkData.musician.location_city,
     linkData.price,
     linkData.fee_percent,
+    linkData.end_time,
     fullname,
     documentNumber,
     email,
@@ -635,21 +645,20 @@ export default function CheckoutClient({
   const handleSendOtp = async (targetEmail?: string) => {
     const emailToSend = (targetEmail ?? email).trim().toLowerCase();
     if (!emailToSend) return;
+    setOtpDelivery({ status: "sending", message: null });
     try {
       await sendOtpBookingLink(linkData.token, emailToSend);
-      setLastOtpSentEmail(emailToSend);
-      addToast({
-        title: "Código enviado",
-        description: "Revisa tu correo para obtener el código de acceso.",
-        color: "success",
+      setOtpDelivery({
+        status: "sent",
+        message: `Enviamos un código a ${emailToSend}. Revisa también la carpeta de spam.`,
       });
     } catch (error: unknown) {
-      const msg =
-        error instanceof Error ? error.message : "No se pudo enviar el código";
-      addToast({
-        title: "Error",
-        description: msg || "No se pudo enviar el código",
-        color: "danger",
+      setOtpDelivery({
+        status: "error",
+        message:
+          error instanceof Error && error.message
+            ? error.message
+            : "No pudimos enviar el código. Inténtalo de nuevo.",
       });
     }
   };
@@ -668,12 +677,19 @@ export default function CheckoutClient({
       );
       setIdentityStatus(res.status);
       setIdentityMessage(res.message || null);
+      if (
+        res.status === "exists_verified" &&
+        autoOtpEmailRef.current !== normalizedEmail
+      ) {
+        autoOtpEmailRef.current = normalizedEmail;
+        void handleSendOtp(normalizedEmail);
+      }
       return res.status;
     } catch (error) {
       console.error("Failed to check identity", error);
       setIdentityStatus("check_error");
       setIdentityMessage(
-        "No pudimos verificar si tu correo ya tiene cuenta. Si ya tienes cuenta en Chivapp, solicita un código OTP o ingresa tu contraseña.",
+        "No pudimos verificar si tu correo ya tiene cuenta. Si ya tienes cuenta en Chivapp, pide un código o escribe tu contraseña.",
       );
       return "check_error";
     } finally {
@@ -827,7 +843,7 @@ export default function CheckoutClient({
     if (resolvedStatus === "exists_verified" && !otp.trim()) {
       addToast({
         title: "Falta código",
-        description: "Ingresa el código OTP enviado a tu correo.",
+        description: "Escribe el código que llegó a tu correo.",
         color: "danger",
       });
       focusElementById("checkout-otp");
@@ -857,13 +873,10 @@ export default function CheckoutClient({
     return true;
   };
 
-  const handlePayAndConfirm = async () => {
-    if (booking && pendingPayment) {
-      setIsPaymentModalOpen(true);
-      return;
-    }
+  /** Valida, registra la aceptación del acuerdo y deja la reserva lista para cobrar. */
+  const prepareCheckout = async (): Promise<PreparedPayment | null> => {
     const step2Valid = await validateStep2Fields();
-    if (!step2Valid) return;
+    if (!step2Valid) return null;
 
     setStep3Attempted(true);
     if (!termsAccepted) {
@@ -873,7 +886,7 @@ export default function CheckoutClient({
         color: "warning",
       });
       focusElementById("checkout-terms");
-      return;
+      return null;
     }
 
     const cleanDoc = documentNumber.trim();
@@ -898,100 +911,117 @@ export default function CheckoutClient({
       signature,
     });
 
-    if (!booking || currentSnapshot !== lastCheckoutSnapshot) {
-      setIsSubmitting(true);
-      try {
-        const res = await checkoutBookingLink(linkData.token, {
-          event_date: eventDate,
-          start_time: startTime,
-          end_time: linkData.end_time || undefined,
-          event_type: eventType.trim(),
-          location_address: location?.address || "",
-          location_city: location?.city || "",
-          location_reference: locationReference,
-          fullname: fullname.trim(),
-          email: email.trim(),
-          phone: phone.trim(),
-          document_number: cleanDoc || undefined,
-          event_description: linkData.event_description || undefined,
-          signature_image_url: signature,
-          accept_terms: termsAccepted,
-          otp:
-            identityStatus === "exists_verified" ||
-            identityStatus === "check_error"
-              ? otp.trim() || undefined
-              : undefined,
-          password:
-            identityStatus === "exists_unverified" ||
-            identityStatus === "check_error"
-              ? password || undefined
-              : undefined,
-        });
+    if (booking && currentSnapshot === lastCheckoutSnapshot) {
+      return {
+        booking,
+        signatureImageUrl: uploadedSignatureUrl || signature,
+        contractBodySha256,
+      };
+    }
+    setIsSubmitting(true);
+    try {
+      const res = await checkoutBookingLink(linkData.token, {
+        event_date: eventDate,
+        start_time: startTime,
+        end_time: linkData.end_time || undefined,
+        event_type: eventType.trim(),
+        location_address: location?.address || "",
+        location_city: location?.city || "",
+        location_reference: locationReference,
+        fullname: fullname.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        document_number: cleanDoc || undefined,
+        event_description: linkData.event_description || undefined,
+        signature_image_url: signature,
+        accept_terms: termsAccepted,
+        otp:
+          identityStatus === "exists_verified" ||
+          identityStatus === "check_error"
+            ? otp.trim() || undefined
+            : undefined,
+        password:
+          identityStatus === "exists_unverified" ||
+          identityStatus === "check_error"
+            ? password || undefined
+            : undefined,
+      });
 
-        await refreshAuth();
-        if (res.signature_image_url) {
-          setUploadedSignatureUrl(res.signature_image_url);
-        }
-        if (res.contract_body_sha256) {
-          setContractBodySha256(res.contract_body_sha256);
-        }
-        setLastCheckoutSnapshot(currentSnapshot);
-        const directConfirmed = Boolean(res.direct_confirmed || isDirectMode);
-        setBooking({
-          id: res.booking_id,
-          event_type: eventType.trim(),
-          event_date: eventDate,
-          start_time: startTime,
-          location_address: location?.address || "",
-          location_city: location?.city || "",
-          location_reference: locationReference ?? null,
-          price_agreed: linkData.price,
-          platform_fee_percent:
-            directConfirmed || isFirstBookingPromo ? 0 : livePricing.fee_percent,
-          platform_fee_amount: directConfirmed || isFirstBookingPromo ? 0 : serviceFee,
-          first_booking_promo_applied: !directConfirmed && isFirstBookingPromo,
-          status: directConfirmed ? "payment_retained" : "contract_signed",
-        } as BookingOut);
-
-        if (directConfirmed) {
-          setPendingPayment(null);
-          setIsPaymentModalOpen(false);
-          setPaymentCompleted(true);
-          addToast({
-            title: "¡Reserva confirmada!",
-            description:
-              "El contrato digital quedó firmado y tu fecha está confirmada en la agenda del artista.",
-            color: "success",
-          });
-        } else {
-          // Se firma y se paga primero: el correo se verifica después, con el enlace del
-          // correo de confirmación del pago.
-          setIsPaymentModalOpen(true);
-        }
-      } catch (error: unknown) {
-        let errorMsg =
-          (error as Error).message || "Ocurrió un problema inesperado.";
-        if (error && typeof error === "object" && "response" in error) {
-          const response = (
-            error as { response?: { data?: { detail?: unknown } } }
-          ).response;
-          if (response?.data?.detail) {
-            errorMsg =
-              typeof response.data.detail === "string"
-                ? response.data.detail
-                : JSON.stringify(response.data.detail);
-          }
-        }
-        addToast({
-          title: "Problema al procesar",
-          description: errorMsg,
-          color: "danger",
-        });
-      } finally {
-        setIsSubmitting(false);
+      await refreshAuth();
+      if (res.signature_image_url) {
+        setUploadedSignatureUrl(res.signature_image_url);
       }
-    } else {
-      setIsPaymentModalOpen(true);
+      if (res.contract_body_sha256) {
+        setContractBodySha256(res.contract_body_sha256);
+      }
+      setLastCheckoutSnapshot(currentSnapshot);
+      const directConfirmed = Boolean(res.direct_confirmed || isDirectMode);
+      const nextBooking = {
+        id: res.booking_id,
+        event_type: eventType.trim(),
+        event_date: eventDate,
+        start_time: startTime,
+        location_address: location?.address || "",
+        location_city: location?.city || "",
+        location_reference: locationReference ?? null,
+        price_agreed: linkData.price,
+        platform_fee_percent:
+          directConfirmed || isFirstBookingPromo ? 0 : livePricing.fee_percent,
+        platform_fee_amount: directConfirmed || isFirstBookingPromo ? 0 : serviceFee,
+        first_booking_promo_applied: !directConfirmed && isFirstBookingPromo,
+        status: directConfirmed ? "payment_retained" : "contract_signed",
+      } as BookingOut;
+      setBooking(nextBooking);
+
+      if (directConfirmed) {
+        setPendingPayment(null);
+        setHasReachedPayment(false);
+        setPaymentCompleted(true);
+        addToast({
+          title: "¡Reserva confirmada!",
+          description:
+            "El contrato digital quedó firmado y tu fecha está confirmada en la agenda del artista.",
+          color: "success",
+        });
+      } else {
+        // Se firma y se paga primero: el correo se verifica después, con el enlace del
+        // correo de confirmación del pago.
+        setHasReachedPayment(true);
+      }
+      return {
+        booking: nextBooking,
+        signatureImageUrl: res.signature_image_url || uploadedSignatureUrl || signature,
+        contractBodySha256: res.contract_body_sha256 ?? null,
+      };
+    } catch (error: unknown) {
+      let errorMsg =
+        (error as Error).message || "Ocurrió un problema inesperado.";
+      if (error && typeof error === "object" && "response" in error) {
+        const response = (
+          error as { response?: { data?: { detail?: unknown } } }
+        ).response;
+        if (response?.data?.detail) {
+          errorMsg =
+            typeof response.data.detail === "string"
+              ? response.data.detail
+              : JSON.stringify(response.data.detail);
+        }
+      }
+      throw new Error(errorMsg);
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleConfirmDirect = async () => {
+    try {
+      await prepareCheckout();
+    } catch (error) {
+      addToast({
+        title: "Problema al procesar",
+        description: error instanceof Error ? error.message : "Inténtalo de nuevo.",
+        color: "danger",
+      });
     }
   };
 
@@ -1846,6 +1876,8 @@ export default function CheckoutClient({
                             setEmail(e.target.value);
                             setIdentityStatus("idle");
                             setIdentityMessage(null);
+                            setOtpDelivery({ status: "idle", message: null });
+                            setOtp("");
                           }
                         }}
                         onBlur={handleEmailBlur}
@@ -2012,8 +2044,9 @@ export default function CheckoutClient({
                         htmlFor="checkout-otp"
                         className="text-sm font-medium text-foreground"
                       >
-                        {identityMessage ||
-                          "Este correo ya está registrado. Hemos enviado un código a tu correo para verificar tu identidad."}
+                        {identityStatus === "check_error"
+                          ? identityMessage
+                          : "Este correo ya tiene cuenta. Confirma que eres tú con el código que llega a tu correo."}
                       </label>
                       <input
                         id="checkout-otp"
@@ -2038,7 +2071,8 @@ export default function CheckoutClient({
                             ? "border-danger"
                             : "border-primary/30"
                         } w-full rounded-xl px-4 py-3 text-base sm:text-sm text-foreground placeholder-default-400 focus:border-primary focus:ring-2 focus:ring-primary/30 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus`}
-                        placeholder="Código OTP (000000)"
+                        aria-label="Código de 6 dígitos"
+                        placeholder="Código de 6 dígitos"
                         maxLength={6}
                         value={otp}
                         onChange={(e) => setOtp(e.target.value)}
@@ -2051,17 +2085,34 @@ export default function CheckoutClient({
                             role="alert"
                             className="text-xs text-danger"
                           >
-                            Ingresa el código OTP enviado a tu correo.
+                            Escribe el código que llegó a tu correo.
                           </p>
                         )}
+                      {otpDelivery.status !== "idle" && (
+                        <p
+                          role={otpDelivery.status === "error" ? "alert" : "status"}
+                          className={`text-xs ${
+                            otpDelivery.status === "error"
+                              ? "text-danger-text"
+                              : "text-default-700"
+                          }`}
+                        >
+                          {otpDelivery.status === "sending"
+                            ? "Enviando el código…"
+                            : otpDelivery.message}
+                        </p>
+                      )}
                       <button
                         type="button"
                         onClick={() => void handleSendOtp()}
-                        className="text-xs text-primary self-start font-semibold min-h-10 px-2"
+                        disabled={otpDelivery.status === "sending"}
+                        className="text-xs text-primary-text self-start font-semibold min-h-11 px-2 disabled:opacity-60"
                       >
-                        {identityStatus === "check_error"
-                          ? "Enviar código OTP a mi correo"
-                          : "Reenviar código"}
+                        {otpDelivery.status === "idle"
+                          ? "Enviar código a mi correo"
+                          : otpDelivery.status === "error"
+                            ? "Intentar otra vez"
+                            : "Reenviar código"}
                       </button>
                     </div>
                   )}
@@ -2137,7 +2188,7 @@ export default function CheckoutClient({
                           >
                             {isDirectMode
                               ? "¡Reserva confirmada y contrato firmado!"
-                              : "¡Reserva confirmada y pago protegido!"}
+                              : "Pago recibido. Tu reserva está confirmada"}
                           </h3>
                           <p className="text-xs sm:text-sm text-default-600">
                             {isDirectMode ? (
@@ -2350,7 +2401,8 @@ export default function CheckoutClient({
                           </li>
                           <li>
                             Al finalizar el evento, deja tu reseña para cerrar
-                            la reserva y liberar el pago al músico.
+                            la reserva. Si algo salió mal, tienes 24 horas desde
+                            que termina el show para avisarnos.
                           </li>
                         </ol>
                       </div>
@@ -2572,29 +2624,12 @@ export default function CheckoutClient({
                     </div>
                   </div>
 
-                  {pendingPayment ? (
-                    <div
-                      role="status"
-                      aria-live="polite"
-                      className="p-4 rounded-2xl bg-warning/10 border border-warning/40 text-xs text-default-700 space-y-1.5"
-                    >
-                      <p className="font-bold text-sm text-foreground flex items-center gap-2">
-                        <Icon
-                          icon="lucide:clock"
-                          className="w-4 h-4 text-warning"
-                        />
-                        Tienes un pago en proceso de verificación
-                      </p>
-                      <p>{pendingPayment.message}</p>
-                    </div>
-                  ) : null}
-
                   <div className="p-4 sm:p-5 rounded-2xl bg-default-100 border border-primary/30 flex flex-col sm:flex-row items-center justify-between gap-4">
                     <div>
                       <span className="text-xs text-default-500 block font-medium">
                         {isDirectMode
                           ? "Honorarios acordados directamente con el artista (sin cobro en este enlace):"
-                          : "Total a pagar ahora (Yape o tarjeta vía Mercado Pago):"}
+                          : "Total a pagar ahora:"}
                       </span>
                       <span className="text-3xl font-black text-primary">
                         {formatCurrency(totalPayable)}
@@ -2605,34 +2640,41 @@ export default function CheckoutClient({
                         </span>
                       )}
                     </div>
+                    {isDirectMode ? (
                     <button
                       className="w-full sm:w-auto min-h-11 px-8 py-3.5 rounded-2xl bg-primary text-primary-foreground font-black text-sm tracking-wide flex items-center justify-center gap-2 hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
                       id="btn-confirm-booking"
                       type="button"
-                      onClick={handlePayAndConfirm}
+                      onClick={handleConfirmDirect}
                       disabled={isSubmitting}
                     >
                       {isSubmitting ? (
                         <Spinner size="sm" color="current" />
                       ) : (
-                        <Icon
-                          icon={
-                            isDirectMode
-                              ? "lucide:file-check-2"
-                              : "lucide:lock"
-                          }
-                          className="w-4 h-4 stroke-[3]"
-                        />
+                        <Icon icon="lucide:file-check-2" className="w-4 h-4 stroke-[3]" />
                       )}
-                      <span>
-                        {isDirectMode
-                          ? "Confirmar reserva (sin cobro aquí)"
-                          : pendingPayment
-                            ? "Ver estado del pago en proceso"
-                            : "Pagar y confirmar"}
-                      </span>
+                      <span>Confirmar reserva (sin cobro aquí)</span>
                     </button>
+                    ) : null}
                   </div>
+                  {!isDirectMode ? (
+                    <BookingMercadoPagoModal
+                      inline
+                      booking={booking}
+                      prepare={prepareCheckout}
+                      amount={totalPayable}
+                      initialPhone={phone}
+                      initialDocument={documentNumber}
+                      initialEmail={email}
+                      payLabel="Pagar"
+                      onPendingChange={setPendingPayment}
+                      onSuccess={() => {
+                        setPendingPayment(null);
+                        setHasReachedPayment(false);
+                        setPaymentCompleted(true);
+                      }}
+                    />
+                  ) : null}
                   {!pendingPayment ? (
                     <div className="flex justify-start">
                       <button
@@ -2902,23 +2944,6 @@ export default function CheckoutClient({
           )}
         </ModalContent>
       </Modal>
-
-      {booking && (
-        <BookingMercadoPagoModal
-          isOpen={isPaymentModalOpen}
-          onClose={() => setIsPaymentModalOpen(false)}
-          booking={booking}
-          amount={totalPayable}
-          signatureImageUrl={uploadedSignatureUrl || signature}
-          contractBodySha256={contractBodySha256}
-          onPendingChange={setPendingPayment}
-          onSuccess={() => {
-            setPendingPayment(null);
-            setIsPaymentModalOpen(false);
-            setPaymentCompleted(true);
-          }}
-        />
-      )}
 
       {booking && (
         <BookingAchievementShareModal

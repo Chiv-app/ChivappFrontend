@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Card, CardBody, Chip, Input, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import { formatPeruDate } from "@/lib/date-utils";
 import AppLogo from "@/components/layout/app-logo";
 import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { ApiError } from "@/lib/api";
@@ -155,7 +156,7 @@ export default function MemberInviteRespondPage({ params }: Props) {
                             <div className="flex items-center gap-2">
                                 <Icon icon="material-symbols:calendar-month" width={18} />
                                 <span>
-                                    {preview.event_date}
+                                    {formatPeruDate(preview.event_date)}
                                     {preview.start_time
                                         ? ` · ${String(preview.start_time).slice(0, 5)}`
                                         : ""}

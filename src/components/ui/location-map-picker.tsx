@@ -567,7 +567,7 @@ export default function LocationMapPicker({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-default-500 flex items-center gap-1.5">
           <Icon
-            icon="ic:baseline-whatsapp"
+            icon="mdi:whatsapp"
             className="text-success shrink-0"
             width={15}
           />

@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import ContractorOperationsView from "@/components/dashboard/contractor-operations-view";
 
+export const metadata = { title: "Pagos y gastos" };
+
 export default function ContractorOperationsPage() {
     return (
         <Suspense

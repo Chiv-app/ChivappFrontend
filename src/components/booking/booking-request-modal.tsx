@@ -18,6 +18,8 @@ type MusicianRef = {
 
 type Props = {
   musician: MusicianRef;
+  /** Fecha que la persona ya buscó. */
+  initialDate?: string;
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -31,6 +33,7 @@ function getInitials(name: string): string {
 
 export default function BookingRequestModal({
   musician,
+  initialDate,
   isOpen,
   onOpenChange,
 }: Props) {
@@ -92,7 +95,11 @@ export default function BookingRequestModal({
               </div>
             </ModalHeader>
             <ModalBody className="pb-6 pt-5 px-5">
-              <BookingRequestForm musician={musician} onSuccess={onClose} />
+              <BookingRequestForm
+                musician={musician}
+                initialDate={initialDate}
+                onSuccess={onClose}
+              />
             </ModalBody>
           </>
         )}

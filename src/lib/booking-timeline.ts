@@ -179,9 +179,9 @@ export function buildBookingTimeline(
     if (status === "change_pending" && steps[3]) {
         steps[3].actorHint =
             role === "musician"
-                ? "Revisa y acepta o rechaza el cambio propuesto."
-                : "Espera la respuesta del músico a tu solicitud de cambio.";
-        steps[3].description = "Cambio de ubicación/detalles en revisión.";
+                ? "Hay un cambio por responder en esta reserva."
+                : "Hay un cambio por responder en tu reserva.";
+        steps[3].description = "Cambio de fecha, lugar o detalles en revisión.";
     }
     if ((status === "in_progress" || status === "payment_released") && steps[4]) {
         if (hasReview) {

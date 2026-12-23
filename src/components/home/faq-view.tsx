@@ -41,7 +41,7 @@ function buildFaqs(cancelAnswer: string) {
         {
             key: "verificado",
             question: "¿Cómo sé que el músico es real?",
-            answer: "Cada perfil pasa por una revisión de identidad (DNI/CE), material audiovisual propio y datos de cobro verificados, para que veas exactamente lo que vas a contratar antes de reservar.",
+            answer: "Los perfiles con la etiqueta «Verificado» son de personas cuyo documento de identidad revisó nuestro equipo. En todos los perfiles puedes ver fotos, videos y reseñas de clientes que ya los contrataron, y tu pago queda protegido hasta que se realiza el show.",
         },
         {
             key: "contrato",
@@ -51,7 +51,7 @@ function buildFaqs(cancelAnswer: string) {
         {
             key: "musico",
             question: "¿Cómo me uno como músico y cuándo cobro?",
-            answer: "Publica tu perfil gratis con tu bio, géneros, fotos y videos (la revisión toma 24 a 48 horas hábiles). No cobramos comisión al músico: recibes el 100% de tu tarifa acordada una vez finalizado el evento y completadas las reseñas o liquidado por administración.",
+            answer: "Publica tu perfil gratis con tu bio, géneros, fotos y videos: se muestra al instante, sin esperar una revisión. Si además subes tu documento y lo aprobamos, llevas la etiqueta «Verificado». No cobramos comisión al músico: recibes el 100% de tu tarifa acordada una vez finalizado el evento y completadas las reseñas o liquidado por administración.",
         },
     ];
 }

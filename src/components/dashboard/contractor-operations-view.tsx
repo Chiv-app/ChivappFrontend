@@ -114,7 +114,10 @@ function matchesTab(item: ContractorOperationItem, tab: ViewTab): boolean {
         if (item.source === "payment") return false;
         return item.status === "pending_me" || item.status === "pending_other";
     }
-    if (tab === "money") return item.direction === "out" || item.direction === "in";
+    if (tab === "money") {
+        // Un intento sin cobrar no tiene signo, pero sigue siendo un movimiento que el cliente busca aquí.
+        return item.direction === "out" || item.direction === "in" || item.source === "payment";
+    }
     if (tab === "disputes") return item.kind === "dispute" || item.kind === "refund";
     return true;
 }
@@ -669,7 +672,7 @@ export default function ContractorOperationsView() {
                 </div>
 
                 {/* Columna Derecha (Desktop) */}
-                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]">
+                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)] max-h-[calc(100dvh-var(--app-navbar-height)-2rem)] overflow-y-auto overscroll-contain rounded-3xl">
                     {activeSelectedItem ? (
                         <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
                             <CardBody className="p-6">

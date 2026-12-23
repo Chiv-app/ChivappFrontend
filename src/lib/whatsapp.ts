@@ -28,7 +28,7 @@ export function buildMusicianProfileWhatsAppUrl(params: {
     city?: string | null;
 }): string {
     const locationPart = params.city ? ` en ${params.city}` : "";
-    const text = `Mira mi perfil verificado de ${params.stageName}${locationPart} en Chivapp y cotiza para tu evento con pago protegido: ${params.profileUrl}`;
+    const text = `Mira mi perfil de ${params.stageName}${locationPart} en Chivapp y cotiza para tu evento con pago protegido: ${params.profileUrl}`;
     return buildWhatsAppShareUrl(text);
 }
 

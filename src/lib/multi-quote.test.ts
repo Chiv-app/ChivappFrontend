@@ -24,3 +24,12 @@ describe("Cotización múltiple", () => {
         expect(buildMultiQuoteHref([A, B])).toBe(`/cotizacion-multiple?ids=${A},${B}`);
     });
 });
+
+describe("fecha buscada", () => {
+    it("viaja en el enlace solo si es válida y futura", () => {
+        const ids = ["11111111-1111-1111-1111-111111111111", "22222222-2222-2222-2222-222222222222"];
+        expect(buildMultiQuoteHref(ids, "2099-12-31")).toMatch(/&fecha=2099-12-31$/);
+        expect(buildMultiQuoteHref(ids, "2020-01-01")).not.toContain("fecha");
+        expect(buildMultiQuoteHref(ids, "//evil")).not.toContain("fecha");
+    });
+});

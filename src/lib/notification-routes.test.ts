@@ -21,6 +21,21 @@ describe("notification-routes (FE3-17)", () => {
         );
     });
 
+    it("los avisos del asistente abren el chat o la conexión que indican", () => {
+        expect(
+            getNotificationHref(
+                { type: "assistant_escalation", meta: { link: "/musician/assistant?id=c-1" } },
+                "musician",
+            ),
+        ).toBe("/musician/assistant?id=c-1");
+        expect(
+            getNotificationHref(
+                { type: "assistant_whatsapp_error", meta: { link: "https://otro.example/x" } },
+                "musician",
+            ),
+        ).toBe("/musician/assistant");
+    });
+
     it("routes admin_refund_approval_requested to the specific admin booking detail", () => {
         expect(
             getNotificationHref(

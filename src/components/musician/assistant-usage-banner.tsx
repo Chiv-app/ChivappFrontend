@@ -176,7 +176,7 @@ export default function AssistantUsageBanner({
             label="WhatsApp real"
             used={usage.ai_calls_used}
             limit={usage.ai_calls_limit}
-            icon="ic:baseline-whatsapp"
+            icon="mdi:whatsapp"
           />
           <UsageMeter
             label="Notas de voz"

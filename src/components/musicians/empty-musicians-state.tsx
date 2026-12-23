@@ -81,7 +81,7 @@ export default function EmptyMusiciansState({
                 Aún no hay músicos publicados
             </h3>
             <p className="text-default-500 text-sm max-w-sm text-pretty">
-                Estamos sumando artistas verificados. Vuelve pronto o
+                Estamos sumando artistas. Vuelve pronto o
                 regístrate para que te avisemos cuando haya disponibilidad.
             </p>
         </div>

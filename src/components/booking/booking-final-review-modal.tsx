@@ -13,10 +13,17 @@ import {
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import FileUploadField from "@/components/ui/file-upload-field";
+import StarRating from "@/components/booking/star-rating";
+import { formatDeadline } from "@/lib/booking-status";
 import { createFinalBookingReview } from "@/lib/bookings";
 
 type Props = {
     bookingId: string;
+    /** Hora límite para reclamar (fin del show + 24 h). */
+    claimDeadline?: string | null;
+    canClaim?: boolean;
+    /** Ya calificó: se abre directo en el reclamo. */
+    startWithClaim?: boolean;
     isOpen: boolean;
     onOpenChange: (open: boolean) => void;
     onSubmitted: (result?: {
@@ -27,6 +34,9 @@ type Props = {
 
 export default function BookingFinalReviewModal({
     bookingId,
+    claimDeadline,
+    canClaim = true,
+    startWithClaim = false,
     isOpen,
     onOpenChange,
     onSubmitted,
@@ -43,12 +53,12 @@ export default function BookingFinalReviewModal({
         void Promise.resolve().then(() => {
             setRating(5);
             setComment("");
-            setWithComplaint(false);
+            setWithComplaint(startWithClaim);
             setComplaintReason("");
             setComplaintEvidence(null);
             setIsSaving(false);
         });
-    }, [isOpen, bookingId]);
+    }, [isOpen, bookingId, startWithClaim]);
 
     async function handleSubmit(event: FormEvent) {
         event.preventDefault();
@@ -57,9 +67,8 @@ export default function BookingFinalReviewModal({
             const reason = complaintReason.trim();
             if (reason.length < 10) {
                 addToast({
-                    title: "Describe la queja",
-                    description:
-                        "La queja necesita al menos 10 caracteres. El monto lo define el admin al liquidar.",
+                    title: "Cuéntanos qué pasó",
+                    description: "Escribe al menos 10 caracteres para poder revisar tu caso.",
                     color: "warning",
                 });
                 return;
@@ -74,9 +83,9 @@ export default function BookingFinalReviewModal({
                         : {}),
                 });
                 addToast({
-                    title: "Queja registrada",
+                    title: "Reclamo enviado",
                     description:
-                        "La reserva quedó finalizada en disputa. El admin liquidará cuando ambas partes respondan.",
+                        "Tu dinero queda retenido mientras el equipo de Chivapp revisa el caso.",
                     color: "warning",
                 });
                 // Backend already completes on complaint path; refresh parent state.
@@ -84,7 +93,7 @@ export default function BookingFinalReviewModal({
                 onOpenChange(false);
             } catch (error) {
                 addToast({
-                    title: "No se pudo registrar la queja",
+                    title: "No se pudo enviar el reclamo",
                     description:
                         error instanceof Error ? error.message : "Intenta de nuevo.",
                     color: "danger",
@@ -96,25 +105,15 @@ export default function BookingFinalReviewModal({
         }
 
         const trimmed = comment.trim();
-        if (trimmed.length < 10) {
-            addToast({
-                title: "Comentario corto",
-                description: "La reseña final necesita al menos 10 caracteres.",
-                color: "warning",
-            });
-            return;
-        }
-
         setIsSaving(true);
         try {
             await createFinalBookingReview(bookingId, {
                 rating,
-                comment: trimmed,
+                comment: trimmed || undefined,
             });
             addToast({
-                title: "Reseña publicada",
-                description:
-                    "Cerrando la contratación. Chivapp pagará al artista una vez validado el cierre.",
+                title: "¡Gracias por calificar!",
+                description: "La reserva quedó cerrada.",
                 color: "success",
             });
             await onSubmitted({ mode: "review", completed: false });
@@ -154,70 +153,59 @@ export default function BookingFinalReviewModal({
                         <ModalHeader className="flex flex-col items-start gap-1 pb-2">
                             <span className="text-xl font-bold tracking-tight">
                                 {withComplaint
-                                    ? "Registrar queja del show"
-                                    : "Reseña final del show"}
+                                    ? "Reclamar por el show"
+                                    : "Calificar y cerrar"}
                             </span>
                             <span className="text-sm font-normal text-default-500">
                                 {withComplaint
-                                    ? "Describe el problema. No indiques montos: el admin los define al liquidar."
-                                    : "Antes de finalizar, cuenta cómo estuvo el evento."}
+                                    ? "Cuéntanos qué pasó. El equipo de Chivapp revisa el caso y define la devolución."
+                                    : "Tu calificación cierra la reserva y ayuda a otras personas a elegir."}
                             </span>
                         </ModalHeader>
                         <ModalBody className="gap-4 pb-2">
                             {!withComplaint ? (
                                 <>
-                                    <div className="flex flex-wrap gap-2">
-                                        {[1, 2, 3, 4, 5].map((value) => (
-                                            <Button
-                                                key={value}
-                                                type="button"
-                                                size="sm"
-                                                radius="lg"
-                                                variant={
-                                                    rating === value ? "solid" : "bordered"
-                                                }
-                                                color="warning"
-                                                onPress={() => setRating(value)}
-                                                isDisabled={isSaving}
-                                            >
-                                                {value}★
-                                            </Button>
-                                        ))}
-                                    </div>
+                                    <StarRating
+                                        value={rating}
+                                        onChange={setRating}
+                                        label="Califica el show"
+                                        isDisabled={isSaving}
+                                    />
                                     <Textarea
-                                        label="Comentario"
-                                        placeholder="Cuéntanos cómo estuvo el show (mín. 10 caracteres)"
+                                        label="Comentario (opcional)"
+                                        description="Se verá en el perfil del artista."
+                                        maxLength={2000}
                                         value={comment}
                                         onValueChange={setComment}
                                         variant="bordered"
-                                        minRows={4}
-                                        isRequired
+                                        minRows={3}
                                         isDisabled={isSaving}
                                     />
-                                    <button
-                                        type="button"
-                                        disabled={isSaving}
-                                        onClick={() => setWithComplaint(true)}
-                                        className="w-full text-left rounded-2xl border-2 border-danger/40 bg-danger/10 p-4 hover:bg-danger/15 transition-colors"
-                                    >
-                                        <div className="flex items-start gap-3">
+                                    {canClaim ? (
+                                        <button
+                                            type="button"
+                                            disabled={isSaving}
+                                            onClick={() => setWithComplaint(true)}
+                                            className="flex min-h-11 w-full items-start gap-3 rounded-2xl border border-danger/40 bg-danger/5 p-4 text-left hover:bg-danger/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                                        >
                                             <Icon
-                                                icon="material-symbols:report"
-                                                width={24}
-                                                className="text-danger shrink-0 mt-0.5"
+                                                icon="material-symbols:report-outline"
+                                                width={22}
+                                                className="mt-0.5 shrink-0 text-danger-text"
+                                                aria-hidden="true"
                                             />
-                                            <div>
-                                                <p className="font-bold text-danger">
-                                                    ¿Encontraste un problema? Registrar
-                                                    queja
-                                                </p>
-                                                <p className="text-sm text-default-600 mt-1">
-                                                    Se ocultará la reseña. La reserva
-                                                    quedará finalizada en disputa.
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </button>
+                                            <span>
+                                                <span className="block font-semibold text-danger-text">
+                                                    Tuve un problema con el show
+                                                </span>
+                                                <span className="block text-sm text-default-600">
+                                                    {claimDeadline
+                                                        ? `Puedes reclamar hasta el ${formatDeadline(claimDeadline)}`
+                                                        : "Retenemos el pago mientras revisamos tu caso."}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    ) : null}
                                 </>
                             ) : (
                                 <div className="rounded-2xl border border-danger/30 bg-danger/5 p-4 flex flex-col gap-3">
@@ -227,9 +215,9 @@ export default function BookingFinalReviewModal({
                                                 icon="material-symbols:report"
                                                 width={20}
                                             />
-                                            Queja del show
+                                            Tu reclamo
                                         </p>
-                                        <Button
+                                        {startWithClaim ? null : <Button
                                             size="sm"
                                             variant="light"
                                             onPress={() => {
@@ -239,12 +227,12 @@ export default function BookingFinalReviewModal({
                                             }}
                                             isDisabled={isSaving}
                                         >
-                                            Volver a reseña
-                                        </Button>
+                                            Volver a calificar
+                                        </Button>}
                                     </div>
                                     <Textarea
-                                        label="Motivo de la queja"
-                                        placeholder="Describe qué ocurrió (sin indicar montos)"
+                                        label="¿Qué pasó?"
+                                        placeholder="Ej. Llegaron dos horas tarde y tocaron la mitad del tiempo."
                                         value={complaintReason}
                                         onValueChange={setComplaintReason}
                                         variant="bordered"
@@ -253,16 +241,18 @@ export default function BookingFinalReviewModal({
                                         isDisabled={isSaving}
                                     />
                                     <FileUploadField
-                                        label="Evidencia (opcional)"
+                                        label="Foto o documento (opcional)"
                                         privateUpload
                                         value={complaintEvidence}
                                         onChange={setComplaintEvidence}
                                         accept="image/jpeg,image/png,image/webp,application/pdf"
                                     />
                                     <p className="text-xs text-default-500">
-                                        No indiques montos aquí. El admin fijará la
-                                        diferencia al liquidar, tras la respuesta del
-                                        músico.
+                                        Tu dinero queda retenido mientras se revisa. El
+                                        artista también podrá contar su versión.
+                                        {claimDeadline
+                                            ? ` Puedes reclamar hasta el ${formatDeadline(claimDeadline)}`
+                                            : ""}
                                     </p>
                                 </div>
                             )}
@@ -296,8 +286,8 @@ export default function BookingFinalReviewModal({
                                 }
                             >
                                 {withComplaint
-                                    ? "Enviar queja y finalizar"
-                                    : "Publicar y finalizar"}
+                                    ? "Enviar reclamo"
+                                    : "Calificar y cerrar"}
                             </Button>
                         </ModalFooter>
                     </form>

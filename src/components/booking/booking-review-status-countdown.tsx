@@ -3,10 +3,12 @@
 import { useEffect, useState } from "react";
 import { Button, Chip } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import { formatDeadline, SUPPORT_EMAIL } from "@/lib/booking-status";
 import {
     getBookingReviewGraceDeadline,
     getPeruEventEndDate,
     getRemainingCountdown,
+    parseUtcDate,
 } from "@/lib/date-utils";
 import type { BookingOut, UserRole } from "@/types/api";
 
@@ -37,18 +39,24 @@ export default function BookingReviewStatusCountdown({
         booking.event_date && booking.start_time
             ? getPeruEventEndDate(booking.event_date, booking.start_time, booking.end_time)
             : null;
-    const deadline = getBookingReviewGraceDeadline(
-        booking.event_date,
-        booking.start_time,
-        booking.end_time,
-    );
+    const deadline = booking.claim_deadline_at
+        ? parseUtcDate(booking.claim_deadline_at)
+        : getBookingReviewGraceDeadline(
+              booking.event_date,
+              booking.start_time,
+              booking.end_time,
+          );
 
     const isEventFinished = eventEnd ? now.getTime() >= eventEnd.getTime() : false;
     const countdown = isEventFinished ? getRemainingCountdown(deadline, now) : null;
     const isGraceExpired = Boolean(countdown?.expired);
     const bothReviewed = hasContractorReview && hasMusicianRecommendation;
+    const isInReview = booking.money_state === "in_review";
     const isUnlocked =
-        booking.status === "completed" || bothReviewed || isGraceExpired;
+        booking.money_state === "payout_pending" ||
+        booking.money_state === "paid_to_artist" ||
+        (isGraceExpired && !isInReview);
+    const deadlineLabel = deadline ? formatDeadline(deadline.toISOString()) : "";
 
     useEffect(() => {
         onCountdownExpiredChange?.(isGraceExpired);
@@ -61,15 +69,6 @@ export default function BookingReviewStatusCountdown({
         }, 1000);
         return () => window.clearInterval(timer);
     }, [bothReviewed, booking.status]);
-
-    const missingLabel =
-        !hasContractorReview && !hasMusicianRecommendation
-            ? "Faltan las reseñas del contratista y del músico"
-            : !hasContractorReview
-              ? "Falta la reseña final del contratista"
-              : !hasMusicianRecommendation
-                ? "Falta la reseña/recomendación del músico"
-                : "Ambas reseñas fueron registradas";
 
     return (
         <div
@@ -106,11 +105,15 @@ export default function BookingReviewStatusCountdown({
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-base font-bold text-foreground">
-                                {isUnlocked
-                                    ? "Cobro del artista desbloqueado"
-                                    : isEventFinished
-                                      ? "Contador para reseñas y desbloqueo de cobro (24 h)"
-                                      : "Estado de reseñas para cierre y cobro"}
+                                {isInReview
+                                    ? "Caso en revisión"
+                                    : isUnlocked
+                                      ? booking.money_state === "paid_to_artist"
+                                          ? "Pagado al artista"
+                                          : "El plazo para reclamar terminó"
+                                      : isEventFinished
+                                        ? "Plazo del cliente para calificar o reclamar"
+                                        : "Calificaciones y pago"}
                             </h3>
                             <Chip
                                 size="sm"
@@ -133,20 +136,24 @@ export default function BookingReviewStatusCountdown({
                             </Chip>
                         </div>
                         <p className="text-xs sm:text-sm text-default-600 mt-1">
-                            {bothReviewed
-                                ? "Tanto el contratista como el músico registraron su reseña. El cobro para el artista está habilitado."
+                            {isInReview
+                                ? "El dinero sigue retenido mientras el equipo de Chivapp revisa el caso."
                                 : isUnlocked
-                                  ? `El cobro al músico ya se desbloqueó tras cumplirse las 24 h del show. (${missingLabel}: aún se puede registrar por única vez).`
+                                  ? booking.money_state === "paid_to_artist"
+                                      ? "Chivapp ya transfirió la tarifa al artista."
+                                      : role === "musician"
+                                        ? "Tu pago ya se puede transferir. Las calificaciones que falten todavía se pueden registrar."
+                                        : `El pago ya se puede transferir al artista. Si necesitas ayuda, escríbenos a ${SUPPORT_EMAIL}.`
                                   : isEventFinished
                                     ? role === "musician"
-                                        ? `${missingLabel}. Si ambos califican antes de que termine el reloj, tu cobro se habilita al instante; de lo contrario, se desbloqueará automáticamente al llegar a 00:00:00.`
-                                        : `${missingLabel}. Si ambos califican ahora, el pago al artista se libera de inmediato; si falta alguna reseña, se desbloqueará automáticamente cuando el reloj llegue a 00:00:00.`
-                                    : "Cuando finalice el horario del show se activará el reloj de 24 horas para calificar y liberar el cobro al artista."}
+                                        ? `Tu pago se habilita cuando el cliente califica conforme o cuando vence el plazo, el ${deadlineLabel}.`
+                                        : `Tienes hasta el ${deadlineLabel}. Si todo salió bien, al calificar se habilita el pago al artista.`
+                                    : "Cuando termine el show, el cliente tiene 24 horas para calificar o reclamar antes de que se pague al artista."}
                         </p>
                     </div>
                 </div>
 
-                {isEventFinished && !isUnlocked && countdown ? (
+                {isEventFinished && !isUnlocked && !isInReview && countdown ? (
                     <div
                         aria-live="polite"
                         className="flex items-center gap-3 rounded-2xl border border-warning/40 bg-content1 px-4 py-3 shrink-0 self-start lg:self-center shadow-soft"
@@ -158,7 +165,7 @@ export default function BookingReviewStatusCountdown({
                         />
                         <div>
                             <p className="text-[11px] font-semibold uppercase tracking-wider text-default-500">
-                                Desbloqueo automático en
+                                El plazo vence en
                             </p>
                             <p className="text-xl font-bold font-mono tabular-nums text-foreground leading-tight">
                                 {countdown.clock}
@@ -175,9 +182,7 @@ export default function BookingReviewStatusCountdown({
                             <Icon icon="material-symbols:verified-outline" width={18} />
                         }
                     >
-                        {bothReviewed
-                            ? "Desbloqueado por reseñas"
-                            : "Desbloqueado (plazo 24 h cumplido)"}
+                        {booking.money_state === "paid_to_artist" ? "Pagado" : "Listo para pagar"}
                     </Chip>
                 ) : null}
             </div>
@@ -207,7 +212,7 @@ export default function BookingReviewStatusCountdown({
                         />
                         <div className="min-w-0">
                             <p className="text-sm font-semibold text-foreground">
-                                Reseña del contratista
+                                Calificación del cliente
                             </p>
                             <p className="text-xs text-default-500 truncate">
                                 {hasContractorReview
@@ -267,7 +272,7 @@ export default function BookingReviewStatusCountdown({
                         />
                         <div className="min-w-0">
                             <p className="text-sm font-semibold text-foreground">
-                                Reseña del músico
+                                Calificación del músico
                             </p>
                             <p className="text-xs text-default-500 truncate">
                                 {isLoadingMusicianRecommendation

@@ -1,7 +1,9 @@
 "use client";
 
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
-import { FormEvent, useCallback, useEffect, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
     Button,
     Card,
@@ -29,18 +31,18 @@ import {
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
+import AdminPayoutQueue from "@/components/admin/admin-payout-queue";
+import AdminRefundQueue, { RefundTransferModal, type RefundTransferTarget } from "@/components/admin/admin-refund-queue";
+import MusicianPayoutAccount from "@/components/admin/musician-payout-account";
 import FileUploadField from "@/components/ui/file-upload-field";
-import { formatDateTime } from "@/lib/date-utils";
+import { formatDateTime, formatPeruDate } from "@/lib/date-utils";
 import {
     getAdminPaymentInstructions,
     getAdminPayments,
     getAdminPayoutRequests,
     getAdminSettlements,
-    getAdminSettlementsExportUrl,
-    processAdminPayoutRequest,
-    refundAdminPayment,
+    getAdminTodo,
     rejectAdminPayoutRequest,
-    sendAdminRefundTransfer,
     settleAdminBooking,
     updateAdminPaymentInstructions,
 } from "@/lib/admin";
@@ -55,15 +57,16 @@ import type {
     AdminPaymentOut,
     AdminPayoutRequestOut,
     AdminSettlementOut,
+    AdminTodoKind,
     PlatformPaymentInstructions,
 } from "@/types/api";
 
 
 const STATUS_FILTERS = [
     { key: "all", label: "Todos" },
-    { key: "initiated", label: "Iniciados" },
+    { key: "initiated", label: "Sin confirmar" },
     { key: "retained", label: "Retenidos" },
-    { key: "released", label: "Liberados" },
+    { key: "released", label: "Pagados al músico" },
     { key: "failed", label: "Fallidos" },
     { key: "rejected", label: "Rechazados" },
     { key: "refunded", label: "Reembolsados" },
@@ -83,8 +86,8 @@ const STATUS_COLOR: Record<
 
 const REFUND_STATUS_LABELS: Record<string, string> = {
     none: "Sin devolución",
-    awaiting_transfer: "Espera transferencia admin",
-    awaiting_validation: "Espera validación contratista",
+    awaiting_transfer: "Falta transferirla",
+    awaiting_validation: "Falta que el cliente confirme",
     processing: "En proceso",
     completed: "Devolución confirmada",
     rejected: "Comprobante rechazado",
@@ -92,19 +95,81 @@ const REFUND_STATUS_LABELS: Record<string, string> = {
 };
 
 const SETTLEMENT_LABEL: Record<string, string> = {
-    payable: "Por desembolsar",
-    awaiting_reviews: "Sin reseñas (evento culminado)",
-    needs_attention: "Requiere atención (reintentar)",
-    disputed: "Queja abierta (el músico aún no responde)",
-    awaiting_admin: "Disputa por liquidar",
-    refund_pending_transfer: "Devolver al contratista",
-    refund_pending_validation: "Espera validación contratista",
-    settled: "Liquidado",
+    payable: "Por pagar",
+    awaiting_reviews: "En plazo de reclamo",
+    needs_attention: "Requiere atención",
+    disputed: "Queja abierta",
+    awaiting_admin: "Queja por resolver",
+    refund_review: "Reembolso en revisión",
+    refund_pending_transfer: "Reembolso por transferir",
+    refund_pending_validation: "Falta que el cliente confirme",
+    settled: "Pagado",
 };
+
+const PAYOUT_STATUS: Record<string, { label: string; color: "warning" | "success" | "danger" | "default" }> = {
+    pending: { label: "Pendiente", color: "warning" },
+    processed: { label: "Pagado", color: "success" },
+    rejected: { label: "Rechazado", color: "danger" },
+    closed: { label: "Cerrado", color: "default" },
+};
+
+const TREASURY_TABS = [
+    "payables",
+    "refunds",
+    "settlements",
+    "payouts",
+    "history",
+    "settings",
+] as const;
+
+function shortDate(value: string | null | undefined): string {
+    return formatPeruDate(value, {
+        timeZone: "America/Lima",
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+}
+
+/** Con queja, el reparto lo decide el admin; el resto se paga en «Por pagar». */
+function needsSettlement(item: AdminSettlementOut): boolean {
+    return (
+        item.complaint != null &&
+        ["awaiting_admin", "needs_attention", "disputed"].includes(item.settlement_state)
+    );
+}
 
 const PAGE_SIZE = 100;
 
 export default function AdminPaymentsPage() {
+    return (
+        <Suspense
+            fallback={
+                <div className="h-64 rounded-4xl bg-content1 border border-default-200 animate-pulse" />
+            }
+        >
+            <AdminPaymentsContent />
+        </Suspense>
+    );
+}
+
+function AdminPaymentsContent() {
+    const router = useRouter();
+    const searchParams = useSearchParams();
+    const tabParam = searchParams.get("tab") ?? "";
+    const activeTreasuryTab: string = (TREASURY_TABS as readonly string[]).includes(tabParam)
+        ? tabParam
+        : "payables";
+    const focusMusicianId = searchParams.get("musician");
+    const focusBookingId = searchParams.get("booking");
+    const goToTab = useCallback(
+        (tab: string, extra = "") => {
+            router.replace(`/admin/payments?tab=${tab}${extra}`, { scroll: false });
+        },
+        [router],
+    );
+    const [counts, setCounts] = useState<Partial<Record<AdminTodoKind, number>>>({});
+    const [showAllSettlements, setShowAllSettlements] = useState(false);
     const [payments, setPayments] = useState<AdminPaymentOut[]>([]);
     const [settlements, setSettlements] = useState<AdminSettlementOut[]>([]);
     const [payoutRequests, setPayoutRequests] = useState<AdminPayoutRequestOut[]>([]);
@@ -122,7 +187,6 @@ export default function AdminPaymentsPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [processingPayoutId, setProcessingPayoutId] = useState<string | null>(null);
     const [payoutActionNotes, setPayoutActionNotes] = useState("");
-    const [activeTreasuryTab, setActiveTreasuryTab] = useState<string>("payouts");
     const [savingInstructions, setSavingInstructions] = useState(false);
     const [phoneNumber, setPhoneNumber] = useState("");
     const [phoneLabel, setPhoneLabel] = useState("Yape / Plin");
@@ -137,160 +201,20 @@ export default function AdminPaymentsPage() {
     const [payoutReference, setPayoutReference] = useState("");
     const [payoutEvidenceUrl, setPayoutEvidenceUrl] = useState<string | null>(null);
     const [settling, setSettling] = useState(false);
-    const [refundTarget, setRefundTarget] = useState<AdminSettlementOut | null>(null);
-    const [flaggedRefundTarget, setFlaggedRefundTarget] = useState<AdminPaymentOut | null>(null);
-    const [flaggedRefundReference, setFlaggedRefundReference] = useState("");
-    const [isRefundingFlagged, setIsRefundingFlagged] = useState(false);
-    const [refundEvidence, setRefundEvidence] = useState<string | null>(null);
-    const [refundNotes, setRefundNotes] = useState("");
-    const [sendingRefund, setSendingRefund] = useState(false);
+    const [refundTarget, setRefundTarget] = useState<RefundTransferTarget | null>(null);
     const [payoutActionConfirm, setPayoutActionConfirm] = useState<{
         id: string;
-        action: "process" | "reject";
         musicianName: string;
         amount: number;
     } | null>(null);
 
-    function renderMusicianPayoutCard(payout?: AdminSettlementOut["musician_payout_info"]) {
-        if (!payout || !payout.payout_method) {
-            return (
-                <div className="rounded-xl border border-warning/30 bg-warning/5 p-3 text-xs text-warning-700 flex items-center gap-2">
-                    <Icon icon="material-symbols:warning" className="text-base shrink-0" />
-                    <span>El músico aún no ha configurado sus datos de desembolso en su perfil.</span>
-                </div>
-            );
-        }
-
-        const copyToClipboard = (text: string, label: string) => {
-            navigator.clipboard.writeText(text);
-            addToast({ title: `${label} copiado al portapapeles`, color: "success" });
-        };
-
-        if (payout.payout_method === "bank_transfer") {
-            return (
-                <div className="rounded-xl border border-default-200 bg-content2/40 p-3 text-xs space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Icon icon="material-symbols:account-balance" className="text-primary text-sm" />
-                            {payout.payout_bank_name || "Transferencia Bancaria"}
-                        </span>
-                        <Chip size="sm" variant="flat" color="primary">Banco / CCI</Chip>
-                    </div>
-                    {payout.payout_account_number && (
-                        <div className="flex items-center justify-between bg-content1 px-2.5 py-1 rounded-lg border border-default-200">
-                            <span className="text-default-700 font-mono text-xs">Cta: {payout.payout_account_number}</span>
-                            <Button
-                                size="sm"
-                                variant="light"
-                                isIconOnly
-                                aria-label="Copiar número de cuenta"
-                                className="h-6 w-6 min-w-6 text-default-500"
-                                onPress={() => copyToClipboard(payout.payout_account_number!, "Número de cuenta")}
-                            >
-                                <Icon icon="material-symbols:content-copy" className="text-xs" />
-                            </Button>
-                        </div>
-                    )}
-                    {payout.payout_cci && (
-                        <div className="flex items-center justify-between bg-content1 px-2.5 py-1 rounded-lg border border-default-200">
-                            <span className="text-default-700 font-mono text-xs">CCI: {payout.payout_cci}</span>
-                            <Button
-                                size="sm"
-                                variant="light"
-                                isIconOnly
-                                aria-label="Copiar CCI"
-                                className="h-6 w-6 min-w-6 text-default-500"
-                                onPress={() => copyToClipboard(payout.payout_cci!, "CCI")}
-                            >
-                                <Icon icon="material-symbols:content-copy" className="text-xs" />
-                            </Button>
-                        </div>
-                    )}
-                    {(payout.payout_beneficiary_name || payout.payout_beneficiary_document) && (
-                        <p className="text-default-500 pt-0.5">
-                            Titular: <span className="text-foreground font-medium">{payout.payout_beneficiary_name || "—"}</span>
-                            {payout.payout_beneficiary_document ? ` (${payout.payout_beneficiary_document})` : ""}
-                        </p>
-                    )}
-                </div>
-            );
-        }
-
-        if (payout.payout_method === "yape_plin") {
-            return (
-                <div className="rounded-xl border border-default-200 bg-content2/40 p-3 text-xs space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Icon icon="material-symbols:smartphone" className="text-secondary text-sm" />
-                            Yape / Plin
-                        </span>
-                        <Chip size="sm" variant="flat" color="secondary">Billetera móvil</Chip>
-                    </div>
-                    {payout.payout_phone && (
-                        <div className="flex items-center justify-between bg-content1 px-2.5 py-1.5 rounded-lg border border-default-200">
-                            <span className="text-foreground font-mono font-bold text-sm">{payout.payout_phone}</span>
-                            <Button
-                                size="sm"
-                                variant="light"
-                                isIconOnly
-                                aria-label="Copiar teléfono"
-                                className="h-6 w-6 min-w-6 text-default-500"
-                                onPress={() => copyToClipboard(payout.payout_phone!, "Teléfono")}
-                            >
-                                <Icon icon="material-symbols:content-copy" className="text-xs" />
-                            </Button>
-                        </div>
-                    )}
-                    {(payout.payout_beneficiary_name || payout.payout_beneficiary_document) && (
-                        <p className="text-default-500 pt-0.5">
-                            Titular: <span className="text-foreground font-medium">{payout.payout_beneficiary_name || "—"}</span>
-                            {payout.payout_beneficiary_document ? ` (${payout.payout_beneficiary_document})` : ""}
-                        </p>
-                    )}
-                </div>
-            );
-        }
-
-        if (payout.payout_method === "mercadopago") {
-            return (
-                <div className="rounded-xl border border-default-200 bg-content2/40 p-3 text-xs space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="font-semibold text-foreground flex items-center gap-1.5">
-                            <Icon icon="material-symbols:credit-card" className="text-primary text-sm" />
-                            Mercado Pago
-                        </span>
-                        <Chip size="sm" variant="flat" color="primary">MP</Chip>
-                    </div>
-                    {payout.payout_mp_email && (
-                        <div className="flex items-center justify-between bg-content1 px-2.5 py-1 rounded-lg border border-default-200">
-                            <span className="text-default-700 font-mono text-xs">{payout.payout_mp_email}</span>
-                            <Button
-                                size="sm"
-                                variant="light"
-                                isIconOnly
-                                aria-label="Copiar correo de Mercado Pago"
-                                className="h-6 w-6 min-w-6 text-default-500"
-                                onPress={() => copyToClipboard(payout.payout_mp_email!, "Email Mercado Pago")}
-                            >
-                                <Icon icon="material-symbols:content-copy" className="text-xs" />
-                            </Button>
-                        </div>
-                    )}
-                    {payout.payout_beneficiary_name && (
-                        <p className="text-default-500 pt-0.5">
-                            Titular: <span className="text-foreground font-medium">{payout.payout_beneficiary_name}</span>
-                        </p>
-                    )}
-                </div>
-            );
-        }
-
-        return null;
-    }
-
     const load = useCallback(async () => {
         setLoading(true);
         setLoadError(null);
+        // Solo alimenta los contadores de las pestañas: si falla, cada sección muestra su propio error.
+        getAdminTodo()
+            .then((todo) => setCounts(todo.counts))
+            .catch(() => setCounts({}));
         try {
             const [paymentRes, settlementRes, payoutRes] = await Promise.allSettled([
                 getAdminPayments({
@@ -336,7 +260,7 @@ export default function AdminPaymentsPage() {
                 errors.push(
                     payoutRes.reason instanceof Error
                         ? `Retiros: ${payoutRes.reason.message}`
-                        : "No se pudieron cargar las solicitudes de retiro.",
+                        : "No se pudieron cargar los retiros.",
                 );
             }
 
@@ -344,7 +268,7 @@ export default function AdminPaymentsPage() {
                 const msg = errors.join(" · ");
                 setLoadError(msg);
                 addToast({
-                    title: "Carga parcial de tesorería",
+                    title: "Faltó cargar una parte",
                     description: msg,
                     color: "danger",
                 });
@@ -385,7 +309,7 @@ export default function AdminPaymentsPage() {
             setHasMorePayouts(data.length === PAGE_SIZE);
         } catch (err) {
             addToast({
-                title: "No se pudieron cargar más solicitudes de retiro",
+                title: "No se pudieron cargar más retiros",
                 description: err instanceof Error ? err.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -415,34 +339,17 @@ export default function AdminPaymentsPage() {
         }
     }
 
-    async function handleProcessPayoutRequest(requestId: string, notes?: string | null) {
+    async function handleRejectPayoutRequest(requestId: string, notes: string) {
         setProcessingPayoutId(requestId);
         try {
-            await processAdminPayoutRequest(requestId, { notes: notes || null });
+            await rejectAdminPayoutRequest(requestId, { notes });
             addToast({
-                title: "Solicitud de retiro procesada",
-                color: "success",
-            });
-            await load();
-        } catch (error) {
-            addToast({
-                title: "No se pudo procesar la solicitud",
-                description: error instanceof Error ? error.message : "Intenta de nuevo.",
-                color: "danger",
-            });
-        } finally {
-            setProcessingPayoutId(null);
-        }
-    }
-
-    async function handleRejectPayoutRequest(requestId: string, notes?: string | null) {
-        setProcessingPayoutId(requestId);
-        try {
-            await rejectAdminPayoutRequest(requestId, { notes: notes || null });
-            addToast({
-                title: "Solicitud de retiro rechazada",
+                title: "Retiro rechazado",
+                description: "El músico verá el motivo en sus ingresos.",
                 color: "warning",
             });
+            setPayoutActionConfirm(null);
+            setPayoutActionNotes("");
             await load();
         } catch (error) {
             addToast({
@@ -488,6 +395,13 @@ export default function AdminPaymentsPage() {
         }, 0);
         return () => window.clearTimeout(t);
     }, [loadInstructions]);
+
+    useEffect(() => {
+        if (activeTreasuryTab !== "settlements" || !focusBookingId || settlements.length === 0) return;
+        document
+            .getElementById(`settlement-${focusBookingId}`)
+            ?.scrollIntoView({ block: "center" });
+    }, [activeTreasuryTab, focusBookingId, settlements]);
 
     async function saveInstructions(event: FormEvent) {
         event.preventDefault();
@@ -548,13 +462,8 @@ export default function AdminPaymentsPage() {
 
     function openSettle(item: AdminSettlementOut) {
         setSettleTarget(item);
-        if (item.complaint) {
-            setMusicianAmount("");
-            setContractorRefund("");
-        } else {
-            setMusicianAmount(String(item.retained_total));
-            setContractorRefund("0");
-        }
+        setMusicianAmount("");
+        setContractorRefund("");
         setSettleNotes(item.payout_notes || "");
         setPayoutReference(item.payout_reference || "");
         setPayoutEvidenceUrl(item.payout_evidence_url || null);
@@ -564,8 +473,13 @@ export default function AdminPaymentsPage() {
         if (!settleTarget) return;
         const musician = Number(musicianAmount);
         const refund = Number(contractorRefund);
-        if (Number.isNaN(musician) || Number.isNaN(refund)) {
-            addToast({ title: "Montos inválidos", color: "warning" });
+        if (
+            musicianAmount.trim() === "" ||
+            contractorRefund.trim() === "" ||
+            Number.isNaN(musician) ||
+            Number.isNaN(refund)
+        ) {
+            addToast({ title: "Escribe los dos montos", color: "warning" });
             return;
         }
         setSettling(true);
@@ -577,12 +491,19 @@ export default function AdminPaymentsPage() {
                 payout_reference: payoutReference.trim() || null,
                 payout_evidence_url: payoutEvidenceUrl || null,
             });
-            addToast({ title: "Liquidación y desembolso registrados", color: "success" });
+            addToast({
+                title: "Queja resuelta",
+                description:
+                    refund > 0
+                        ? "Falta transferir el reembolso al cliente. Está en Reembolsos."
+                        : undefined,
+                color: "success",
+            });
             setSettleTarget(null);
             await load();
         } catch (error) {
             addToast({
-                title: "No se pudo liquidar",
+                title: "No se pudo resolver la queja",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -593,57 +514,35 @@ export default function AdminPaymentsPage() {
 
 
     function openRefundTransfer(item: AdminSettlementOut) {
-        setRefundTarget(item);
-        setRefundEvidence(null);
-        setRefundNotes("");
+        setRefundTarget({
+            kind: "complaint_transfer",
+            booking_id: item.booking_id,
+            payment_id: null,
+            amount: Number(item.complaint?.admin_contractor_refund ?? 0),
+            contractor_name: item.contractor_name,
+        });
     }
 
-    async function handleRefundTransfer() {
-        if (!refundTarget) return;
-        if (!refundEvidence) {
-            addToast({
-                title: "Falta el comprobante",
-                description: "Adjunta la evidencia de la transferencia al contratista.",
-                color: "warning",
-            });
-            return;
-        }
-        setSendingRefund(true);
-        try {
-            await sendAdminRefundTransfer(refundTarget.booking_id, {
-                evidence_url: refundEvidence,
-                notes: refundNotes.trim() || null,
-            });
-            addToast({
-                title: "Devolución registrada",
-                description: "El contratista fue notificado para validar el comprobante.",
-                color: "success",
-            });
-            setRefundTarget(null);
-            await load();
-        } catch (error) {
-            addToast({
-                title: "No se pudo registrar la devolución",
-                description: error instanceof Error ? error.message : "Intenta de nuevo.",
-                color: "danger",
-            });
-        } finally {
-            setSendingRefund(false);
-        }
-    }
-
-    const actionable = settlements.filter((s) =>
-        ["payable", "awaiting_admin", "refund_pending_transfer"].includes(
-            s.settlement_state,
-        ),
-    );
+    const withComplaint = settlements.filter((item) => item.complaint != null);
+    const focusMissing =
+        focusBookingId != null &&
+        !loading &&
+        !settlements.some((item) => item.booking_id === focusBookingId);
+    // Un enlace a una reserva concreta la muestra aunque no tenga queja.
+    const listAll =
+        showAllSettlements ||
+        settlements.some((item) => item.booking_id === focusBookingId && !item.complaint);
+    const visibleSettlements = listAll ? settlements : withComplaint;
+    const payableCount = counts.musician_payout ?? 0;
+    const refundCount = (counts.refund_transfer ?? 0) + (counts.refund_approval ?? 0);
+    const complaintCount = counts.complaint ?? 0;
     const pendingPayoutRequests = payoutRequests.filter((r) => r.status === "pending");
 
     return (
         <div className="flex flex-col gap-6">
             <AdminPageHeader
-                title="Tesorería y pagos"
-                description="Configura la cuenta de cobro, liquida deudas a músicos y consulta el historial de pagos. Para validar o rechazar el comprobante de una reserva, entra a su detalle en Reservas."
+                title="Pagos"
+                description="Paga a los músicos, transfiere reembolsos, resuelve quejas y consulta el historial."
             />
 
             {loadError ? (
@@ -661,24 +560,40 @@ export default function AdminPaymentsPage() {
             ) : null}
 
             <Tabs
-                aria-label="Secciones de tesorería"
+                aria-label="Secciones de pagos"
                 selectedKey={activeTreasuryTab}
-                onSelectionChange={(key) => setActiveTreasuryTab(String(key))}
+                onSelectionChange={(key) => {
+                    if (String(key) !== activeTreasuryTab) goToTab(String(key));
+                }}
                 color="primary"
                 variant="underlined"
                 classNames={{
-                    tabList: "flex-wrap gap-2 sm:gap-4 border-b border-default-200 w-full",
-                    tab: "font-semibold min-h-11",
+                    base: "w-full",
+                    tabList: "w-full gap-1 overflow-x-auto border-b border-default-200 sm:gap-3",
+                    tab: "w-auto shrink-0 font-semibold min-h-11",
                 }}
             >
                 <Tab
-                    key="payouts"
+                    key="payables"
                     title={
                         <div className="flex items-center gap-2">
-                            <span>Solicitudes de retiro</span>
-                            {pendingPayoutRequests.length > 0 ? (
+                            <span>Por pagar</span>
+                            {payableCount > 0 ? (
                                 <Chip size="sm" color="warning" variant="flat">
-                                    {pendingPayoutRequests.length}
+                                    {payableCount}
+                                </Chip>
+                            ) : null}
+                        </div>
+                    }
+                />
+                <Tab
+                    key="refunds"
+                    title={
+                        <div className="flex items-center gap-2">
+                            <span>Reembolsos</span>
+                            {refundCount > 0 ? (
+                                <Chip size="sm" color="warning" variant="flat">
+                                    {refundCount}
                                 </Chip>
                             ) : null}
                         </div>
@@ -688,26 +603,41 @@ export default function AdminPaymentsPage() {
                     key="settlements"
                     title={
                         <div className="flex items-center gap-2">
-                            <span>Liquidaciones</span>
-                            <Chip size="sm" variant="flat">
-                                {settlements.length}
-                            </Chip>
+                            <span>Quejas y liquidaciones</span>
+                            {complaintCount > 0 ? (
+                                <Chip size="sm" color="warning" variant="flat">
+                                    {complaintCount}
+                                </Chip>
+                            ) : null}
                         </div>
                     }
                 />
                 <Tab
-                    key="history"
+                    key="payouts"
                     title={
                         <div className="flex items-center gap-2">
-                            <span>Historial de pagos</span>
-                            <Chip size="sm" variant="flat">
-                                {payments.length}
-                            </Chip>
+                            <span>Retiros</span>
+                            {pendingPayoutRequests.length > 0 ? (
+                                <Chip size="sm" color="warning" variant="flat">
+                                    {pendingPayoutRequests.length}
+                                </Chip>
+                            ) : null}
                         </div>
                     }
                 />
+                <Tab key="history" title="Historial de cobros" />
                 <Tab key="settings" title="Cuenta de cobro y comisión" />
             </Tabs>
+
+            {activeTreasuryTab === "payables" ? (
+                <AdminPayoutQueue
+                    focusMusicianId={focusMusicianId}
+                    onChanged={load}
+                    onOpenComplaint={(bookingId) => goToTab("settlements", `&booking=${bookingId}`)}
+                />
+            ) : null}
+
+            {activeTreasuryTab === "refunds" ? <AdminRefundQueue onChanged={load} /> : null}
 
             {activeTreasuryTab === "settings" ? (
             <Card className="border border-default-200 shadow-soft">
@@ -728,7 +658,7 @@ export default function AdminPaymentsPage() {
                                 onValueChange={setPhoneNumber}
                                 variant="bordered"
                                 isRequired
-                                description="Obligatorio para que los contratistas puedan copiarlo."
+                                description="Obligatorio para que los clientes puedan copiarlo."
                             />
                             <Input
                                 label="Etiqueta"
@@ -751,7 +681,7 @@ export default function AdminPaymentsPage() {
                                 value={feePercent}
                                 onValueChange={setFeePercent}
                                 variant="bordered"
-                                description="Se suma al precio del músico. Solo la paga el contratista; el músico recibe su precio íntegro."
+                                description="Se suma al precio del músico. La paga el cliente; el músico recibe su precio completo."
                             />
                         </div>
                         <Textarea
@@ -792,9 +722,9 @@ export default function AdminPaymentsPage() {
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 className="text-lg font-bold">Solicitudes de retiro de músicos</h2>
+                        <h2 className="text-lg font-bold">Retiros</h2>
                         <p className="text-sm text-default-500">
-                            Solicitudes enviadas por músicos para el desembolso de sus eventos culminados.
+                            Lo que los músicos pidieron y lo que ya les pagaste, con su número de operación.
                         </p>
                     </div>
                     <Chip color={pendingPayoutRequests.length > 0 ? "warning" : "default"} variant="flat">
@@ -808,8 +738,8 @@ export default function AdminPaymentsPage() {
                             {loading
                                 ? "Cargando…"
                                 : loadError
-                                  ? "No se pudieron cargar las solicitudes de retiro."
-                                  : "No hay solicitudes de retiro registradas."}
+                                  ? "No se pudieron cargar los retiros."
+                                  : "Todavía no hay retiros."}
                         </CardBody>
                     </Card>
                 ) : (
@@ -826,19 +756,9 @@ export default function AdminPaymentsPage() {
                                                 <Chip
                                                     size="sm"
                                                     variant="flat"
-                                                    color={
-                                                        req.status === "pending"
-                                                            ? "warning"
-                                                            : req.status === "processed"
-                                                              ? "success"
-                                                              : "danger"
-                                                    }
+                                                    color={PAYOUT_STATUS[req.status]?.color ?? "default"}
                                                 >
-                                                    {req.status === "pending"
-                                                        ? "Pendiente"
-                                                        : req.status === "processed"
-                                                          ? "Procesado"
-                                                          : "Rechazado"}
+                                                    {PAYOUT_STATUS[req.status]?.label ?? "Cerrado"}
                                                 </Chip>
                                             </div>
                                             {req.musician_email ? (
@@ -847,9 +767,9 @@ export default function AdminPaymentsPage() {
                                                 </p>
                                             ) : null}
                                             <p className="text-xs text-default-500 mt-1">
-                                                Solicitado: {formatDateTime(req.created_at)}
+                                                {formatDateTime(req.created_at)}
                                                 {req.processed_at
-                                                    ? ` · Procesado: ${formatDateTime(req.processed_at)}`
+                                                    ? ` · ${PAYOUT_STATUS[req.status]?.label ?? "Cerrado"}: ${formatDateTime(req.processed_at)}`
                                                     : ""}
                                             </p>
                                         </div>
@@ -857,54 +777,81 @@ export default function AdminPaymentsPage() {
                                             <p className="text-xl font-bold">
                                                 {formatCurrency(Number(req.amount))}
                                             </p>
-                                            <p className="text-xs text-default-500">monto solicitado</p>
+                                            {req.payout_reference &&
+                                            !req.payout_reference.startsWith("payout_request:") ? (
+                                                <p className="text-xs text-default-500">
+                                                    Operación {req.payout_reference}
+                                                </p>
+                                            ) : null}
                                         </div>
                                     </div>
 
-                                    {renderMusicianPayoutCard(req.musician_payout_info)}
+                                    {req.status === "pending" ? (
+                                        <MusicianPayoutAccount payout={req.musician_payout_info} />
+                                    ) : req.destination ? (
+                                        <p className="text-sm">
+                                            <span className="text-default-500">Destino: </span>
+                                            {req.destination}
+                                        </p>
+                                    ) : null}
+                                    {req.payout_evidence_url ? (
+                                        <HeroLink
+                                            href={
+                                                resolveUploadUrl(req.payout_evidence_url) ||
+                                                req.payout_evidence_url
+                                            }
+                                            isExternal
+                                            showAnchorIcon
+                                            size="sm"
+                                        >
+                                            Ver comprobante
+                                        </HeroLink>
+                                    ) : null}
+                                    {req.rejection_reason ? (
+                                        <p className="text-sm">
+                                            <span className="text-default-500">Motivo: </span>
+                                            {req.rejection_reason}
+                                        </p>
+                                    ) : null}
 
                                     {req.notes ? (
-                                        <p className="text-xs text-default-600 bg-default-100/70 rounded-lg px-3 py-2">
-                                            <span className="font-semibold">Nota: </span>
-                                            {req.notes}
-                                        </p>
+                                        <details className="text-xs text-default-600">
+                                            <summary className="flex min-h-11 cursor-pointer items-center">
+                                                Registro interno
+                                            </summary>
+                                            <p className="break-all rounded-lg bg-default-100/70 px-3 py-2">
+                                                {req.notes}
+                                            </p>
+                                        </details>
                                     ) : null}
 
                                     {req.status === "pending" ? (
                                         <div className="flex flex-wrap items-center gap-2 pt-1">
                                             <Button
-                                                size="sm"
-                                                color="success"
-                                                className="font-semibold"
-                                                isLoading={processingPayoutId === req.id}
-                                                onPress={() => {
-                                                    setPayoutActionNotes("");
-                                                    setPayoutActionConfirm({
-                                                        id: req.id,
-                                                        action: "process",
-                                                        musicianName: req.musician_name || "Músico",
-                                                        amount: Number(req.amount),
-                                                    });
-                                                }}
+                                                color="primary"
+                                                radius="lg"
+                                                className="min-h-11 font-semibold"
+                                                onPress={() =>
+                                                    goToTab("payables", `&musician=${req.musician_id}`)
+                                                }
                                             >
-                                                Marcar procesado
+                                                Pagar en «Por pagar»
                                             </Button>
                                             <Button
-                                                size="sm"
                                                 color="danger"
                                                 variant="flat"
-                                                isLoading={processingPayoutId === req.id}
+                                                radius="lg"
+                                                className="min-h-11"
                                                 onPress={() => {
                                                     setPayoutActionNotes("");
                                                     setPayoutActionConfirm({
                                                         id: req.id,
-                                                        action: "reject",
                                                         musicianName: req.musician_name || "Músico",
                                                         amount: Number(req.amount),
                                                     });
                                                 }}
                                             >
-                                                Rechazar solicitud
+                                                Rechazar
                                             </Button>
                                         </div>
                                     ) : null}
@@ -923,7 +870,7 @@ export default function AdminPaymentsPage() {
                             isLoading={loadingMorePayouts}
                             onPress={loadMorePayouts}
                         >
-                            Cargar más solicitudes de retiro ({payoutRequests.length} mostradas)
+                            Cargar más retiros ({payoutRequests.length} mostradas)
                         </Button>
                     </div>
                 ) : null}
@@ -934,43 +881,72 @@ export default function AdminPaymentsPage() {
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 className="text-lg font-bold">Cola de liquidaciones</h2>
+                        <h2 className="text-lg font-bold">Quejas y liquidaciones</h2>
                         <p className="text-sm text-default-500">
-                            Shows finalizados con fondos retenidos. El monto de ajuste lo
-                            defines tú tras las respuestas.
+                            Aquí decides cómo se reparte el dinero de un show con queja. Los shows
+                            sin queja se pagan en «Por pagar».
                         </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Qué mostrar">
                         <Button
-                            as="a"
-                            href={getAdminSettlementsExportUrl()}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            size="sm"
-                            variant="flat"
-                            color="default"
-                            startContent={<Icon icon="material-symbols:download" className="text-base" />}
+                            className="min-h-11"
+                            radius="full"
+                            color={listAll ? "default" : "primary"}
+                            variant={listAll ? "flat" : "solid"}
+                            aria-pressed={!listAll}
+                            onPress={() => {
+                                setShowAllSettlements(false);
+                                goToTab("settlements");
+                            }}
                         >
-                            Exportar CSV para pagos
+                            Con queja ({withComplaint.length})
                         </Button>
-                        <Chip color="warning" variant="flat">
-                            {actionable.length} pendientes
-                        </Chip>
+                        <Button
+                            className="min-h-11"
+                            radius="full"
+                            color={listAll ? "primary" : "default"}
+                            variant={listAll ? "solid" : "flat"}
+                            aria-pressed={listAll}
+                            onPress={() => setShowAllSettlements(true)}
+                        >
+                            Todas ({settlements.length})
+                        </Button>
                     </div>
                 </div>
 
-                {settlements.length === 0 ? (
+                {focusMissing ? (
+                    <p className="rounded-2xl border border-warning/30 bg-warning/5 p-4 text-sm">
+                        Esa reserva no está entre las liquidaciones cargadas.{" "}
+                        <Link
+                            href={`/admin/bookings/${focusBookingId}`}
+                            className="font-semibold text-primary-text underline"
+                        >
+                            Ver la reserva
+                        </Link>
+                    </p>
+                ) : null}
+
+                {visibleSettlements.length === 0 ? (
                     <Card className="border border-default-200">
                         <CardBody className="p-8 text-center text-default-500 text-sm">
-                            {loading ? "Cargando…" : "No hay liquidaciones pendientes."}
+                            {loading
+                                ? "Cargando…"
+                                : listAll
+                                  ? "Todavía no hay liquidaciones."
+                                  : "No hay quejas."}
                         </CardBody>
                     </Card>
                 ) : (
                     <div className="flex flex-col gap-3">
-                        {settlements.map((item) => (
+                        {visibleSettlements.map((item) => (
                             <Card
                                 key={item.booking_id}
-                                className="border border-default-200 shadow-soft"
+                                id={`settlement-${item.booking_id}`}
+                                className={`border shadow-soft ${
+                                    item.booking_id === focusBookingId
+                                        ? "border-primary"
+                                        : "border-default-200"
+                                }`}
                             >
                                 <CardBody className="gap-3 p-5">
                                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -990,6 +966,8 @@ export default function AdminPaymentsPage() {
                                                                 item.settlement_state ===
                                                                   "awaiting_reviews" ||
                                                                 item.settlement_state ===
+                                                                  "refund_review" ||
+                                                                item.settlement_state ===
                                                                   "refund_pending_transfer"
                                                               ? "warning"
                                                               : item.settlement_state ===
@@ -1006,18 +984,20 @@ export default function AdminPaymentsPage() {
                                                                     : "default"
                                                     }
                                                 >
-                                                    {SETTLEMENT_LABEL[item.settlement_state] ||
-                                                        item.settlement_state}
+                                                    {item.settlement_state === "disputed" && !item.complaint
+                                                        ? "Mercado Pago revisa el cobro"
+                                                        : SETTLEMENT_LABEL[item.settlement_state] ||
+                                                          "En revisión"}
                                                 </Chip>
                                             </div>
                                             <p className="text-sm text-default-500 mt-1">
-                                                {item.event_date}
+                                                {shortDate(item.event_date)}
                                                 {item.location_city
                                                     ? ` · ${item.location_city}`
                                                     : ""}
                                             </p>
                                             <p className="text-xs text-default-500 mt-1">
-                                                M: {item.musician_name || "—"} · C:{" "}
+                                                Músico: {item.musician_name || "—"} · Cliente:{" "}
                                                 {item.contractor_name || "—"}
                                             </p>
                                         </div>
@@ -1026,11 +1006,11 @@ export default function AdminPaymentsPage() {
                                                 {formatCurrency(item.retained_total)}
                                             </p>
                                             <p className="text-xs text-default-500">
-                                                pool músico (sin comisión)
+                                                para el músico, sin comisión
                                             </p>
                                             {(item.retained_gross ?? 0) > 0 ? (
                                                 <p className="text-xs text-default-500 mt-1">
-                                                    Bruto retenido{" "}
+                                                    Pagó el cliente{" "}
                                                     {formatCurrency(item.retained_gross ?? 0)}
                                                     {(item.platform_fee_on_retained ?? 0) > 0
                                                         ? ` · comisión ${formatCurrency(item.platform_fee_on_retained ?? 0)}`
@@ -1039,7 +1019,7 @@ export default function AdminPaymentsPage() {
                                             ) : null}
                                             {item.complaint?.admin_contractor_refund ? (
                                                 <p className="text-xs text-success mt-1">
-                                                    Devolución:{" "}
+                                                    Reembolso:{" "}
                                                     {formatCurrency(
                                                         Number(
                                                             item.complaint.admin_contractor_refund,
@@ -1050,13 +1030,13 @@ export default function AdminPaymentsPage() {
                                         </div>
                                     </div>
 
-                                    {renderMusicianPayoutCard(item.musician_payout_info)}
+                                    <MusicianPayoutAccount payout={item.musician_payout_info} />
 
                                     {item.payout_reference ? (
                                         <div className="rounded-xl border border-success/30 bg-success/5 p-3 text-xs text-default-700 flex flex-wrap items-center justify-between gap-2">
                                             <div className="flex items-center gap-1.5 font-medium text-success-700">
                                                 <Icon icon="material-symbols:check-circle" className="text-base shrink-0" />
-                                                <span>Desembolso registrado: <strong>{item.payout_reference}</strong></span>
+                                                <span>Pago al músico registrado: <strong>{item.payout_reference}</strong></span>
                                             </div>
                                             {item.payout_evidence_url ? (
                                                 <a
@@ -1065,7 +1045,7 @@ export default function AdminPaymentsPage() {
                                                     rel="noreferrer"
                                                     className="underline text-primary font-medium"
                                                 >
-                                                    Ver comprobante de transferencia
+                                                    Ver comprobante
                                                 </a>
                                             ) : null}
                                         </div>
@@ -1086,8 +1066,8 @@ export default function AdminPaymentsPage() {
                                                     {item.complaint.musician_response}
                                                 </p>
                                             ) : (
-                                                <p className="text-warning mt-2">
-                                                    Aún espera respuesta del músico.
+                                                <p className="text-warning-text mt-2">
+                                                    El músico aún no responde. Puedes resolverla igual.
                                                 </p>
                                             )}
                                             {item.complaint.status === "settled" ? (
@@ -1100,7 +1080,7 @@ export default function AdminPaymentsPage() {
                                                         ),
                                                     )}
                                                     {" · "}
-                                                    Contratista:{" "}
+                                                    Cliente:{" "}
                                                     {formatCurrency(
                                                         Number(
                                                             item.complaint
@@ -1108,47 +1088,64 @@ export default function AdminPaymentsPage() {
                                                         ),
                                                     )}
                                                     {item.complaint.refund_status
-                                                        ? ` · Estado devolución: ${REFUND_STATUS_LABELS[item.complaint.refund_status] || item.complaint.refund_status}`
+                                                        ? ` · ${REFUND_STATUS_LABELS[item.complaint.refund_status] || "Devolución en revisión"}`
                                                         : ""}
                                                 </p>
                                             ) : null}
                                         </div>
                                     ) : null}
 
-                                    {[
-                                        "payable",
-                                        "awaiting_admin",
-                                        "awaiting_reviews",
-                                        "needs_attention",
-                                        "disputed",
-                                    ].includes(
-                                        item.settlement_state,
-                                    ) ? (
+                                    {needsSettlement(item) ? (
                                         <Button
-                                            color="success"
+                                            color="primary"
                                             radius="lg"
-                                            className="font-semibold w-fit"
+                                            className="min-h-11 font-semibold w-fit"
                                             onPress={() => openSettle(item)}
                                         >
-                                            Liquidar / desembolsar
+                                            Resolver queja
+                                        </Button>
+                                    ) : null}
+                                    {item.settlement_state === "payable" ? (
+                                        <Button
+                                            variant="flat"
+                                            radius="lg"
+                                            className="min-h-11 font-semibold w-fit"
+                                            onPress={() =>
+                                                goToTab(
+                                                    "payables",
+                                                    item.musician_id ? `&musician=${item.musician_id}` : "",
+                                                )
+                                            }
+                                        >
+                                            Ir a «Por pagar»
+                                        </Button>
+                                    ) : null}
+                                    {item.settlement_state === "refund_review" ? (
+                                        <Button
+                                            variant="flat"
+                                            radius="lg"
+                                            className="min-h-11 font-semibold w-fit"
+                                            onPress={() => goToTab("refunds")}
+                                        >
+                                            Ver en Reembolsos
                                         </Button>
                                     ) : null}
 
                                     {item.settlement_state === "refund_pending_transfer" ? (
                                         <Button
-                                            color="warning"
+                                            color="primary"
                                             radius="lg"
-                                            className="font-semibold w-fit"
+                                            className="min-h-11 font-semibold w-fit"
                                             onPress={() => openRefundTransfer(item)}
                                         >
-                                            Registrar devolución con evidencia
+                                            Registrar reembolso
                                         </Button>
                                     ) : null}
 
                                     {item.settlement_state === "refund_pending_validation" ? (
                                         <p className="text-sm text-secondary-text">
-                                            Comprobante enviado. Esperando validación del
-                                            contratista.
+                                            Comprobante enviado. Falta que el cliente confirme
+                                            que recibió el dinero.
                                             {item.complaint?.refund_evidence_url ? (
                                                 <>
                                                     {" "}
@@ -1194,7 +1191,7 @@ export default function AdminPaymentsPage() {
             <>
             <div className="flex flex-col sm:flex-row gap-3">
                 <Select
-                    label="Estado de pagos"
+                    label="Estado del cobro"
                     selectedKeys={new Set([status])}
                     onSelectionChange={(keys) => {
                         if (keys === "all") return;
@@ -1214,17 +1211,17 @@ export default function AdminPaymentsPage() {
 
             <div className={UI.tablePanel}>
                 <Table
-                    aria-label="Pagos admin"
+                    aria-label="Historial de cobros"
                     removeWrapper
                     classNames={{ base: "min-w-[720px]" }}
                 >
                     <TableHeader>
                         <TableColumn>Pago</TableColumn>
                         <TableColumn>Evento</TableColumn>
-                        <TableColumn>Partes</TableColumn>
+                        <TableColumn>Músico y cliente</TableColumn>
                         <TableColumn>Monto</TableColumn>
                         <TableColumn>Estado</TableColumn>
-                        <TableColumn>Evidencia</TableColumn>
+                        <TableColumn>Comprobante</TableColumn>
                     </TableHeader>
                     <TableBody
                         emptyContent={loading ? "Cargando…" : "Sin pagos"}
@@ -1238,9 +1235,7 @@ export default function AdminPaymentsPage() {
                                         <p className="font-medium">
                                             {PAYMENT_TYPE_LABELS[
                                                 payment.payment_type || ""
-                                            ] ||
-                                                payment.payment_type ||
-                                                "Pago"}
+                                            ] || "Pago"}
                                         </p>
                                         <p className="text-xs text-default-500">
                                             {formatDateTime(payment.created_at)}
@@ -1253,13 +1248,13 @@ export default function AdminPaymentsPage() {
                                             {payment.event_type || "—"}
                                         </p>
                                         <p className="text-xs text-default-500">
-                                            {payment.event_date || "—"}
+                                            {shortDate(payment.event_date)}
                                         </p>
                                     </div>
                                 </TableCell>
                                 <TableCell className="text-xs space-y-1">
-                                    <p>M: {payment.musician_name || "—"}</p>
-                                    <p>C: {payment.contractor_name || "—"}</p>
+                                    <p>Músico: {payment.musician_name || "—"}</p>
+                                    <p>Cliente: {payment.contractor_name || "—"}</p>
                                 </TableCell>
                                 <TableCell className="font-semibold">
                                     {formatCurrency(Number(payment.amount))}
@@ -1291,20 +1286,25 @@ export default function AdminPaymentsPage() {
                                                         "Conflicto de horario: otro cliente confirmó primero",
                                                     duplicate_or_unpayable:
                                                         "Pago duplicado o recibido en una reserva cancelada/no pagable",
-                                                }[payment.needs_refund_reason] ?? payment.needs_refund_reason}
+                                                }[payment.needs_refund_reason] ?? "Pago que no corresponde a una reserva activa"}
                                             </p>
                                         ) : null}
                                         {(payment.needs_refund || payment.status === "needs_refund") ? (
                                             <Button
-                                                size="sm"
                                                 color="danger"
                                                 variant="flat"
-                                                onPress={() => {
-                                                    setFlaggedRefundReference("");
-                                                    setFlaggedRefundTarget(payment);
-                                                }}
+                                                className="min-h-11"
+                                                onPress={() =>
+                                                    setRefundTarget({
+                                                        kind: "payment_return",
+                                                        booking_id: payment.booking_id,
+                                                        payment_id: payment.id,
+                                                        amount: Number(payment.amount),
+                                                        contractor_name: payment.contractor_name,
+                                                    })
+                                                }
                                             >
-                                                Registrar devolución manual
+                                                Registrar reembolso
                                             </Button>
                                         ) : null}
                                     </div>
@@ -1358,54 +1358,47 @@ export default function AdminPaymentsPage() {
                     {(onClose) => (
                         <>
                             <ModalHeader className="flex flex-col gap-1">
-                                Liquidar reserva
+                                Resolver queja
                                 <span className="text-sm font-normal text-default-500">
-                                    Pool músico (sin comisión):{" "}
-                                    {formatCurrency(settleTarget?.retained_total ?? 0)}.
+                                    Reparte {formatCurrency(settleTarget?.retained_total ?? 0)} entre
+                                    el músico y el cliente. La comisión no se reparte.
                                     {(settleTarget?.retained_gross ?? 0) > 0
-                                        ? ` Bruto retenido ${formatCurrency(settleTarget?.retained_gross ?? 0)}` +
+                                        ? ` El cliente pagó ${formatCurrency(settleTarget?.retained_gross ?? 0)}` +
                                           ((settleTarget?.platform_fee_on_retained ?? 0) > 0
                                               ? ` (comisión ${formatCurrency(settleTarget?.platform_fee_on_retained ?? 0)})`
                                               : "") +
                                           "."
-                                        : ""}{" "}
-                                    La suma músico + devolución debe igualar el pool.
+                                        : ""}
                                 </span>
                             </ModalHeader>
                             <ModalBody className="gap-4">
                                 <div>
                                     <p className="text-xs font-semibold text-default-500 uppercase tracking-wider mb-1.5">
-                                        Datos de cobro del músico
+                                        Cuenta del músico
                                     </p>
-                                    {renderMusicianPayoutCard(settleTarget?.musician_payout_info)}
+                                    <MusicianPayoutAccount payout={settleTarget?.musician_payout_info} />
                                 </div>
 
                                 {settleTarget?.complaint ? (
                                     <div className="rounded-xl border border-danger/20 bg-danger/5 p-3 text-sm">
-                                        <p className="font-semibold">Queja activa</p>
+                                        <p className="font-semibold">Queja del cliente</p>
                                         <p className="mt-1">{settleTarget.complaint.reason}</p>
                                         {settleTarget.complaint.musician_response ? (
                                             <p className="mt-2">
-                                                Desc./aceptación:{" "}
+                                                <span className="font-semibold">Músico: </span>
                                                 {settleTarget.complaint.musician_response}
                                             </p>
                                         ) : null}
                                     </div>
-                                ) : (
-                                    <p className="text-sm text-default-600">
-                                        Sin queja: desembolsa el total al músico (reembolso
-                                        contratista = 0).
-                                    </p>
-                                )}
+                                ) : null}
                                 {(settleTarget?.musician_chargeback_debt ?? 0) > 0 ? (
                                     <div className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-sm">
                                         <p className="font-semibold">
-                                            El músico tiene una deuda por contracargo:{" "}
+                                            El músico debe un cobro que Mercado Pago revirtió:{" "}
                                             {formatCurrency(settleTarget?.musician_chargeback_debt ?? 0)}
                                         </p>
                                         <p className="mt-1">
-                                            Se descuenta automáticamente de lo que le asignes. Transfiere
-                                            solo el neto:{" "}
+                                            Se descuenta de lo que le asignes. Transfiere solo:{" "}
                                             <strong>
                                                 {formatCurrency(
                                                     Math.max(
@@ -1430,27 +1423,26 @@ export default function AdminPaymentsPage() {
                                     isRequired
                                 />
                                 <Input
-                                    label="Devolución al contratista (S/)"
+                                    label="Reembolso al cliente (S/)"
                                     type="number"
                                     min="0"
                                     step="0.01"
                                     value={contractorRefund}
                                     onValueChange={setContractorRefund}
                                     variant="bordered"
-                                    isDisabled={!settleTarget?.complaint}
                                     isRequired
-                                    description="Parte del pool músico que se devolverá al contratista."
+                                    description="Lo transfieres tú después, desde Reembolsos."
                                 />
                                 <Input
-                                    label="N° Operación / Referencia de desembolso (opcional)"
-                                    placeholder="Ej. BCP Op. 1293847 o MP #9283742"
+                                    label="Número de operación del pago al músico (opcional)"
+                                    placeholder="Ej. 00451239"
                                     value={payoutReference}
                                     onValueChange={setPayoutReference}
                                     variant="bordered"
-                                    description="Identificador de la transferencia realizada al músico."
+                                    description="El músico lo verá en su historial."
                                 />
                                 <FileUploadField
-                                    label="Comprobante de desembolso (opcional)"
+                                    label="Comprobante del pago al músico (opcional)"
                                     value={payoutEvidenceUrl}
                                     onChange={setPayoutEvidenceUrl}
                                     accept="image/jpeg,image/png,image/webp,application/pdf"
@@ -1475,7 +1467,7 @@ export default function AdminPaymentsPage() {
                                     isLoading={settling}
                                     onPress={handleSettle}
                                 >
-                                    Confirmar liquidación
+                                    Resolver queja
                                 </Button>
                             </ModalFooter>
                         </>
@@ -1483,150 +1475,11 @@ export default function AdminPaymentsPage() {
                 </ModalContent>
             </Modal>
 
-            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />}
-                isOpen={!!flaggedRefundTarget}
-                onOpenChange={(open) => {
-                    if (!open) setFlaggedRefundTarget(null);
-                }}
-                size="md"
-                placement="center"
-            >
-                <ModalContent>
-                    {(onClose) => (
-                        <>
-                            <ModalHeader className="flex flex-col gap-1">
-                                Registrar devolución manual
-                                <span className="text-sm font-normal text-default-500">
-                                    Devuelve{" "}
-                                    {formatCurrency(Number(flaggedRefundTarget?.amount ?? 0))} al
-                                    cliente por tu cuenta (Yape, transferencia u otro) y deja aquí
-                                    la referencia de la operación.
-                                </span>
-                            </ModalHeader>
-                            <ModalBody className="gap-3">
-                                <Input
-                                    id="flagged-refund-reference"
-                                    label="Referencia de la operación"
-                                    placeholder="Ej. número de operación de Yape"
-                                    value={flaggedRefundReference}
-                                    onValueChange={setFlaggedRefundReference}
-                                    variant="bordered"
-                                    maxLength={1000}
-                                    isDisabled={isRefundingFlagged}
-                                />
-                            </ModalBody>
-                            <ModalFooter>
-                                <Button variant="light" onPress={onClose} isDisabled={isRefundingFlagged}>
-                                    Cancelar
-                                </Button>
-                                <Button
-                                    color="danger"
-                                    className="font-semibold"
-                                    isLoading={isRefundingFlagged}
-                                    isDisabled={flaggedRefundReference.trim().length < 3}
-                                    onPress={async () => {
-                                        if (!flaggedRefundTarget) return;
-                                        setIsRefundingFlagged(true);
-                                        try {
-                                            const updated = await refundAdminPayment(
-                                                flaggedRefundTarget.id,
-                                                flaggedRefundReference.trim(),
-                                            );
-                                            setPayments((prev) =>
-                                                prev.map((item) =>
-                                                    item.id === updated.id ? updated : item,
-                                                ),
-                                            );
-                                            addToast({
-                                                title: "Devolución registrada",
-                                                description: "El pago quedó marcado como reembolsado.",
-                                                color: "success",
-                                            });
-                                            setFlaggedRefundTarget(null);
-                                        } catch (err) {
-                                            addToast({
-                                                title: "No se pudo registrar la devolución",
-                                                description:
-                                                    err instanceof Error
-                                                        ? err.message
-                                                        : "Intenta de nuevo.",
-                                                color: "danger",
-                                            });
-                                        } finally {
-                                            setIsRefundingFlagged(false);
-                                        }
-                                    }}
-                                >
-                                    Registrar devolución
-                                </Button>
-                            </ModalFooter>
-                        </>
-                    )}
-                </ModalContent>
-            </Modal>
-
-            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />}
-                isOpen={!!refundTarget}
-                onOpenChange={(open) => {
-                    if (!open) setRefundTarget(null);
-                }}
-                size="lg"
-                placement="center"
-            >
-                <ModalContent>
-                    {(onClose) => (
-                        <>
-                            <ModalHeader className="flex flex-col gap-1">
-                                Registrar devolución
-                                <span className="text-sm font-normal text-default-500">
-                                    Monto a devolver:{" "}
-                                    {formatCurrency(
-                                        Number(
-                                            refundTarget?.complaint
-                                                ?.admin_contractor_refund ?? 0,
-                                        ),
-                                    )}
-                                    . Adjunta el comprobante de la transferencia al
-                                    contratista.
-                                </span>
-                            </ModalHeader>
-                            <ModalBody className="gap-4">
-                                <FileUploadField
-                                    label="Comprobante de devolución"
-                                    value={refundEvidence}
-                                    onChange={setRefundEvidence}
-                                    accept="image/jpeg,image/png,image/webp,application/pdf"
-                                    privateUpload
-                                />
-                                <Textarea
-                                    label="Notas (opcional)"
-                                    value={refundNotes}
-                                    onValueChange={setRefundNotes}
-                                    variant="bordered"
-                                    minRows={2}
-                                />
-                            </ModalBody>
-                            <ModalFooter>
-                                <Button
-                                    variant="light"
-                                    onPress={onClose}
-                                    isDisabled={sendingRefund}
-                                >
-                                    Cancelar
-                                </Button>
-                                <Button
-                                    color="warning"
-                                    className="font-semibold"
-                                    isLoading={sendingRefund}
-                                    onPress={handleRefundTransfer}
-                                >
-                                    Enviar y notificar
-                                </Button>
-                            </ModalFooter>
-                        </>
-                    )}
-                </ModalContent>
-            </Modal>
+            <RefundTransferModal
+                target={refundTarget}
+                onClose={() => setRefundTarget(null)}
+                onSent={load}
+            />
 
             <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />}
                 isOpen={payoutActionConfirm != null}
@@ -1642,72 +1495,48 @@ export default function AdminPaymentsPage() {
                 <ModalContent>
                     {(onClose) => (
                         <>
-                            <ModalHeader>
-                                {payoutActionConfirm?.action === "process"
-                                    ? "¿Marcar retiro como procesado?"
-                                    : "¿Rechazar solicitud de retiro?"}
-                            </ModalHeader>
+                            <ModalHeader>¿Rechazar este retiro?</ModalHeader>
                             <ModalBody className="gap-3">
                                 <p className="text-sm text-default-600">
-                                    {payoutActionConfirm?.action === "process"
-                                        ? `Confirmas que se procesó el desembolso de ${formatCurrency(payoutActionConfirm.amount)} para ${payoutActionConfirm.musicianName}.`
-                                        : `Se rechazará la solicitud de retiro de ${formatCurrency(payoutActionConfirm?.amount ?? 0)} de ${payoutActionConfirm?.musicianName ?? "este músico"}.`}
+                                    Retiro de {formatCurrency(payoutActionConfirm?.amount ?? 0)} de{" "}
+                                    {payoutActionConfirm?.musicianName}. Su dinero sigue disponible y
+                                    podrá pedirlo otra vez.
                                 </p>
                                 <Textarea
-                                    label={
-                                        payoutActionConfirm?.action === "process"
-                                            ? "Referencia / notas de operación (opcional)"
-                                            : "Motivo del rechazo (opcional)"
-                                    }
-                                    placeholder={
-                                        payoutActionConfirm?.action === "process"
-                                            ? "Ej. Transferencia BCP Op. 129384"
-                                            : "Ej. Datos bancarios incompletos o cuenta inválida"
-                                    }
+                                    label="Motivo"
+                                    placeholder="Ej. El número de cuenta no existe"
                                     value={payoutActionNotes}
                                     onValueChange={setPayoutActionNotes}
                                     variant="bordered"
                                     minRows={2}
+                                    maxLength={500}
+                                    isRequired
+                                    description="El músico lo leerá tal como lo escribas."
                                 />
                             </ModalBody>
                             <ModalFooter>
                                 <Button
                                     variant="light"
+                                    className="min-h-11"
                                     onPress={onClose}
-                                    isDisabled={
-                                        processingPayoutId != null &&
-                                        processingPayoutId === payoutActionConfirm?.id
-                                    }
+                                    isDisabled={processingPayoutId != null}
                                 >
-                                    Cancelar
+                                    Volver
                                 </Button>
                                 <Button
-                                    color={
-                                        payoutActionConfirm?.action === "process"
-                                            ? "success"
-                                            : "danger"
-                                    }
-                                    className="font-semibold"
-                                    isLoading={
-                                        processingPayoutId != null &&
-                                        processingPayoutId === payoutActionConfirm?.id
-                                    }
-                                    onPress={async () => {
+                                    color="danger"
+                                    className="min-h-11 font-semibold"
+                                    isLoading={processingPayoutId != null}
+                                    isDisabled={payoutActionNotes.trim().length < 5}
+                                    onPress={() => {
                                         if (!payoutActionConfirm) return;
-                                        const { id, action } = payoutActionConfirm;
-                                        const trimmedNotes = payoutActionNotes.trim() || null;
-                                        if (action === "process") {
-                                            await handleProcessPayoutRequest(id, trimmedNotes);
-                                        } else {
-                                            await handleRejectPayoutRequest(id, trimmedNotes);
-                                        }
-                                        setPayoutActionConfirm(null);
-                                        setPayoutActionNotes("");
+                                        void handleRejectPayoutRequest(
+                                            payoutActionConfirm.id,
+                                            payoutActionNotes.trim(),
+                                        );
                                     }}
                                 >
-                                    {payoutActionConfirm?.action === "process"
-                                        ? "Marcar procesado"
-                                        : "Rechazar solicitud"}
+                                    Rechazar retiro
                                 </Button>
                             </ModalFooter>
                         </>

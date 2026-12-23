@@ -51,6 +51,11 @@ html:not(.dark) :is(.text-danger:not(.bg-danger), .text-danger-500, .text-danger
   color: var(--color-danger-text);
 }
 
+/* Pestaña activa y botones de texto de HeroUI: el color de marca puro no llega a 4.5:1 sobre fondo claro */
+[data-slot="tab"][data-selected="true"] [data-slot="tabContent"].group-data-\[selected\=true\]\:text-primary {
+  color: var(--color-primary-text);
+}
+
 /* Indicador de foco accesible global en @layer base para respetar focus-visible:* de componentes (WCAG 2.4.7 / 2.4.11) */
 @layer base {
   :focus-visible {
@@ -480,7 +485,7 @@ input::placeholder,
 textarea::placeholder,
 [data-slot="input"]::placeholder,
 [data-slot="textarea"]::placeholder {
-  color: #94a3b8 !important;
+  color: #64748b !important;
   font-weight: 400 !important;
   opacity: 1 !important;
   transition: opacity 150ms ease, color 150ms ease;
@@ -490,7 +495,7 @@ textarea::placeholder,
 .dark textarea::placeholder,
 .dark [data-slot="input"]::placeholder,
 .dark [data-slot="textarea"]::placeholder {
-  color: #64748b !important;
+  color: #94a3b8 !important;
   font-weight: 400 !important;
   opacity: 1 !important;
 }
@@ -517,7 +522,7 @@ input[type="date"][data-empty="true"]:not(:focus),
 input[type="date"][value=""]:not(:focus),
 input[type="time"][data-empty="true"]:not(:focus),
 input[type="time"][value=""]:not(:focus) {
-  color: #94a3b8 !important;
+  color: #64748b !important;
   font-weight: 400 !important;
 }
 
@@ -525,7 +530,7 @@ input[type="time"][value=""]:not(:focus) {
 .dark input[type="date"][value=""]:not(:focus),
 .dark input[type="time"][data-empty="true"]:not(:focus),
 .dark input[type="time"][value=""]:not(:focus) {
-  color: #64748b !important;
+  color: #94a3b8 !important;
   font-weight: 400 !important;
 }
 
@@ -579,18 +584,18 @@ html:not(.dark) [data-slot="trigger"]:not([data-invalid="true"]):not([data-focus
   color: hsl(var(--heroui-foreground) / 0.9);
 }
 
-[data-slot="trigger"][data-has-value="true"] [data-slot="value"] {
+[data-has-value="true"] [data-slot="trigger"] [data-slot="value"] {
   font-weight: 500;
   color: hsl(var(--heroui-foreground)) !important;
 }
 
-[data-slot="trigger"]:not([data-has-value="true"]) [data-slot="value"] {
+[data-slot="base"]:not([data-has-value="true"]) [data-slot="trigger"] [data-slot="value"] {
   font-weight: 400;
-  color: #94a3b8 !important;
+  color: #64748b !important;
 }
 
-.dark [data-slot="trigger"]:not([data-has-value="true"]) [data-slot="value"] {
-  color: #64748b !important;
+.dark [data-slot="base"]:not([data-has-value="true"]) [data-slot="trigger"] [data-slot="value"] {
+  color: #94a3b8 !important;
 }
 
 /* ==========================================================================

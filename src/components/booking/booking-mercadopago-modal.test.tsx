@@ -119,7 +119,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         await user.click(screen.getByRole("button", { name: /Yapear S\//i }));
 
         expect(
-            await screen.findByText(/Pago en proceso de verificación/i),
+            await screen.findByText(/Estamos verificando tu pago/i),
         ).toBeInTheDocument();
         expect(
             screen.queryByRole("button", { name: /Yapear S\//i }),
@@ -146,7 +146,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         );
 
         expect(
-            await screen.findByText(/Pago en proceso de verificación/i),
+            await screen.findByText(/Estamos verificando tu pago/i),
         ).toBeInTheDocument();
         expect(
             screen.queryByRole("button", { name: /Yapear S\//i }),
@@ -176,7 +176,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
             expect(checkStatusMock).toHaveBeenCalledWith("booking-123");
         });
         expect(
-            screen.queryByText(/Pago en proceso de verificación/i),
+            screen.queryByText(/Estamos verificando tu pago/i),
         ).not.toBeInTheDocument();
         unmount();
 
@@ -200,7 +200,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         );
 
         expect(
-            await screen.findByText(/Pago en proceso de verificación/i),
+            await screen.findByText(/Estamos verificando tu pago/i),
         ).toBeInTheDocument();
     });
 
@@ -259,7 +259,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         });
 
         expect(
-            await screen.findByText(/Pago en proceso de verificación/i),
+            await screen.findByText(/Estamos verificando tu pago/i),
         ).toBeInTheDocument();
 
         // Click manual check status -> returns rejected with specific message
@@ -334,7 +334,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         await user.click(screen.getByRole("button", { name: /Yapear S\//i }));
 
         expect(
-            await screen.findByText(/Pago en proceso de verificación/i),
+            await screen.findByText(/Estamos verificando tu pago/i),
         ).toBeInTheDocument();
         expect(
             screen.queryByRole("button", { name: /Recargar página/i }),
@@ -374,7 +374,7 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         );
 
         expect(
-            await screen.findByText(/Pago en proceso de verificación/i),
+            await screen.findByText(/Estamos verificando tu pago/i),
         ).toBeInTheDocument();
 
         // Close modal while pendingVerification is active
@@ -394,5 +394,55 @@ describe("BookingMercadoPagoModal (FE5-01, FE5-02, FE6-03, FE6-04, FE6-05)", () 
         });
 
         expect(onSuccess).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe("pago dentro de la página y respuestas perdidas", () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        checkStatusMock.mockResolvedValue({ status: "not_started", payment_id: null, is_approved: false, message: "" });
+        createYapeTokenMock.mockResolvedValue("tok");
+    });
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it("si se corta la espera, verifica y no invita a pagar de nuevo; solo libera tras confirmar que no hubo cobro", async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+        processPaymentMock.mockRejectedValueOnce(new ApiError("/payments/mercadopago/process", 408, "La solicitud tardó demasiado."));
+        render(<BookingMercadoPagoModal inline booking={sampleBooking} amount={450} initialPhone="987654321" onSuccess={vi.fn()} />);
+        await user.type(screen.getByLabelText(/Código de aprobación/i), "123456");
+        await user.click(screen.getByRole("button", { name: /Yapear S\//i }));
+
+        expect(await screen.findByText("Estamos verificando tu pago")).toBeInTheDocument();
+        await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+        expect(screen.queryByRole("button", { name: /Yapear S\//i })).not.toBeInTheDocument();
+        await act(async () => { await vi.advanceTimersByTimeAsync(130_000); });
+        expect(screen.getByText(/No encontramos ningún cobro/i)).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: /Yapear S\//i })).toBeInTheDocument();
+    });
+
+    it("crea la reserva antes de cobrar, usa el celular y DNI ya escritos y permite cambiarlo", async () => {
+        const user = userEvent.setup();
+        const onSuccess = vi.fn();
+        processPaymentMock.mockResolvedValue({ success: true, status: "approved" });
+        const prepare = vi.fn()
+            .mockResolvedValueOnce(null)
+            .mockResolvedValue({ booking: sampleBooking, contractBodySha256: "sha" });
+        render(<BookingMercadoPagoModal inline booking={null} prepare={prepare} amount={450} initialPhone="+51 912 345 999" initialDocument="71234567" payLabel="Pagar" onSuccess={onSuccess} />);
+        expect(screen.getByText("912 345 999")).toBeInTheDocument();
+        await user.type(screen.getByLabelText(/Código de aprobación/i), "123456");
+        const pay = screen.getByRole("button", { name: /Pagar S\//i });
+        await user.click(pay);
+        expect(processPaymentMock).not.toHaveBeenCalled();
+        await user.click(screen.getByRole("button", { name: "Usar otro número" }));
+        await user.type(screen.getByLabelText(/Celular registrado en Yape/i), "987654321");
+        await user.click(pay);
+        await waitFor(() => expect(onSuccess).toHaveBeenCalledTimes(1));
+        expect(createYapeTokenMock).toHaveBeenCalledWith({ phoneNumber: "987654321", otp: "123456" });
+        expect(processPaymentMock).toHaveBeenCalledWith(
+            expect.objectContaining({ booking_id: "booking-123", contract_body_sha256: "sha", identification_number: "71234567" }),
+        );
     });
 });

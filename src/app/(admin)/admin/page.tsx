@@ -6,6 +6,7 @@ import { Button, Card, CardBody, Chip } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
 import AdminStatCard from "@/components/admin/admin-stat-card";
+import AdminTodoList from "@/components/admin/admin-todo-list";
 import { getAdminActivity, getAdminStats } from "@/lib/admin";
 import { ADMIN_MODULES } from "@/lib/dashboard-nav";
 import { formatCurrency, BOOKING_STATUS_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/booking-labels";
@@ -24,7 +25,7 @@ function formatSubtitle(item: AdminActivityItem): string | null {
     }
     if (item.type === "payment_event") {
         const statusKey = item.subtitle;
-        const label = PAYMENT_STATUS_LABELS[statusKey] || statusKey;
+        const label = PAYMENT_STATUS_LABELS[statusKey] || "Pago";
         return label;
     }
     return item.subtitle;
@@ -95,8 +96,9 @@ export default function AdminDashboardPage() {
             <div className="flex flex-col gap-6">
                 <AdminPageHeader
                     title="Centro de control"
-                    description="Vista total de la plataforma: usuarios, moderación, reservas, pagos y actividad en tiempo casi real."
+                    description="Lo pendiente primero; debajo, las métricas y los accesos de toda la plataforma."
                 />
+                <AdminTodoList />
                 <div className="rounded-3xl border border-danger/30 bg-danger/10 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
                         <p className="font-semibold text-danger">
@@ -118,8 +120,10 @@ export default function AdminDashboardPage() {
         <div className="flex flex-col gap-8">
             <AdminPageHeader
                 title="Centro de control"
-                description="Vista total de la plataforma: usuarios, moderación, reservas, pagos y actividad en tiempo casi real."
+                description="Lo pendiente primero; debajo, las métricas y los accesos de toda la plataforma."
             />
+
+            <AdminTodoList onChanged={loadDashboard} />
 
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 <Link href="/admin/users" className="block transition-transform hover:-translate-y-0.5">
@@ -127,19 +131,19 @@ export default function AdminDashboardPage() {
                         label="Usuarios"
                         value={stats.total_users}
                         icon="material-symbols:group"
-                        hint={`${stats.total_musicians} músicos · ${stats.total_contractors} contratistas`}
+                        hint={`${stats.total_musicians} músicos · ${stats.total_contractors} clientes`}
                     />
                 </Link>
                 <Link href="/admin/musicians?status=pending_review" className="block transition-transform hover:-translate-y-0.5">
                     <AdminStatCard
-                        label="Perfiles por revisar"
+                        label="Documentos por revisar"
                         value={
                             stats.pending_musician_profiles +
                             stats.pending_contractor_profiles
                         }
                         icon="material-symbols:pending-actions"
                         tone="warning"
-                        hint={`${stats.pending_musician_profiles} músicos · ${stats.pending_contractor_profiles} contratistas`}
+                        hint={`${stats.pending_musician_profiles} músicos · ${stats.pending_contractor_profiles} clientes`}
                     />
                 </Link>
                 <Link href="/admin/bookings" className="block transition-transform hover:-translate-y-0.5">
@@ -153,11 +157,11 @@ export default function AdminDashboardPage() {
                 </Link>
                 <Link href="/admin/payments" className="block transition-transform hover:-translate-y-0.5">
                     <AdminStatCard
-                        label="Retenido"
+                        label="Dinero retenido"
                         value={formatCurrency(stats.retained_payments_amount)}
                         icon="material-symbols:account-balance-wallet"
                         tone="success"
-                        hint={`Liberado: ${formatCurrency(stats.released_payments_amount)}`}
+                        hint={`Ya pagado a músicos: ${formatCurrency(stats.released_payments_amount)}`}
                     />
                 </Link>
             </div>
@@ -237,7 +241,7 @@ export default function AdminDashboardPage() {
                 <Card className="border border-default-200/70 shadow-soft">
                     <CardBody className="p-6 gap-4">
                         <h3 className="text-xl font-semibold text-foreground">
-                            Semáforo operativo
+                            Estado de las reservas
                         </h3>
                         <div className="flex flex-col gap-3">
                             <Link
@@ -252,11 +256,11 @@ export default function AdminDashboardPage() {
                                 </Chip>
                             </Link>
                             <Link
-                                href="/admin/payments"
+                                href="/admin/bookings"
                                 className="flex items-center justify-between rounded-2xl border border-primary/30 bg-primary/5 px-4 py-3 hover:bg-primary/10 transition-colors"
                             >
                                 <span className="text-sm text-foreground">
-                                    Pagos por revisar
+                                    Con un pago sin confirmar
                                 </span>
                                 <Chip color="primary" variant="flat" size="sm">
                                     {stats.payment_review_bookings}
@@ -267,7 +271,7 @@ export default function AdminDashboardPage() {
                                 className="flex items-center justify-between rounded-2xl border border-success/30 bg-success/5 px-4 py-3 hover:bg-success/10 transition-colors"
                             >
                                 <span className="text-sm text-foreground">
-                                    Shares activos
+                                    Con enlace público activo
                                 </span>
                                 <Chip color="success" variant="flat" size="sm">
                                     {stats.share_enabled_bookings}

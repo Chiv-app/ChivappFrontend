@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button, Input, Modal, ModalBody, ModalContent, ModalHeader, Textarea, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
@@ -31,6 +32,7 @@ import {
     guideStepsFor,
     minutesLeft,
     resumeStep,
+    improveStep,
     totalMinutes,
     validateStep,
     type GuideData,
@@ -237,11 +239,13 @@ export default function MusicianGuidedOnboarding({
     const [chapterNote, setChapterNote] = useState<string | null>(null);
     const [showHour, setShowHour] = useState(false);
     const [isAdditional, setIsAdditional] = useState(false);
+    /** Ya publicó: la guía solo pide lo que falta y no vuelve a publicar. */
+    const [improving, setImproving] = useState(false);
     const [currentProfileId, setCurrentProfileId] = useState<string | null>(null);
     const [cancelling, setCancelling] = useState(false);
     const isMember = data.isEnsembleOnly && !isAdditional;
-    const flow = useMemo(() => flowFor(isAdditional, isMember), [isAdditional, isMember]);
-    const guideSteps = useMemo(() => guideStepsFor(isAdditional, isMember), [isAdditional, isMember]);
+    const flow = useMemo(() => flowFor(isAdditional, isMember, improving), [isAdditional, isMember, improving]);
+    const guideSteps = useMemo(() => guideStepsFor(isAdditional, isMember, improving), [isAdditional, isMember, improving]);
     const [announce, setAnnounce] = useState("");
     // El campo que se está editando manda sobre el paso: la vista previa resalta lo que tocas.
     const [fieldFocus, setFieldFocus] = useState<PreviewFocus>(null);
@@ -272,8 +276,6 @@ export default function MusicianGuidedOnboarding({
                 (profile.instruments?.length ?? 0) > 0;
             if (
                 (!proMode && profile.status === "published") ||
-                profile.status === "pending_review" ||
-                profile.status === "rejected" ||
                 memberAlreadyReady
             ) {
                 router.replace(memberAlreadyReady ? "/musician/bookings" : "/musician");
@@ -285,11 +287,13 @@ export default function MusicianGuidedOnboarding({
             const additional = profile.is_primary === false;
             setIsAdditional(additional);
             setCurrentProfileId(profile.id ?? null);
-            const flow = flowFor(additional, Boolean(initial.isEnsembleOnly));
+            const improve = profile.status === "published" && !initial.isEnsembleOnly;
+            setImproving(improve);
+            const flow = flowFor(additional, Boolean(initial.isEnsembleOnly), improve);
             if (initialStep && flow.includes(initialStep)) {
                 setStep(initialStep);
             } else {
-                setStep(resumeStep(initial, additional));
+                setStep(improve ? improveStep(initial, additional) : resumeStep(initial));
             }
             setPhase("ready");
         } catch (err) {
@@ -527,12 +531,13 @@ export default function MusicianGuidedOnboarding({
         }
         if (step === "enviado") {
             // Un perfil adicional ya enviado: se vuelve al perfil principal, que es el que tiene el panel completo.
-            if (isAdditional) leaveAdditionalProfile();
+            if (improving) router.replace("/musician");
+            else if (isAdditional) leaveAdditionalProfile();
             else if (isMember) router.replace("/musician/bookings");
             else router.replace("/musician");
             return;
         }
-        const problem = validateStep(step, data, isAdditional);
+        const problem = validateStep(step, data);
         if (problem) {
             showError(problem);
             return;
@@ -742,7 +747,7 @@ export default function MusicianGuidedOnboarding({
             : step === "revision"
               ? isMember
                   ? "Finalizar perfil de integrante"
-                  : "Enviar a revisión"
+                  : "Publicar mi perfil"
               : step === "enviado"
                 ? isMember
                     ? "Ir a mis eventos"
@@ -754,7 +759,7 @@ export default function MusicianGuidedOnboarding({
         step === "revision"
             ? isMember
                 ? "material-symbols:check-circle-outline"
-                : "material-symbols:send-outline"
+                : "material-symbols:rocket-launch-outline"
             : "material-symbols:arrow-forward";
 
     if (isAuthLoading || phase === "loading") {
@@ -818,7 +823,7 @@ export default function MusicianGuidedOnboarding({
                     <>
                         {title(
                             isAdditional ? "Agreguemos tu nuevo perfil" : "Armemos tu perfil",
-                            `${flow.length} pasos cortos, unos ${totalMinutes(flow)} minutos. ${OPTIONAL_STEPS.length} son opcionales. Se guarda solo: puedes salir y seguir cuando quieras.`,
+                            `${flow.length} pasos cortos, unos ${totalMinutes(flow)} minutos. ${flow.filter((s) => OPTIONAL_STEPS.includes(s)).length} son opcionales. Se guarda solo: puedes salir y seguir cuando quieras.`,
                         )}
                         {isAdditional ? <Note>Tu documento, tu firma y tus datos de cobro ya los tenemos: no los repites.</Note> : null}
                         <Note>Tus datos privados, como tu documento, los ve solo el equipo de Chivapp.</Note>
@@ -1578,7 +1583,7 @@ export default function MusicianGuidedOnboarding({
             case "dni":
                 return (
                     <>
-                        {title("Confirma que eres tú", "Sube una foto de tu documento de identidad nacional, pasaporte o permiso de residencia.")}
+                        {title("Consigue la etiqueta «Verificado»", "Sube una foto de tu DNI, carné de extranjería o pasaporte. Tu perfil funciona igual mientras lo revisamos.")}
                         <div className="grid gap-2">
                             <Input
                                 id="guide-fullname"
@@ -1817,16 +1822,16 @@ export default function MusicianGuidedOnboarding({
                 return (
                     <>
                         {title(
-                            isMember ? "Revisa y finaliza" : "Revisa y envía",
+                            isMember ? "Revisa y finaliza" : "Revisa y publica",
                             isMember
                                 ? "Tu perfil de integrante queda activo al instante, sin esperar revisión."
-                                : "Confirma tus datos para enviar tu perfil a revisión. Te avisaremos apenas quede publicado.",
+                                : "Confirma tus datos. Al publicar, los clientes ya pueden encontrarte y reservarte.",
                         )}
                         {skipped > 0 ? (
                             <p className="flex items-start gap-2 rounded-xl bg-primary/10 p-3 text-sm text-primary-text">
                                 <Icon icon="mdi:lightbulb-on-outline" width={18} className="mt-0.5 shrink-0" aria-hidden="true" />
                                 <span>
-                                    Omitiste {skipped} {skipped === 1 ? "paso opcional" : "pasos opcionales"}. Puedes enviarlo así y completarlo luego desde «Mi perfil», pero los clientes te verán con menos detalle.
+                                    Omitiste {skipped} {skipped === 1 ? "paso opcional" : "pasos opcionales"}. Puedes publicar así y completarlo luego desde «Mi perfil», pero los clientes te verán con menos detalle.
                                 </span>
                             </p>
                         ) : null}
@@ -1900,20 +1905,36 @@ export default function MusicianGuidedOnboarding({
                         <span className="flex h-20 w-20 items-center justify-center rounded-full bg-success/15 text-success-text">
                             <Icon icon="material-symbols:check" width={40} aria-hidden="true" />
                         </span>
-                        {title("Perfil enviado a revisión", "Nuestro equipo revisará tu documento y datos. Te avisaremos por correo y en la app apenas quede publicado.")}
+                        {improving
+                            ? title("Tu perfil quedó actualizado", "Los clientes ya ven los cambios. Lo demás lo completas cuando quieras en «Mi perfil».")
+                            : title("¡Tu perfil está publicado!", "Los clientes ya pueden encontrarte. Mientras más completo esté, más fácil es que te elijan.")}
                         <ol className="grid w-full max-w-sm gap-3 text-left text-sm">
+                            {data.dniUrl && !isAdditional ? (
+                                <li className="flex items-start gap-3">
+                                    <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-text">
+                                        <Icon icon="mdi:shield-search" width={20} aria-hidden="true" />
+                                    </span>
+                                    <span>
+                                        <span className="block font-semibold">Tu documento</span>
+                                        <span className="text-default-500">Lo revisa nuestro equipo. Al aprobarlo, tu perfil muestra la etiqueta «Verificado».</span>
+                                    </span>
+                                </li>
+                            ) : null}
                             {[
-                                ["mdi:shield-search", "Revisión de identidad", "Validamos tu documento y datos principales para proteger a músicos y contratistas."],
-                                ["mdi:bell-outline", "Te avisamos al aprobarlo", "Recibirás una notificación en la app y por correo apenas tu perfil quede público."],
-                                ["mdi:inbox-arrow-down-outline", "Recibes solicitudes", "Una vez aprobado, aparecerás en el directorio y podrás gestionar contratas y pagos."],
-                            ].map(([icon, heading, text]) => (
+                                ["mdi:party-popper", "Tu show", "Eventos que animas, qué incluye, duración y dónde te presentas.", "show"],
+                                ["mdi:image-multiple-outline", "Fotos y videos", "Un video ayuda a que el cliente se decida.", "media"],
+                                ["mdi:playlist-music-outline", "Repertorio", "Las canciones que ofreces.", "repertoire"],
+                                ["mdi:calendar-clock-outline", "Disponibilidad", "Los días y horas en que tocas.", "availability"],
+                            ].map(([icon, heading, text, section]) => (
                                 <li key={heading} className="flex items-start gap-3">
                                     <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-text">
                                         <Icon icon={icon} width={20} aria-hidden="true" />
                                     </span>
                                     <span>
-                                        <span className="block font-semibold">{heading}</span>
-                                        <span className="text-default-500">{text}</span>
+                                        <Link href={`/musician/profile?section=${section}`} className={`${FOCUS_RING} rounded font-semibold text-primary-text underline-offset-4 hover:underline`}>
+                                            {heading}
+                                        </Link>
+                                        <span className="block text-default-500">{text}</span>
                                     </span>
                                 </li>
                             ))}
@@ -2015,9 +2036,7 @@ export default function MusicianGuidedOnboarding({
                                     {inFlow
                                         ? `${isMember && chapter?.id === "verificacion" ? "Confirmación" : chapter?.title} · ${chapterPosition} de ${chapterSteps.length}`
                                         : step === "enviado"
-                                          ? isMember
-                                              ? "Listo"
-                                              : "Enviado"
+                                          ? "Listo"
                                           : "Tu perfil en Chivapp"}
                                 </span>
                             </div>
@@ -2069,7 +2088,7 @@ export default function MusicianGuidedOnboarding({
                             isLoading={busy || uploading !== null}
                             endContent={busy || uploading ? null : <Icon icon={ctaIcon} width={22} aria-hidden="true" />}
                         >
-                            {uploading ? "Subiendo…" : busy && step === "revision" ? (isMember ? "Guardando…" : "Enviando…") : ctaLabel}
+                            {uploading ? "Subiendo…" : busy && step === "revision" ? (isMember ? "Guardando…" : "Publicando…") : ctaLabel}
                         </Button>
                         {isMember && step === "enviado" ? (
                             <Button

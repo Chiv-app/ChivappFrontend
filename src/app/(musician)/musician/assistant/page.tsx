@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import MusicianAssistantView from "@/components/musician/musician-assistant-view";
 
+export const metadata = { title: "Asistente IA" };
+
 export default function MusicianAssistantPage() {
     return (
         <Suspense

@@ -209,13 +209,13 @@ export const ADMIN_MODULES: DashboardModule[] = [
     {
         href: "/admin/bookings",
         title: "Operaciones de reservas",
-        description: "Pipeline completo: cambios, pagos, enlaces y cancelaciones.",
+        description: "Cambios, pagos, enlaces públicos y cancelaciones de cada reserva.",
         icon: "material-symbols:calendar-month",
     },
     {
         href: "/admin/payments",
-        title: "Tesorería y pagos",
-        description: "Sigue retenciones, liberaciones y evidencias de pago.",
+        title: "Pagos",
+        description: "Paga a los músicos, transfiere reembolsos y resuelve quejas.",
         icon: "material-symbols:payments",
     },
     {
@@ -227,7 +227,7 @@ export const ADMIN_MODULES: DashboardModule[] = [
     {
         href: "/admin/emails",
         title: "Correos y plantillas",
-        description: "Edita plantillas transaccionales y revisa el historial de envíos.",
+        description: "Edita los correos automáticos y revisa el historial de envíos.",
         icon: "material-symbols:mail",
     },
     {
@@ -403,7 +403,7 @@ export const CONTRACTOR_MODULES: DashboardModule[] = [
         href: "/musicians",
         title: "Explorar músicos",
         description:
-            "Encuentra solistas, bandas, mariachis, orquestas y DJs verificados para tu próximo evento.",
+            "Encuentra solistas, bandas, mariachis, orquestas y DJs para tu próximo evento.",
         icon: "material-symbols:search-rounded",
     },
     {

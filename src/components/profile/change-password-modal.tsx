@@ -141,7 +141,7 @@ export default function ChangePasswordModal({ isOpen, onClose }: Props) {
             <ModalContent>
                 <Form onSubmit={handleSubmit} className="contents w-full" validationBehavior="native">
                     <ModalHeader className="flex items-center gap-2 text-foreground font-semibold">
-                        <Icon icon="solar:lock-password-bold-duotone" className="text-xl text-primary" />
+                        <Icon icon="material-symbols:lock" className="text-xl text-primary" />
                         <span>{hasExistingPassword ? "Cambiar contraseña" : "Crear contraseña"}</span>
                     </ModalHeader>
 

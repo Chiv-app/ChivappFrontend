@@ -46,10 +46,8 @@ export default function MusicianCreateBookingModal({
                         </ModalHeader>
                         <ModalBody className="pb-6">
                             <MusicianCreateBookingForm
-                                onSuccess={(booking) => {
-                                    onCreated?.(booking);
-                                    onClose();
-                                }}
+                                onCreated={onCreated}
+                                onClose={onClose}
                             />
                         </ModalBody>
                     </>

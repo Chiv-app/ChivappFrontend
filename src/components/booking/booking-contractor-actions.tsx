@@ -1,99 +1,32 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Card, CardBody, addToast } from "@heroui/react";
+import { useState } from "react";
+import { Card, CardBody } from "@heroui/react";
 import { Icon } from "@iconify/react";
-import BookingContractConfirmCard from "@/components/booking/booking-contract-confirm-card";
+import BookingAcceptAndPay from "@/components/booking/booking-accept-and-pay";
 import BookingContractorRequestedCard from "@/components/booking/booking-contractor-requested-card";
-import BookingQuoteReviewCard from "@/components/booking/booking-quote-review-card";
-import { acceptQuote, rejectQuote } from "@/lib/bookings";
-import { isDirectExternalBooking } from "@/lib/platform-fee";
-import { getBookingContract } from "@/lib/contracts";
-import type { BookingOut, ContractOut } from "@/types/api";
+import BookingPaidSummary from "@/components/booking/booking-paid-summary";
+import type { BookingOut } from "@/types/api";
 
 type Props = {
     booking: BookingOut;
     onUpdated: (booking: BookingOut) => void;
     onEdit?: () => void;
+    /** «Ver mi reserva», después de pagar. */
+    onDone?: () => void;
 };
 
 export default function BookingContractorActions({
     booking,
     onUpdated,
     onEdit,
+    onDone,
 }: Props) {
-    const [contract, setContract] = useState<ContractOut | null>(null);
-    const [isLoadingContract, setIsLoadingContract] = useState(false);
-    const [isAcceptingQuote, setIsAcceptingQuote] = useState(false);
-    const [isRejectingQuote, setIsRejectingQuote] = useState(false);
+    // La reserva cambia de estado al pagar: esto mantiene visible la confirmación.
+    const [justConfirmed, setJustConfirmed] = useState(false);
 
-    useEffect(() => {
-        if (
-            booking.status !== "contract_pending" &&
-            booking.status !== "contract_signed"
-        ) {
-            void Promise.resolve().then(() => setContract(null));
-            return;
-        }
-
-        void Promise.resolve().then(() => setIsLoadingContract(true));
-        getBookingContract(booking.id)
-            .then(setContract)
-            .catch(() => {
-                setContract(null);
-                addToast({
-                    title: "Contrato no disponible",
-                    description: "No se pudo cargar el acuerdo. Recarga la página.",
-                    color: "warning",
-                });
-            })
-            .finally(() => setIsLoadingContract(false));
-    }, [booking.id, booking.status]);
-
-    async function handleAcceptQuote() {
-        setIsAcceptingQuote(true);
-        try {
-            const currentContract = contract ?? (await getBookingContract(booking.id));
-            setContract(currentContract);
-            const updated = await acceptQuote(booking.id, {
-                contract_body_sha256: currentContract.body_sha256 ?? null,
-            });
-            onUpdated(updated);
-            addToast({
-                title: "Cotización aceptada",
-                description: isDirectExternalBooking(updated)
-                    ? "Revisa y confirma el acuerdo digital (pago directo con el músico, sin cobro en plataforma)."
-                    : "Revisa el contrato, fírmalo y confirma de forma segura con Mercado Pago.",
-                color: "success",
-            });
-        } catch (error) {
-            addToast({
-                title: "Error",
-                description:
-                    error instanceof Error ? error.message : "Intenta de nuevo.",
-                color: "danger",
-            });
-        } finally {
-            setIsAcceptingQuote(false);
-        }
-    }
-
-    async function handleRejectQuote() {
-        setIsRejectingQuote(true);
-        try {
-            const updated = await rejectQuote(booking.id);
-            onUpdated(updated);
-            addToast({ title: "Cotización rechazada", color: "success" });
-        } catch (error) {
-            addToast({
-                title: "Error",
-                description:
-                    error instanceof Error ? error.message : "Intenta de nuevo.",
-                color: "danger",
-            });
-        } finally {
-            setIsRejectingQuote(false);
-        }
+    if (justConfirmed) {
+        return <BookingPaidSummary booking={booking} onUpdated={onUpdated} onDone={onDone} />;
     }
 
     if (booking.status === "requested") {
@@ -106,29 +39,16 @@ export default function BookingContractorActions({
         );
     }
 
-    if (booking.status === "accepted") {
+    // Un solo componente en los tres estados: aceptar cambia el estado a mitad del pago.
+    if (["accepted", "contract_pending", "contract_signed"].includes(booking.status)) {
         return (
-            <BookingQuoteReviewCard
+            <BookingAcceptAndPay
                 booking={booking}
-                isAccepting={isAcceptingQuote}
-                isRejecting={isRejectingQuote}
-                onAccept={handleAcceptQuote}
-                onReject={handleRejectQuote}
-            />
-        );
-    }
-
-    if (
-        booking.status === "contract_pending" ||
-        booking.status === "contract_signed"
-    ) {
-        return (
-            <BookingContractConfirmCard
-                key={booking.id}
-                booking={booking}
-                contract={contract}
-                isLoadingContract={isLoadingContract}
                 onUpdated={onUpdated}
+                onConfirmed={(confirmed) => {
+                    setJustConfirmed(true);
+                    onUpdated(confirmed);
+                }}
             />
         );
     }

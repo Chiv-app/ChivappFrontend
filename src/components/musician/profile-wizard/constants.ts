@@ -81,9 +81,9 @@ export const WIZARD_STEPS: WizardStepDef[] = [
         key: "documents",
         title: "Documento de identidad",
         shortTitle: "DNI",
-        description: "Sube tu DNI, CE o pasaporte para validar tu identidad.",
+        description: "Opcional: sube tu DNI, CE o pasaporte para tener la etiqueta «Verificado».",
         icon: "material-symbols:badge",
-        required: true,
+        required: false,
     },
     {
         key: "contract",

@@ -1,3 +1,5 @@
+import { parseUtcDate } from "@/lib/date-utils";
+
 const UNITS: Array<{ limit: number; divisor: number; unit: Intl.RelativeTimeFormatUnit }> = [
     { limit: 60, divisor: 1, unit: "second" },
     { limit: 3600, divisor: 60, unit: "minute" },
@@ -9,17 +11,10 @@ const UNITS: Array<{ limit: number; divisor: number; unit: Intl.RelativeTimeForm
 
 const rtf = new Intl.RelativeTimeFormat("es", { numeric: "auto" });
 
-/** "hace 5 min", "hace 3 h", "hace 2 días"… a partir de un ISO string pasado. */
+/** "hace 5 min", "hace 3 h", "hace 2 días"… a partir de un ISO string pasado. Sin zona se lee como UTC, que es como lo envía el servidor. */
 export function formatRelativeTime(dateStr: string): string {
     if (!dateStr) return "—";
-    const normalized =
-        typeof dateStr === "string" &&
-        !dateStr.endsWith("Z") &&
-        !dateStr.includes("+") &&
-        !/[+-]\d{2}:\d{2}$/.test(dateStr)
-            ? `${dateStr.replace(" ", "T")}-05:00`
-            : dateStr;
-    const date = new Date(normalized);
+    const date = parseUtcDate(dateStr);
     if (Number.isNaN(date.getTime())) return "—";
 
     const seconds = (Date.now() - date.getTime()) / 1000;

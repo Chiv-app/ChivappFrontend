@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { Button, Chip, Textarea, addToast } from "@heroui/react";
+import { Icon } from "@iconify/react";
 import {
   answerAssistantPending,
   dismissAssistantPending,
   type AssistantConversationOut,
   type AssistantPendingQuestion,
 } from "@/lib/assistant";
+import { parseUtcDate } from "@/lib/date-utils";
 import { InlineNotice, SectionCard, errorText } from "./shared";
 
 const MIN_ANSWER = 3;
@@ -24,29 +26,51 @@ function PendingQuestionCard({
   item,
   profileId,
   onDone,
+  onOpenConversation,
 }: {
   item: AssistantPendingQuestion;
   profileId: string | null;
   onDone: (id: string) => void;
+  onOpenConversation: (conversationId: string) => void;
 }) {
   const [answer, setAnswer] = useState("");
-  const [busy, setBusy] = useState<"answer" | "dismiss" | null>(null);
+  const [busy, setBusy] = useState<"reply" | "teach" | "dismiss" | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const trimmed = answer.trim();
   const canAnswer = trimmed.length >= MIN_ANSWER;
 
-  const submitAnswer = async () => {
+  const clients = item.clients ?? [];
+  const reachable = clients.filter((c) => c.can_reply);
+  const expired = clients.length - reachable.length;
+  const deadline = reachable
+    .map((c) => c.reply_window_expires_at)
+    .filter((d): d is string => Boolean(d))
+    .sort()[0];
+
+  const submitAnswer = async (replyToClient: boolean) => {
     if (!canAnswer) return;
-    setBusy("answer");
+    setBusy(replyToClient ? "reply" : "teach");
     setError(null);
     try {
-      await answerAssistantPending(item.id, trimmed, profileId);
+      const result = await answerAssistantPending(item.id, trimmed, profileId, {
+        replyToClient,
+      });
       onDone(item.id);
+      const sent = result.clients_sent ?? 0;
+      const failed = replyToClient && (sent === 0 || (result.clients_failed ?? 0) > 0);
       addToast({
-        title: "Listo, tu asistente ya lo sabe",
-        description: "La próxima vez que pregunten lo mismo, responderá solo.",
-        color: "success",
+        title: failed
+          ? "Tu asistente lo aprendió, pero no todos lo recibieron"
+          : replyToClient
+            ? sent === 1
+              ? "Respuesta enviada y aprendida"
+              : `Enviada a ${sent} clientes y aprendida`
+            : "Listo, tu asistente ya lo sabe",
+        description: failed
+          ? result.client_notice || "Abre el chat para responder al cliente."
+          : "La próxima vez que pregunten lo mismo, responderá solo.",
+        color: failed ? "warning" : "success",
       });
     } catch (err: unknown) {
       setError(errorText(err, "No se pudo guardar tu respuesta."));
@@ -93,22 +117,63 @@ function PendingQuestionCard({
         value={answer}
         onValueChange={setAnswer}
       />
+      {clients.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs text-default-600">
+            {reachable.length > 0
+              ? `${reachable.length === 1 ? "Este cliente puede" : "Estos clientes pueden"} recibir tu respuesta por WhatsApp${
+                  deadline
+                    ? ` hasta el ${parseUtcDate(deadline).toLocaleString("es-PE", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`
+                    : ""
+                }.`
+              : null}
+            {expired > 0
+              ? ` ${reachable.length > 0 ? "A otros ya no se les puede escribir desde aquí" : "Ya no se le puede escribir al cliente desde aquí"}: WhatsApp solo deja responder hasta 24 horas después de su último mensaje. Puedes enseñar la respuesta y escribirle desde tu celular.`
+              : null}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {clients.map((client) => (
+              <Button
+                key={client.conversation_id}
+                variant="flat"
+                className="min-h-11"
+                startContent={<Icon icon="lucide:message-square" width={15} />}
+                onPress={() => onOpenConversation(client.conversation_id)}
+              >
+                Ver chat de {client.client_name || "cliente"}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
       {error && <InlineNotice>{error}</InlineNotice>}
       <div className="flex flex-wrap items-center gap-2">
+        {reachable.length > 0 && (
+          <Button
+            color="primary"
+            className="min-h-11 font-semibold"
+            isLoading={busy === "reply"}
+            isDisabled={!canAnswer || (busy !== null && busy !== "reply")}
+            onPress={() => void submitAnswer(true)}
+          >
+            Responder al cliente y enseñar
+          </Button>
+        )}
         <Button
           color="primary"
-          size="sm"
-          isLoading={busy === "answer"}
-          isDisabled={!canAnswer || busy === "dismiss"}
-          onPress={() => void submitAnswer()}
+          variant={reachable.length > 0 ? "flat" : "solid"}
+          className="min-h-11 font-semibold"
+          isLoading={busy === "teach"}
+          isDisabled={!canAnswer || (busy !== null && busy !== "teach")}
+          onPress={() => void submitAnswer(false)}
         >
-          Guardar y enseñar
+          Solo enseñar
         </Button>
         <Button
-          size="sm"
           variant="light"
+          className="min-h-11"
           isLoading={busy === "dismiss"}
-          isDisabled={busy === "answer"}
+          isDisabled={busy !== null && busy !== "dismiss"}
           onPress={() => void dismiss()}
         >
           No es algo que deba responder
@@ -126,7 +191,7 @@ export default function AssistantPendingTab({
   onOpenConversation,
 }: {
   profileId: string | null;
-  /** Conversaciones con estado «needs_musician» del perfil seleccionado. */
+  /** Conversaciones del perfil seleccionado que esperan al músico. */
   conversations: AssistantConversationOut[];
   pending: AssistantPendingQuestion[];
   onPendingResolved: (id: string) => void;
@@ -148,7 +213,7 @@ export default function AssistantPendingTab({
       {conversations.length > 0 && (
         <SectionCard
           title="Conversaciones que requieren tu atención"
-          subtitle="El asistente se detuvo y espera que intervengas."
+          subtitle="La IA no escribe más en estos chats hasta que la reactives, o WhatsApp no entregó su respuesta."
         >
           <ul className="flex flex-col gap-3">
             {conversations.map((conv) => {
@@ -180,7 +245,7 @@ export default function AssistantPendingTab({
                   <div>
                     <Button
                       color="primary"
-                      size="sm"
+                      className="min-h-11"
                       onPress={() => onOpenConversation(conv.id)}
                     >
                       Abrir conversación
@@ -196,7 +261,7 @@ export default function AssistantPendingTab({
       {pending.length > 0 && (
         <SectionCard
           title="Dudas que tu asistente no supo responder"
-          subtitle="Responde una vez. La próxima vez que pregunten lo mismo, contestará solo."
+          subtitle="Responde una vez: le llega al cliente y tu asistente lo aprende para la próxima."
         >
           <ul className="flex flex-col gap-3">
             {pending.map((item) => (
@@ -205,6 +270,7 @@ export default function AssistantPendingTab({
                 item={item}
                 profileId={profileId}
                 onDone={onPendingResolved}
+                onOpenConversation={onOpenConversation}
               />
             ))}
           </ul>

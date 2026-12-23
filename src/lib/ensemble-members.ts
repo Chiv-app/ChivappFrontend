@@ -138,19 +138,21 @@ export function upsertBookingMemberPayouts(
     bookingId: string,
     items: { ensemble_member_id: string; amount: number; note?: string | null }[],
     lock = false,
+    paidMemberIds: string[] = [],
 ): Promise<BookingMemberPayoutOut[]> {
     return apiFetch(`/bookings/${bookingId}/member-payouts`, {
         method: "PUT",
-        body: JSON.stringify({ items, lock }),
+        body: JSON.stringify({ items, lock, paid_member_ids: paidMemberIds }),
     });
 }
 
-export function markBookingMemberPayoutPaid(
+/** Corrige un pago marcado por error: vuelve a quedar pendiente. */
+export function undoBookingMemberPayoutPaid(
     bookingId: string,
     payoutId: string,
 ): Promise<BookingMemberPayoutOut> {
     return apiFetch(
-        `/bookings/${bookingId}/member-payouts/${payoutId}/mark-paid`,
+        `/bookings/${bookingId}/member-payouts/${payoutId}/unmark-paid`,
         { method: "POST" },
     );
 }

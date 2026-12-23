@@ -455,7 +455,7 @@ export default function MusicianReportsView() {
                                     aria-label="Gráfico de barras de reservas, monto cotizado y monto cobrado por periodo"
                                 >
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <BarChart data={data.series}>
+                                        <BarChart accessibilityLayer={false} data={data.series}>
                                             <CartesianGrid
                                                 strokeDasharray="3 3"
                                                 opacity={0.3}
@@ -499,7 +499,7 @@ export default function MusicianReportsView() {
                                     aria-label="Gráfico de barras de pagos a integrantes y monto por cobrar por periodo"
                                 >
                                     <ResponsiveContainer width="100%" height="100%">
-                                        <BarChart data={data.series}>
+                                        <BarChart accessibilityLayer={false} data={data.series}>
                                             <CartesianGrid
                                                 strokeDasharray="3 3"
                                                 opacity={0.3}
@@ -544,8 +544,8 @@ export default function MusicianReportsView() {
                                         aria-label="Gráfico circular de distribución de reservas por estado"
                                     >
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
+                                            <PieChart accessibilityLayer={false} aria-hidden="true">
+                                                <Pie rootTabIndex={-1}
                                                     data={statusPie}
                                                     dataKey="value"
                                                     nameKey="name"
@@ -589,8 +589,8 @@ export default function MusicianReportsView() {
                                         aria-label="Gráfico circular de distribución de repartos por estado"
                                     >
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
+                                            <PieChart accessibilityLayer={false} aria-hidden="true">
+                                                <Pie rootTabIndex={-1}
                                                     data={payoutPie}
                                                     dataKey="value"
                                                     nameKey="name"
@@ -653,7 +653,7 @@ export default function MusicianReportsView() {
                                         }}
                                     >
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <BarChart
+                                            <BarChart accessibilityLayer={false}
                                                 data={memberPayChart}
                                                 layout="vertical"
                                                 margin={{ left: 8, right: 16, top: 8 }}
@@ -736,8 +736,8 @@ export default function MusicianReportsView() {
                                         aria-label="Gráfico circular de participación del reparto por integrante"
                                     >
                                         <ResponsiveContainer width="100%" height="100%">
-                                            <PieChart>
-                                                <Pie
+                                            <PieChart accessibilityLayer={false} aria-hidden="true">
+                                                <Pie rootTabIndex={-1}
                                                     data={memberSharePie}
                                                     dataKey="value"
                                                     nameKey="name"

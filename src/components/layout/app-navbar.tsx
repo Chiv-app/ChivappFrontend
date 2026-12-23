@@ -459,6 +459,10 @@ export default function AppNavbar() {
                                             description: "text-xs text-default-500",
                                         }}
                                         onAction={(key) => {
+                                            if (key === "help") {
+                                                window.dispatchEvent(new Event("chivapp:open-help"));
+                                                return;
+                                            }
                                             if (key === "logout") {
                                                 void handleLogout();
                                                 return;
@@ -631,6 +635,21 @@ export default function AppNavbar() {
                                         ) : null}
 
                                         <DropdownSection>
+                                            <DropdownItem
+                                                key="help"
+                                                startContent={
+                                                    <span className="flex size-8 items-center justify-center rounded-lg bg-default-100 text-default-600">
+                                                        <Icon
+                                                            icon="material-symbols:support-agent"
+                                                            width={18}
+                                                            aria-hidden="true"
+                                                        />
+                                                    </span>
+                                                }
+                                                description="Escríbenos o revisa tus consultas"
+                                            >
+                                                Ayuda y comentarios
+                                            </DropdownItem>
                                             <DropdownItem
                                                 key="logout"
                                                 className="text-danger-text data-[hover=true]:bg-danger/10 data-[hover=true]:text-danger-text"

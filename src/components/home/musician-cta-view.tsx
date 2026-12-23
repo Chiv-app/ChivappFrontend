@@ -34,7 +34,7 @@ export default function MusicianCtaSection() {
                         Es momento de celebrar
                     </h2>
                     <p className="text-lg md:text-2xl text-background/80 mb-12 text-pretty">
-                        Músicos, bandas, orquestas y DJs verificados listos para hacer de tu evento algo inolvidable.
+                        Músicos, bandas, orquestas y DJs listos para hacer de tu evento algo inolvidable.
                     </p>
 
                     <div className="flex flex-col sm:flex-row gap-6 mb-16 sm:mb-24 w-full sm:w-auto">

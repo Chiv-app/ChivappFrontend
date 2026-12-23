@@ -1,3 +1,5 @@
+import { parseEventDateParam } from "@/lib/date-utils";
+
 /**
  * Cotización múltiple: pedir cotización a varios artistas con una sola solicitud.
  * El backend acepta hasta 5 artistas y el envío es todo o nada.
@@ -21,7 +23,9 @@ export function parseMultiQuoteIds(value: string | null | undefined): string[] {
     return Array.from(seen);
 }
 
-export function buildMultiQuoteHref(ids: string[]): string {
+/** La fecha buscada viaja al formulario para no pedirla otra vez. */
+export function buildMultiQuoteHref(ids: string[], eventDate?: string): string {
     const clean = parseMultiQuoteIds(ids.join(","));
-    return `${MULTI_QUOTE_PATH}?ids=${clean.map(encodeURIComponent).join(",")}`;
+    const date = parseEventDateParam(eventDate);
+    return `${MULTI_QUOTE_PATH}?ids=${clean.map(encodeURIComponent).join(",")}${date ? `&fecha=${date}` : ""}`;
 }

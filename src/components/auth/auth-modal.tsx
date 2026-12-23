@@ -34,7 +34,7 @@ const AUTH_HEADLINES: Array<{
     },
     {
         lines: ["Contrata músicos", "y agrupaciones"],
-        highlight: "verificadas",
+        highlight: "a tu medida",
         tail: "en todo el Perú",
     },
     {
@@ -132,7 +132,7 @@ export default function AuthModal({
                                     <RotatingAuthHeadline />
 
                                     <p className="text-sm text-white/75 leading-relaxed font-medium max-w-[34ch]">
-                                        Conecta de inmediato con agrupaciones y solistas verificados, cotizaciones claras y pago protegido.
+                                        Conecta de inmediato con agrupaciones y solistas, cotizaciones claras y pago protegido.
                                     </p>
                                 </div>
 

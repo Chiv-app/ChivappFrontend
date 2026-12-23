@@ -452,12 +452,46 @@ export function releaseAdminSettlement(
     );
 }
 
-export function getAdminSettlementsExportUrl(state?: string): string {
-    const base = getApiUrl();
-    const qs = state ? `?state=${encodeURIComponent(state)}` : "";
-    return `${base}/admin/settlements/export${qs}`;
+/** Solo trae lo que está listo para pagar. */
+export function getAdminSettlementsExportUrl(): string {
+    return `${getApiUrl()}/admin/settlements/export`;
 }
 
+export function getAdminTodo() {
+    return apiFetch<import("@/types/api").AdminTodo>("/admin/todo");
+}
+
+export function getAdminPayables() {
+    return apiFetch<import("@/types/api").AdminPayableMusician[]>("/admin/payables");
+}
+
+export function getAdminRefunds() {
+    return apiFetch<import("@/types/api").AdminRefundTask[]>("/admin/refunds");
+}
+
+export function requestMusicianPayoutAccount(musicianId: string) {
+    return apiFetch<{ requested_at: string; sent_now: boolean }>(
+        `/admin/payables/${musicianId}/request-account`,
+        { method: "POST" },
+    );
+}
+
+/** Registra una transferencia ya hecha: todos los shows quedan pagados a la vez. */
+export function registerMusicianPayout(
+    musicianId: string,
+    payload: {
+        booking_ids: string[];
+        expected_amount: number;
+        reference: string | null;
+        evidence_url?: string | null;
+        notes?: string | null;
+    },
+) {
+    return apiFetch<import("@/types/api").AdminRegisterPayoutOut>(
+        `/admin/payables/${musicianId}/pay`,
+        { method: "POST", body: JSON.stringify(payload) },
+    );
+}
 
 export function sendAdminRefundTransfer(
     bookingId: string,

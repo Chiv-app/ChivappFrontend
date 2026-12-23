@@ -5,12 +5,8 @@ import Link from "next/link";
 import { Button, Chip, Input, Spinner, Textarea, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import {
-  createAssistantKnowledge,
   deleteAssistantKnowledge,
-  listAssistantKnowledge,
-  updateAssistantKnowledge,
   type AssistantKnowledgeEntry,
-  type MusicianAssistantConfigOut,
 } from "@/lib/assistant";
 import SmartImportCard from "./smart-import-card";
 import {
@@ -19,12 +15,15 @@ import {
   getPartialRefundMaxDays,
   type CancellationPolicy,
 } from "@/lib/cancellation-policy";
-import { InlineNotice, SectionCard, errorText } from "./shared";
-
-const MAX_ENTRIES = 100;
-const MAX_QUESTION = 300;
-const MAX_ANSWER = 2000;
-const MIN_TEXT = 3;
+import { FoldedCard, InlineNotice, SectionCard, errorText } from "./shared";
+import {
+  MAX_ANSWER,
+  MAX_KNOWLEDGE,
+  MAX_QUESTION,
+  MIN_TEXT,
+  type KnowledgeDraft,
+} from "./training-draft";
+import type { Training } from "./use-training";
 
 const SOURCE_LABELS: Record<string, string> = {
   tu: "Tú",
@@ -65,12 +64,18 @@ const SOURCES: { title: string; hint: string }[] = [
   },
 ];
 
+type KnowledgeProps = {
+  draft: KnowledgeDraft;
+  onChange: Training["setKnowledge"];
+  errors: Record<string, string>;
+};
+
 function SourcesCard() {
   return (
-    <SectionCard
+    <FoldedCard
       title="De dónde responde tu asistente"
       icon="material-symbols:info-outline"
-      subtitle="No es una lista cerrada de preguntas. Usa estos datos, entiende lo que pregunta el cliente y lo redacta con sus propias palabras. Si la respuesta no está en ninguno, no inventa: te lo pregunta."
+      summary="Usa tus datos y los redacta con sus palabras. Si no sabe algo, no inventa: te lo pregunta."
     >
       <ol className="flex flex-col gap-3">
         {SOURCES.map((s, i) => (
@@ -88,7 +93,7 @@ function SourcesCard() {
           </li>
         ))}
       </ol>
-    </SectionCard>
+    </FoldedCard>
   );
 }
 
@@ -124,7 +129,7 @@ function ContractCard() {
         <Button
           as={Link}
           href="/musician/profile"
-          size="sm"
+          className="min-h-11"
           variant="flat"
           startContent={
             <Icon icon="material-symbols:edit-outline" width={16} />
@@ -153,85 +158,38 @@ function ContractCard() {
 
 function InterviewCard({
   entries,
-  profileId,
-  onSaved,
-}: {
-  entries: AssistantKnowledgeEntry[];
-  profileId: string | null;
-  onSaved: (entry: AssistantKnowledgeEntry) => void;
-}) {
-  const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const done = index >= INTERVIEW.length;
+  draft,
+  onChange,
+  errors,
+}: KnowledgeProps & { entries: AssistantKnowledgeEntry[] }) {
+  const index = draft.interviewIndex;
   const current = INTERVIEW[index];
-  const existing = current
-    ? entries.find((e) => e.question === current.question)
-    : undefined;
-  const text = answers[index] ?? existing?.answer ?? "";
-  const canSave = text.trim().length >= MIN_TEXT && text.trim().length <= MAX_ANSWER;
-
-  const next = () => {
-    setError(null);
-    setIndex((i) => i + 1);
-  };
-
-  const saveAndContinue = async () => {
-    if (!current || !canSave) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const payload = { question: current.question, answer: text.trim() };
-      const entry = existing
-        ? await updateAssistantKnowledge(existing.id, payload, profileId)
-        : await createAssistantKnowledge(
-            { ...payload, source: "entrevista" },
-            profileId,
-          );
-      onSaved(entry);
-      next();
-    } catch (err: unknown) {
-      setError(errorText(err, "No se pudo guardar tu respuesta."));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const setIndex = (interviewIndex: number) =>
+    onChange((k) => ({ ...k, interviewIndex }));
+  const answerOf = (question: string) =>
+    draft.interview[question] ??
+    entries.find((e) => e.question === question)?.answer ??
+    "";
+  const answered = INTERVIEW.filter(
+    (q) => answerOf(q.question).trim().length >= MIN_TEXT,
+  ).length;
 
   return (
     <SectionCard
       title="Entrevista guiada"
       icon="material-symbols:chat"
-      subtitle="En vez de un formulario en blanco, te preguntamos de a una cosa."
+      subtitle="Cuatro preguntas que casi todos los clientes hacen. Responde las que quieras; puedes volver a cualquiera."
+      action={
+        <Chip size="sm" variant="flat" color="primary">
+          {answered} de {INTERVIEW.length} respondidas
+        </Chip>
+      }
     >
-      {done ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="text-sm text-default-600">
-            Terminaste la entrevista. Puedes volver a empezar cuando quieras.
-          </p>
-          <Button
-            size="sm"
-            variant="flat"
-            onPress={() => {
-              setIndex(0);
-              setAnswers({});
-              setError(null);
-            }}
-          >
-            Empezar de nuevo
-          </Button>
-        </div>
-      ) : (
+      {current ? (
         <div className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <p className="text-xs font-bold text-default-600">
-              Pregunta {index + 1} de {INTERVIEW.length}
-            </p>
-            <Chip size="sm" variant="flat">
-              {Math.round((index / INTERVIEW.length) * 100)} % completado
-            </Chip>
-          </div>
+          <p className="text-xs font-bold text-default-600">
+            Pregunta {index + 1} de {INTERVIEW.length}
+          </p>
           <h3 className="text-base font-bold text-foreground">
             {current.question}
           </h3>
@@ -241,23 +199,56 @@ function InterviewCard({
             minRows={3}
             variant="bordered"
             maxLength={MAX_ANSWER}
-            value={text}
-            onValueChange={(v) => setAnswers((a) => ({ ...a, [index]: v }))}
+            value={answerOf(current.question)}
+            onValueChange={(text) =>
+              onChange((k) => ({
+                ...k,
+                interview: { ...k.interview, [current.question]: text },
+              }))
+            }
           />
-          {error && <InlineNotice>{error}</InlineNotice>}
+          {errors[`interview:${current.question}`] && (
+            <InlineNotice>
+              {errors[`interview:${current.question}`]}
+            </InlineNotice>
+          )}
           <div className="flex flex-wrap items-center gap-2">
+            {index > 0 && (
+              <Button
+                variant="light"
+                className="min-h-11"
+                onPress={() => setIndex(index - 1)}
+              >
+                Pregunta anterior
+              </Button>
+            )}
             <Button
+              variant="flat"
               color="primary"
-              isLoading={saving}
-              isDisabled={!canSave}
-              onPress={() => void saveAndContinue()}
+              className="min-h-11 font-semibold"
+              onPress={() => setIndex(index + 1)}
             >
-              Guardar y seguir
-            </Button>
-            <Button variant="light" isDisabled={saving} onPress={next}>
-              Saltar
+              {answerOf(current.question).trim()
+                ? index + 1 < INTERVIEW.length
+                  ? "Siguiente pregunta"
+                  : "Terminar"
+                : "Saltar"}
             </Button>
           </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-sm text-default-600">
+            Terminaste la entrevista. Lo que respondiste se guarda con «Guardar
+            y probar».
+          </p>
+          <Button
+            variant="flat"
+            className="min-h-11"
+            onPress={() => setIndex(0)}
+          >
+            Revisar mis respuestas
+          </Button>
         </div>
       )}
     </SectionCard>
@@ -267,43 +258,28 @@ function InterviewCard({
 function EntryRow({
   entry,
   profileId,
-  onChanged,
+  draft,
+  onChange,
+  errors,
   onRemoved,
-}: {
+}: KnowledgeProps & {
   entry: AssistantKnowledgeEntry;
   profileId: string | null;
-  onChanged: (entry: AssistantKnowledgeEntry) => void;
   onRemoved: (id: string) => void;
 }) {
-  const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [question, setQuestion] = useState(entry.question);
-  const [answer, setAnswer] = useState(entry.answer);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const edit = draft.edits[entry.id];
+  const shownError = errors[`edit:${entry.id}`] ?? error;
 
-  const valid =
-    question.trim().length >= MIN_TEXT && answer.trim().length >= MIN_TEXT;
-
-  const save = async () => {
-    if (!valid) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const updated = await updateAssistantKnowledge(
-        entry.id,
-        { question: question.trim(), answer: answer.trim() },
-        profileId,
-      );
-      onChanged(updated);
-      setEditing(false);
-      addToast({ title: "Respuesta actualizada", color: "success" });
-    } catch (err: unknown) {
-      setError(errorText(err, "No se pudo guardar el cambio."));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const setEdit = (next: { question: string; answer: string } | null) =>
+    onChange((k) => {
+      const edits = { ...k.edits };
+      if (next) edits[entry.id] = next;
+      else delete edits[entry.id];
+      return { ...k, edits };
+    });
 
   const remove = async () => {
     setBusy(true);
@@ -320,7 +296,7 @@ function EntryRow({
     }
   };
 
-  if (editing) {
+  if (edit) {
     return (
       <li className="flex flex-col gap-3 border-t border-default-200 py-4 first:border-t-0">
         <Input
@@ -328,41 +304,29 @@ function EntryRow({
           size="sm"
           variant="bordered"
           maxLength={MAX_QUESTION}
-          value={question}
-          onValueChange={setQuestion}
+          value={edit.question}
+          onValueChange={(question) => setEdit({ ...edit, question })}
         />
         <Textarea
           label="Tu respuesta"
           minRows={3}
           variant="bordered"
           maxLength={MAX_ANSWER}
-          value={answer}
-          onValueChange={setAnswer}
+          value={edit.answer}
+          onValueChange={(answer) => setEdit({ ...edit, answer })}
         />
-        {error && <InlineNotice>{error}</InlineNotice>}
-        <div className="flex flex-wrap gap-2">
+        {shownError && <InlineNotice>{shownError}</InlineNotice>}
+        <div className="flex flex-wrap items-center gap-3">
           <Button
-            color="primary"
-            size="sm"
-            isLoading={busy}
-            isDisabled={!valid}
-            onPress={() => void save()}
+            variant="flat"
+            className="min-h-11"
+            onPress={() => setEdit(null)}
           >
-            Guardar cambios
+            Descartar este cambio
           </Button>
-          <Button
-            size="sm"
-            variant="light"
-            isDisabled={busy}
-            onPress={() => {
-              setEditing(false);
-              setQuestion(entry.question);
-              setAnswer(entry.answer);
-              setError(null);
-            }}
-          >
-            Cancelar
-          </Button>
+          <span className="text-xs text-default-500">
+            Se guarda con «Guardar y probar».
+          </span>
         </div>
       </li>
     );
@@ -381,23 +345,23 @@ function EntryRow({
           {SOURCE_LABELS[entry.source] ?? entry.source}
         </Chip>
       </div>
-      {error && <InlineNotice>{error}</InlineNotice>}
+      {shownError && <InlineNotice>{shownError}</InlineNotice>}
       {confirming ? (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-default-600">
             ¿Quitar esta respuesta? El asistente dejará de usarla.
           </span>
           <Button
-            size="sm"
             color="danger"
+            className="min-h-11"
             isLoading={busy}
             onPress={() => void remove()}
           >
             Sí, quitar
           </Button>
           <Button
-            size="sm"
             variant="light"
+            className="min-h-11"
             isDisabled={busy}
             onPress={() => setConfirming(false)}
           >
@@ -407,19 +371,23 @@ function EntryRow({
       ) : (
         <div className="flex gap-2">
           <Button
-            size="sm"
             variant="flat"
-            onPress={() => setEditing(true)}
+            className="min-h-11"
+            aria-label={`Editar: ${entry.question}`}
+            onPress={() =>
+              setEdit({ question: entry.question, answer: entry.answer })
+            }
             startContent={
-              <Icon icon="material-symbols:edit-outline" width={15} />
+              <Icon icon="material-symbols:edit-outline" width={16} />
             }
           >
             Editar
           </Button>
           <Button
-            size="sm"
             variant="light"
             color="danger"
+            className="min-h-11"
+            aria-label={`Quitar: ${entry.question}`}
             onPress={() => setConfirming(true)}
           >
             Quitar
@@ -431,42 +399,16 @@ function EntryRow({
 }
 
 function AddEntryForm({
-  profileId,
+  draft,
+  onChange,
+  errors,
   disabled,
-  onAdded,
-}: {
-  profileId: string | null;
-  disabled: boolean;
-  onAdded: (entry: AssistantKnowledgeEntry) => void;
-}) {
-  const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
+}: KnowledgeProps & { disabled: boolean }) {
+  const { question, answer } = draft.form;
   const valid =
     question.trim().length >= MIN_TEXT && answer.trim().length >= MIN_TEXT;
-
-  const add = async () => {
-    if (!valid) return;
-    setSaving(true);
-    setError(null);
-    try {
-      const entry = await createAssistantKnowledge(
-        { question: question.trim(), answer: answer.trim(), source: "tu" },
-        profileId,
-      );
-      onAdded(entry);
-      setQuestion("");
-      setAnswer("");
-      addToast({ title: "Respuesta agregada", color: "success" });
-    } catch (err: unknown) {
-      // El 422 trae el motivo en español (por ejemplo, que eso lo define la contrata): se muestra tal cual.
-      setError(errorText(err, "No se pudo agregar la respuesta."));
-    } finally {
-      setSaving(false);
-    }
-  };
+  const setForm = (patch: Partial<KnowledgeDraft["form"]>) =>
+    onChange((k) => ({ ...k, form: { ...k.form, ...patch } }));
 
   return (
     <div className="flex flex-col gap-3 border-t border-default-200 pt-4">
@@ -479,7 +421,7 @@ function AddEntryForm({
         maxLength={MAX_QUESTION}
         isDisabled={disabled}
         value={question}
-        onValueChange={setQuestion}
+        onValueChange={(value) => setForm({ question: value })}
       />
       <Textarea
         label="Tu respuesta"
@@ -489,18 +431,34 @@ function AddEntryForm({
         maxLength={MAX_ANSWER}
         isDisabled={disabled}
         value={answer}
-        onValueChange={setAnswer}
+        onValueChange={(value) => setForm({ answer: value })}
       />
-      {error && <InlineNotice>{error}</InlineNotice>}
+      {errors.form && <InlineNotice>{errors.form}</InlineNotice>}
       <div>
         <Button
+          variant="flat"
           color="primary"
-          isLoading={saving}
+          className="min-h-11 font-semibold"
           isDisabled={!valid || disabled}
-          onPress={() => void add()}
+          onPress={() =>
+            onChange((k) => ({
+              ...k,
+              form: { question: "", answer: "" },
+              newEntries: [
+                ...k.newEntries,
+                {
+                  id: `tuya-${Date.now()}`,
+                  question: question.trim(),
+                  answer: answer.trim(),
+                  source: "tu",
+                  selected: true,
+                },
+              ],
+            }))
+          }
           startContent={<Icon icon="material-symbols:add" width={18} />}
         >
-          Agregar
+          Agregar otra
         </Button>
       </div>
     </div>
@@ -508,78 +466,55 @@ function AddEntryForm({
 }
 
 export default function AssistantKnowledgeTab({
-  profileId,
-  config,
-  onConfigSaved,
+  training,
 }: {
-  profileId: string | null;
-  config?: MusicianAssistantConfigOut | null;
-  onConfigSaved?: (config: MusicianAssistantConfigOut) => void;
+  training: Pick<
+    Training,
+    | "profileId"
+    | "knowledge"
+    | "setKnowledge"
+    | "entries"
+    | "entriesError"
+    | "opErrors"
+    | "removeEntry"
+    | "reloadEntries"
+  >;
 }) {
-  const [entries, setEntries] = useState<AssistantKnowledgeEntry[] | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      try {
-        const list = await listAssistantKnowledge(profileId);
-        if (cancelled) return;
-        setEntries(list);
-        setLoadError(null);
-      } catch (err: unknown) {
-        if (cancelled) return;
-        setLoadError(errorText(err, "No se pudieron cargar tus respuestas."));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [profileId]);
-
-  const upsert = (entry: AssistantKnowledgeEntry) =>
-    setEntries((prev) => {
-      const list = prev ?? [];
-      return list.some((e) => e.id === entry.id)
-        ? list.map((e) => (e.id === entry.id ? entry : e))
-        : [entry, ...list];
-    });
-
-  const remove = (id: string) =>
-    setEntries((prev) => (prev ?? []).filter((e) => e.id !== id));
-
+  const { entries, entriesError, profileId } = training;
+  const props: KnowledgeProps = {
+    draft: training.knowledge,
+    onChange: training.setKnowledge,
+    errors: training.opErrors,
+  };
   const count = entries?.length ?? 0;
+  const pendingCount = training.knowledge.newEntries.filter(
+    (e) => e.selected,
+  ).length;
+  const full = count + pendingCount >= MAX_KNOWLEDGE;
 
   return (
-    <div className="flex flex-col gap-5">
-      <SmartImportCard
-        profileId={profileId}
-        config={config}
-        disabled={count >= MAX_ENTRIES}
-        onConfigSaved={onConfigSaved}
-        onEntriesAdded={(added) => {
-          setEntries((prev) => {
-            const list = prev ?? [];
-            const ids = new Set(added.map((e) => e.id));
-            return [...added, ...list.filter((e) => !ids.has(e.id))];
-          });
-        }}
-      />
-      <SourcesCard />
-      <ContractCard />
-      <InterviewCard
-        entries={entries ?? []}
-        profileId={profileId}
-        onSaved={upsert}
-      />
+    <div className="flex flex-col gap-4">
+      <SmartImportCard {...props} profileId={profileId} disabled={full} />
+      <InterviewCard {...props} entries={entries ?? []} />
 
       <SectionCard
         title="Respuestas que le diste"
         icon="material-symbols:library-music-outline"
-        subtitle={`${count} de ${MAX_ENTRIES}. No son preguntas exactas: el asistente las usa como datos y responde aunque el cliente pregunte con otras palabras.`}
+        subtitle={`${count} de ${MAX_KNOWLEDGE}. No son preguntas exactas: el asistente las usa como datos y responde aunque el cliente pregunte con otras palabras.`}
       >
-        {loadError && <InlineNotice>{loadError}</InlineNotice>}
-        {!entries && !loadError && (
+        {entriesError && (
+          <div className="flex flex-col items-start gap-2">
+            <InlineNotice>{entriesError}</InlineNotice>
+            <Button
+              variant="flat"
+              className="min-h-11"
+              onPress={training.reloadEntries}
+            >
+              Reintentar
+            </Button>
+          </div>
+        )}
+        {!entries && !entriesError && (
           <div className="flex justify-center py-6">
             <Spinner size="sm" label="Cargando tus respuestas..." />
           </div>
@@ -595,26 +530,25 @@ export default function AssistantKnowledgeTab({
             {entries.map((entry) => (
               <EntryRow
                 key={entry.id}
+                {...props}
                 entry={entry}
                 profileId={profileId}
-                onChanged={upsert}
-                onRemoved={remove}
+                onRemoved={training.removeEntry}
               />
             ))}
           </ul>
         )}
-        {count >= MAX_ENTRIES && (
+        {full && (
           <InlineNotice tone="warning">
-            Llegaste al máximo de {MAX_ENTRIES} respuestas. Quita alguna para
+            Llegaste al máximo de {MAX_KNOWLEDGE} respuestas. Quita alguna para
             agregar otra.
           </InlineNotice>
         )}
-        <AddEntryForm
-          profileId={profileId}
-          disabled={count >= MAX_ENTRIES}
-          onAdded={upsert}
-        />
+        <AddEntryForm {...props} disabled={full} />
       </SectionCard>
+
+      <ContractCard />
+      <SourcesCard />
     </div>
   );
 }

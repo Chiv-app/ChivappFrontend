@@ -124,7 +124,7 @@ export default async function TermsPage() {
                         </Link>
                         : si cancela el contratista, se le reembolsa el 100 % de la tarifa del artista cuando faltan {policy.full_refund_min_days} días calendario o más para el evento, el {policy.partial_refund_percent} % cuando faltan entre {policy.partial_refund_min_days} y {maxPartialDays} días y 0 % cuando faltan
                         menos de {policy.no_refund_below_days} días; si cancela el músico, se reembolsa el {policy.musician_fault_refund_percent} % de la tarifa del artista al contratista. La comisión de servicio y el costo de la pasarela de pagos no son reembolsables en ningún caso. Todo reembolso es revisado y aprobado por{" "}
-                        {SITE_NAME} antes de enviarse a través de Mercado Pago.
+                        {SITE_NAME} antes de transferirse por Yape, Plin o transferencia bancaria.
                     </li>
                     <li>
                         <strong className="text-foreground">Liquidación y desembolso al músico:</strong>{" "}

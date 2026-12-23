@@ -173,10 +173,10 @@ describe("toMusicianDetailFromOwnedProfile", () => {
         ]);
     });
 
-    it("derives is_verified from a published status", () => {
-        const published = toMusicianDetailFromOwnedProfile(ownedProfile({ status: "published" }));
-        const draft = toMusicianDetailFromOwnedProfile(ownedProfile({ status: "draft" }));
-        expect(published.verified).toBe(true);
-        expect(draft.verified).toBe(false);
+    it("shows «Verificado» only when the identity document is approved", () => {
+        const approved = toMusicianDetailFromOwnedProfile(ownedProfile({ status: "published", identity_status: "approved" }));
+        const published = toMusicianDetailFromOwnedProfile(ownedProfile({ status: "published", identity_status: "none" }));
+        expect(approved.verified).toBe(true);
+        expect(published.verified).toBe(false);
     });
 });

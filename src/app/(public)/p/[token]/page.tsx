@@ -41,7 +41,7 @@ function CompletedBookingCard() {
         <div className="min-h-[70dvh] bg-default-50 flex items-center justify-center p-4">
             <div className="max-w-md w-full bg-content1 rounded-3xl p-8 text-center shadow-lg border border-default-100">
                 <div className="w-16 h-16 bg-success/10 text-success-text rounded-full flex items-center justify-center mx-auto mb-6">
-                    <Icon icon="solar:check-circle-bold" width={36} />
+                    <Icon icon="material-symbols:check-circle" width={36} />
                 </div>
                 <h1 className="text-2xl font-bold mb-2">¡Reserva completada!</h1>
                 <p className="text-default-500 mb-6">
@@ -56,7 +56,7 @@ function CompletedBookingCard() {
                         className="inline-flex items-center justify-center gap-2 w-full h-11 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                     >
                         Ir a mis reservas
-                        <Icon icon="solar:arrow-right-linear" width={18} />
+                        <Icon icon="material-symbols:arrow-forward-rounded" width={18} />
                     </Link>
                     <Link
                         href="/forgot-password"
@@ -138,7 +138,7 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
             <div className="min-h-[70dvh] bg-default-50 flex items-center justify-center p-4">
                 <div className="max-w-md w-full bg-content1 rounded-3xl p-8 text-center shadow-lg border border-default-100">
                     <div className="w-16 h-16 bg-warning/10 text-warning-text rounded-full flex items-center justify-center mx-auto mb-6">
-                        <Icon icon="solar:refresh-circle-bold" width={36} />
+                        <Icon icon="material-symbols:refresh" width={36} />
                     </div>
                     <h1 className="text-2xl font-bold mb-2">
                         Servicio temporalmente no disponible
@@ -149,13 +149,13 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
                     <div className="flex flex-col sm:flex-row gap-3">
                         <a
                             href={`/p/${encodeURIComponent(token)}`}
-                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            className="inline-flex items-center justify-center gap-2 sm:flex-1 min-h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                             Reintentar
                         </a>
                         <Link
                             href="/musicians"
-                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            className="inline-flex items-center justify-center gap-2 sm:flex-1 min-h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                             Explorar músicos
                         </Link>
@@ -170,7 +170,7 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
             <div className="min-h-[70dvh] bg-default-50 flex items-center justify-center p-4">
                 <div className="max-w-md w-full bg-content1 rounded-3xl p-8 text-center shadow-lg border border-default-100">
                     <div className="w-16 h-16 bg-danger/10 text-danger-text rounded-full flex items-center justify-center mx-auto mb-6">
-                        <Icon icon="solar:clock-circle-bold" width={36} />
+                        <Icon icon="material-symbols:schedule" width={36} />
                     </div>
                     <h1 className="text-2xl font-bold mb-2">
                         {errorReason === "expired" ? "Enlace caducado" : "Enlace no disponible"}
@@ -186,13 +186,13 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
                     <div className="flex flex-col sm:flex-row gap-3">
                         <Link
                             href="/musicians"
-                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            className="inline-flex items-center justify-center gap-2 sm:flex-1 min-h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                             Explorar músicos
                         </Link>
                         <Link
                             href="/login"
-                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            className="inline-flex items-center justify-center gap-2 sm:flex-1 min-h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                             Ir a mis reservas
                         </Link>
@@ -227,13 +227,13 @@ export default async function ShortPublicCheckoutPage({ params }: Props) {
                     <div className="flex flex-col sm:flex-row gap-3">
                         <Link
                             href="/musicians"
-                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            className="inline-flex items-center justify-center gap-2 sm:flex-1 min-h-11 px-4 rounded-xl bg-primary text-primary-foreground font-semibold text-sm hover:opacity-90 transition-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                             Explorar músicos
                         </Link>
                         <Link
                             href="/login"
-                            className="inline-flex items-center justify-center gap-2 flex-1 h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                            className="inline-flex items-center justify-center gap-2 sm:flex-1 min-h-11 px-4 rounded-xl border border-default-200 bg-content2 text-foreground font-semibold text-sm hover:bg-default-100 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                         >
                             Ir a mis reservas
                         </Link>

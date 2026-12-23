@@ -11,7 +11,7 @@ import type { MusicianProfileOut } from "@/types/api";
 
 /**
  * Banner persistente de estado del perfil en todo el panel del músico.
- * Hace visible en todo momento si el perfil está en revisión, observado, despublicado
+ * Hace visible en todo momento si el perfil fue despublicado, si hay que volver a subir el documento
  * o si la cuenta perdió su verificación, junto con el motivo del administrador y CTA de recuperación.
  */
 export default function MusicianProfileStatusBanner() {
@@ -43,8 +43,10 @@ export default function MusicianProfileStatusBanner() {
     const reason = (profile.rejection_reason || "").trim();
     const isVerified = Boolean(user.is_verified);
 
-    // Publicado y verificado: todo en orden, no mostrar banner de alerta.
-    if (status === "published" && isVerified) {
+    const documentRejected = profile.identity_status === "rejected";
+
+    // Publicado y con acceso: todo en orden. El documento en revisión no oculta nada, así que no se avisa aquí.
+    if (status === "published" && isVerified && !documentRejected) {
         return null;
     }
 
@@ -57,32 +59,24 @@ export default function MusicianProfileStatusBanner() {
     if (status === "published" && !isVerified) {
         tone = "danger";
         icon = "mdi:shield-alert-outline";
-        title = "Tu cuenta no está verificada — tu perfil no es visible en el directorio";
+        title = "Tu cuenta no está habilitada y tu perfil no aparece en Chivapp";
         description =
             reason ||
-            "La verificación de tu cuenta fue removida temporalmente. Revisa tus notificaciones o actualiza tu perfil para solicitar una nueva revisión.";
+            "El equipo de Chivapp retiró el acceso de tu cuenta. Revisa el motivo en tus notificaciones o escríbenos a soporte.";
         ctaLabel = "Revisar mi perfil";
-    } else if (status === "rejected") {
-        tone = "danger";
-        icon = "mdi:alert-circle-outline";
-        title = "Tu perfil requiere correcciones para ser publicado";
-        description = reason
-            ? `Motivo: ${reason}`
-            : "El equipo de Chivapp solicitó ajustes en tu perfil antes de aprobarlo.";
-        ctaLabel = "Corregir y reenviar";
+    } else if (status === "published") {
+        icon = "mdi:card-account-details-outline";
+        title = "No pudimos verificar tu documento";
+        description = `${
+            (profile.identity_rejection_reason || "").trim() || "Sube otra vez una foto clara de tu documento."
+        } Tu perfil sigue publicado.`;
+        ctaLabel = "Subir documento";
     } else if (status === "draft" && reason) {
         tone = "danger";
         icon = "mdi:eye-off-outline";
         title = "Tu perfil fue despublicado temporalmente";
         description = `Motivo: ${reason}`;
-        ctaLabel = "Corregir y reenviar";
-    } else if (status === "pending_review") {
-        tone = "warning";
-        icon = "mdi:clock-check-outline";
-        title = "Tu perfil está en revisión";
-        description =
-            "Nuestro equipo está validando tu identidad y datos. Te avisaremos por correo y en la app apenas quede publicado.";
-        ctaLabel = "Ver mi perfil";
+        ctaLabel = "Corregir y publicar";
     } else {
         // Borrador normal sin observación previa (ya tiene banner de onboarding si aplica)
         return null;
@@ -114,7 +108,7 @@ export default function MusicianProfileStatusBanner() {
                 {!isProfilePage ? (
                     <Button
                         as={Link}
-                        href="/musician/profile"
+                        href={documentRejected && status === "published" ? "/musician/profile?section=documents" : "/musician/profile"}
                         size="sm"
                         radius="full"
                         color={tone === "danger" ? "danger" : "warning"}

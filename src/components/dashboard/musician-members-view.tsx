@@ -157,7 +157,7 @@ function MemberDetailContent({
                     <Avatar
                         name={member.fullname}
                         size="lg"
-                        className="shrink-0 text-sm font-bold"
+                        className="shrink-0 bg-default-200 text-sm font-bold text-default-800"
                     />
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -230,7 +230,7 @@ function MemberDetailContent({
                                 radius="full"
                                 className="font-semibold"
                                 startContent={
-                                    <Icon icon="ic:baseline-whatsapp" width={16} />
+                                    <Icon icon="mdi:whatsapp" width={16} />
                                 }
                             >
                                 WhatsApp
@@ -1057,7 +1057,7 @@ export default function MusicianMembersView() {
                                             <Avatar
                                                 name={member.fullname}
                                                 size="sm"
-                                                className="shrink-0 mt-0.5"
+                                                className="shrink-0 mt-0.5 bg-default-200 text-default-800"
                                             />
                                             <div className="min-w-0 flex-1">
                                                 <div className="flex items-start justify-between gap-2">
@@ -1115,7 +1115,7 @@ export default function MusicianMembersView() {
                 </div>
 
                 {/* Columna Derecha (Desktop): Panel de Detalle */}
-                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]">
+                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)] max-h-[calc(100dvh-var(--app-navbar-height)-2rem)] overflow-y-auto overscroll-contain rounded-3xl">
                     {activeSelectedMember ? (
                         <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
                             <CardBody className="p-6">

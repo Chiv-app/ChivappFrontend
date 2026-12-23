@@ -1,6 +1,7 @@
 import type { NotificationOut, UserRole } from "@/types/api";
 
 const BOOKING_NOTIFICATION_TYPES = new Set([
+    "booking_quote_expired",
     "booking_requested",
     "booking_updated",
     "booking_quoted",
@@ -14,6 +15,12 @@ const BOOKING_NOTIFICATION_TYPES = new Set([
     "booking_change_rejected",
     "booking_change_withdrawn",
     "booking_commitment_updated",
+    "booking_reschedule_requested",
+    "booking_reschedule_accepted",
+    "booking_reschedule_rejected",
+    "booking_reschedule_withdrawn",
+    "booking_reschedule_expired",
+    "booking_member_rescheduled",
     "booking_message",
     "booking_event_started",
     "live_location_requested",
@@ -105,6 +112,13 @@ export function getNotificationHref(
         return role === "musician" ? "/musician/members" : null;
     }
 
+    if (notification.type.startsWith("assistant_") && role === "musician") {
+        const link = notification.meta?.link;
+        return typeof link === "string" && link.startsWith("/musician/assistant")
+            ? link
+            : "/musician/assistant";
+    }
+
     if (notification.type === "booking_member_response") {
         const bookingId = getBookingIdFromNotification(notification.meta);
         if (bookingId && role === "musician") {
@@ -146,6 +160,33 @@ export function getNotificationHref(
         return "/admin/users";
     }
 
+    if (notification.type === "support_ticket_created" && role === "admin") {
+        const ticketId = notification.meta?.ticket_id;
+        return typeof ticketId === "string" ? `/admin/support?ticket=${ticketId}` : "/admin/support";
+    }
+
+    if (notification.type === "payout_account_requested" && role === "musician") {
+        return "/musician/profile?section=location_pricing";
+    }
+
+    if ((notification.type === "payout_requested" || notification.type === "payout_request") && role === "admin") {
+        const musicianId = notification.meta?.musician_id;
+        return typeof musicianId === "string"
+            ? `/admin/payments?tab=payables&musician=${musicianId}`
+            : "/admin/payments?tab=payables";
+    }
+
+    if (
+        role === "admin" &&
+        (notification.type === "booking_complaint_opened" ||
+            notification.type === "booking_complaint_musician_update" ||
+            notification.type === "booking_refund_validated" ||
+            notification.type === "booking_refund_rejected")
+    ) {
+        const bookingId = getBookingIdFromNotification(notification.meta);
+        return `/admin/payments?tab=settlements${bookingId ? `&booking=${bookingId}` : ""}`;
+    }
+
     if (isProfileNotification(notification.type) && role !== "admin") {
         return role === "musician" ? "/musician/profile" : "/contractor/profile";
     }
@@ -157,13 +198,7 @@ export function getNotificationHref(
 
     if (
         role === "admin" &&
-        (notification.type === "booking_refund_validated" ||
-            notification.type === "booking_refund_rejected" ||
-            notification.type === "booking_complaint_musician_update" ||
-            notification.type === "booking_complaint_opened" ||
-            notification.type === "payout_request" ||
-            notification.type === "payout_requested" ||
-            notification.type === "payment_event" ||
+        (notification.type === "payment_event" ||
             notification.type === "payment_alert" ||
             notification.type === "refund")
     ) {
@@ -227,6 +262,13 @@ export function getNotificationIcon(type: string): string {
             return "material-symbols:cancel";
         case "booking_cancelled":
             return "material-symbols:event-busy";
+        case "booking_reschedule_requested":
+        case "booking_reschedule_accepted":
+        case "booking_reschedule_rejected":
+        case "booking_reschedule_withdrawn":
+        case "booking_reschedule_expired":
+        case "booking_member_rescheduled":
+            return "material-symbols:edit-calendar";
         case "booking_change_requested":
         case "booking_change_accepted":
         case "booking_change_rejected":
@@ -259,9 +301,13 @@ export function getNotificationIcon(type: string): string {
         case "payout_requested":
         case "payout_processed":
         case "payout_rejected":
+        case "payout_account_requested":
         case "payment_event":
         case "refund":
             return "material-symbols:account-balance-wallet";
+        case "support_ticket_created":
+        case "support_reply":
+            return "material-symbols:support-agent";
         case "profile_submitted":
         case "profile_needs_resubmit":
         case "profile_review_requested":
@@ -301,7 +347,13 @@ export function getNotificationActionLabel(
         return "Conciliar pago";
     }
     if ((type === "payout_requested" || type === "payout_request") && role === "admin") {
-        return "Ver solicitud de retiro";
+        return "Pagar retiro";
+    }
+    if (type === "support_ticket_created" && role === "admin") {
+        return "Responder";
+    }
+    if (type === "payout_account_requested") {
+        return "Agregar cuenta de cobro";
     }
     if (type === "payout_processed" || type === "payout_rejected" || type === "payout_request") {
         return "Ver retiros";
@@ -324,6 +376,8 @@ export function getNotificationActionLabel(
     if (type === "booking_commitment_updated" && role === "contractor") return "Ver reserva";
     if (type === "booking_change_rejected" && role === "contractor") return "Ver reserva";
     if (type === "booking_change_accepted" && role === "contractor") return "Ver reserva";
+    if (type === "booking_reschedule_requested") return "Ver propuesta";
+    if (type === "booking_member_rescheduled") return "Confirmar si puedo ir";
     if (type === "booking_message") return "Ver chat";
     if (type === "booking_review") return "Ver reacciones";
     if (type === "booking_event_started") return "Ver evento";

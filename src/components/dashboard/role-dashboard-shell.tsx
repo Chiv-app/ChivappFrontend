@@ -331,7 +331,7 @@ export default function RoleDashboardShell({
                                 role="status"
                                 className="rounded-4xl border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-default-700 shadow-soft"
                             >
-                                Completa tu verificación para habilitar todos los módulos de gestión.
+                                {role === "musician" ? "Publica tu perfil para usar todas las secciones." : "Completa tu perfil para usar todas las secciones."}
                             </div>
                         ) : null}
 
@@ -344,7 +344,7 @@ export default function RoleDashboardShell({
                             </div>
                         ) : null}
 
-                        {!isVerified && status?.status === "pending_review" ? (
+                        {!isVerified && role !== "musician" && status?.status === "pending_review" ? (
                             <div
                                 role="status"
                                 className="rounded-4xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-default-700 shadow-soft"

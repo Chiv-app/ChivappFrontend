@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
@@ -25,8 +26,11 @@ import CircularStepper, {
 } from "@/components/ui/circular-stepper";
 import BookingAchievementShareModal from "@/components/booking/booking-achievement-share-modal";
 import BookingCalendarSyncModal from "@/components/booking/booking-calendar-sync-modal";
+import BookingCloseShowCard from "@/components/booking/booking-close-show-card";
 import BookingComplaintPanel from "@/components/booking/booking-complaint-panel";
 import BookingContractorActions from "@/components/booking/booking-contractor-actions";
+import BookingDateHistory from "@/components/booking/booking-date-history";
+import BookingDateProposalCard from "@/components/booking/booking-date-proposal-card";
 import BookingDocumentsCard from "@/components/booking/booking-documents-card";
 import BookingEditCommitmentModal from "@/components/booking/booking-edit-commitment-modal";
 import BookingEnsemblePanel from "@/components/booking/booking-ensemble-panel";
@@ -35,7 +39,9 @@ import BookingLiveLocationCard from "@/components/booking/booking-live-location-
 import BookingMemberInviteCard from "@/components/booking/booking-member-invite-card";
 import BookingMemberPayoutPanel from "@/components/booking/booking-member-payout-panel";
 import BookingPendingChangesModal from "@/components/booking/booking-pending-changes-modal";
-import BookingQuoteForm from "@/components/booking/booking-quote-form";
+import BookingQuoteForm, { saveQuoteDraft } from "@/components/booking/booking-quote-form";
+import BookingRepertoirePicker from "@/components/booking/booking-repertoire-picker";
+import BookingRescheduleModal from "@/components/booking/booking-reschedule-modal";
 import BookingReviewStatusCountdown from "@/components/booking/booking-review-status-countdown";
 import BookingReviewsTimeline from "@/components/booking/booking-reviews-timeline";
 import BookingShareCard from "@/components/booking/booking-share-card";
@@ -53,14 +59,15 @@ import {
     formatCurrency,
     getBookingStatusChipVariant,
     getBookingStatusHint,
+    CONFIRMED_BOOKING_STATUSES,
     getBookingStatusLabel,
     isConfirmedBookingStatus,
     isEventUpcoming,
 } from "@/lib/booking-labels";
+import { hasOpenDateProposal } from "@/lib/booking-reschedule";
 import { buildBookingTimeline, getBookingStage } from "@/lib/booking-timeline";
 import {
     cancelBookingChange,
-    completeBooking,
     createContractorBookingAccessLink,
     getBooking,
     getContractorRecommendation,
@@ -68,10 +75,20 @@ import {
     listBookingReviews,
     postBookingMessage,
     reportBookingNoShow,
+    requoteBooking,
     startBookingEvent,
     switchBookingPaymentMode,
 } from "@/lib/bookings";
-import { formatDateTime } from "@/lib/date-utils";
+import {
+    chatClosedReason,
+    formatDeadline,
+    isMissedRequest,
+    isShowFinished,
+    moneyStateSummary,
+    quoteValidity,
+    SUPPORT_EMAIL,
+} from "@/lib/booking-status";
+import { formatDateTime, todayPeruIso } from "@/lib/date-utils";
 import {
     buildGoogleMapsUrl,
     parseLocationReference,
@@ -100,34 +117,32 @@ type DetailModalKey =
     | "map"
     | "quote"
     | "contractor_act"
+    | "repertoire"
     | "complaint"
     | "share_guests"
     | "member_invite";
 
 const COMPLAINT_STATUS_LABEL: Record<string, string> = {
-    open: "Queja pendiente",
-    musician_accepted: "Queja aceptada",
-    musician_responded: "Con descargo",
-    settled: "Queja liquidada",
+    open: "Reclamo abierto",
+    musician_accepted: "Reclamo en revisión",
+    musician_responded: "Reclamo en revisión",
+    settled: "Reclamo resuelto",
 };
 
 function complaintHint(booking: BookingOut, role: Role): string | null {
     if (!booking.complaint_status) return null;
     if (booking.complaint_status === "settled") {
-        return "Esta reserva tuvo una queja ya liquidada por el administrador.";
+        return "Esta reserva tuvo un reclamo que ya se resolvió.";
     }
     if (role === "musician" && booking.complaint_status === "open") {
         return booking.complaint_reason
-            ? `Hay una queja abierta: “${booking.complaint_reason}”. Pulsa Responder queja para aceptar o presentar descargo.`
-            : "Hay una queja abierta. Pulsa Responder queja para aceptar o presentar descargo.";
+            ? `El cliente reclamó: “${booking.complaint_reason}”. Responde con tu versión.`
+            : "El cliente presentó un reclamo. Responde con tu versión.";
     }
-    if (role === "musician") {
-        return "La disputa está en revisión del administrador.";
+    if (role === "contractor" && booking.complaint_status === "open") {
+        return "Recibimos tu reclamo. El artista está por responder y tu dinero sigue retenido.";
     }
-    if (booking.complaint_status === "open") {
-        return "Tu queja está esperando respuesta del músico.";
-    }
-    return "Tu queja está en revisión del administrador para liquidar.";
+    return "El equipo de Chivapp está revisando el caso. El dinero sigue retenido.";
 }
 
 function formatBookingCode(booking: BookingOut): string {
@@ -260,11 +275,14 @@ function buildQuickWhatsAppUrl({
 function resolvePaymentStatusSummary(
     booking: BookingOut,
     isDirectBooking: boolean,
+    role: Role,
     advanceAmount?: number | null,
 ): {
     label: string;
     toneClass: string;
 } {
+    const money = isDirectBooking ? null : moneyStateSummary(booking, role);
+    if (money) return money;
     if (booking.status === "cancelled") {
         return {
             label: "Reserva cancelada",
@@ -293,27 +311,16 @@ function resolvePaymentStatusSummary(
         };
     }
     switch (booking.status) {
-        case "payment_retained":
-        case "change_pending":
-        case "in_progress":
-            return {
-                label: "100 % protegido en custodia",
-                toneClass: "text-success-text",
-            };
-        case "payment_released":
-        case "completed":
-            return {
-                label: "Liberado al artista",
-                toneClass: "text-success-text",
-            };
         case "contract_signed":
             return {
-                label: "Listo para pago en Mercado Pago",
+                label: "Falta el pago del cliente",
                 toneClass: "text-primary-text",
             };
         default:
             return {
-                label: "Pendiente de acuerdo y pago",
+                label: isConfirmedBookingStatus(booking.status)
+                    ? "Reserva confirmada"
+                    : "Pendiente de acuerdo y pago",
                 toneClass: "text-default-600",
             };
     }
@@ -323,7 +330,8 @@ export type BookingDetailPreviewProps = {
     booking: BookingOut;
     role: Role;
     urgent: boolean;
-    primaryActionLabel?: string;
+    /** Hay un pago por confirmarse: no se invita a pagar otra vez. */
+    isPaymentInReview?: boolean;
     detailHref: string;
     canCancel: boolean;
     onCancel: () => void;
@@ -335,6 +343,7 @@ export function BookingDetailPreviewContent({
     booking,
     role,
     urgent,
+    isPaymentInReview = false,
     detailHref,
     canCancel,
     onCancel,
@@ -343,7 +352,6 @@ export function BookingDetailPreviewContent({
 }: BookingDetailPreviewProps) {
     const { user } = useAuth();
     const [isStartingShow, setIsStartingShow] = useState(false);
-    const [isCompletingShow, setIsCompletingShow] = useState(false);
     const [isWithdrawingChange, setIsWithdrawingChange] = useState(false);
     const [isSwitchingPaymentMode, setIsSwitchingPaymentMode] = useState(false);
     const [isNoShowModalOpen, setIsNoShowModalOpen] = useState(false);
@@ -360,11 +368,16 @@ export function BookingDetailPreviewContent({
 
     // Modales de acción e información integrada (sin redirigir de página)
     const [activeModal, setActiveModal] = useState<DetailModalKey>(null);
+    const [isRescheduleOpen, setIsRescheduleOpen] = useState(false);
     const [isShareAchievementOpen, setIsShareAchievementOpen] = useState(false);
     const [isEditCommitmentOpen, setIsEditCommitmentOpen] = useState(false);
     const [isPendingChangesOpen, setIsPendingChangesOpen] = useState(false);
     const [isCalendarSyncOpen, setIsCalendarSyncOpen] = useState(false);
     const [isFinalReviewOpen, setIsFinalReviewOpen] = useState(false);
+    const [startWithClaim, setStartWithClaim] = useState(false);
+    const [isRequoting, setIsRequoting] = useState(false);
+    // La reserva pasa a «completada» al cerrarla: mantiene visible el resultado y los siguientes pasos.
+    const [isClosingShow, setIsClosingShow] = useState(false);
 
     // Estado de mensajes y reseñas para los modales integrados
     const [messages, setMessages] = useState<BookingMessageOut[]>([]);
@@ -452,7 +465,7 @@ export function BookingDetailPreviewContent({
             ? {
                   label: "Músico / Agrupación",
                   name: booking.musician_name?.trim() || "Músico",
-                  subtitle: "Artista / Agrupación verificada",
+                  subtitle: "Artista / Agrupación",
                   imageUrl: resolveUploadUrl(booking.musician_image_url),
                   profileHref: `/musicians/${booking.musician_id}`,
                   canViewProfile: true,
@@ -528,11 +541,17 @@ export function BookingDetailPreviewContent({
     const paymentSummary = resolvePaymentStatusSummary(
         booking,
         isDirectBooking,
+        role,
         directAdvanceInfo.advanceAmount,
     );
 
-    const stage = getBookingStage(booking.status);
-    const timeline = buildBookingTimeline(booking.status, role);
+    // Al terminar el show la reserva pasa a «Show y cierre», aunque el pago siga protegido.
+    const stageStatus =
+        isShowFinished(booking) && CONFIRMED_BOOKING_STATUSES.includes(booking.status) && booking.status !== "completed"
+            ? "in_progress"
+            : booking.status;
+    const stage = getBookingStage(stageStatus);
+    const timeline = buildBookingTimeline(stageStatus, role);
     const stepperItems: CircularStepItem[] = timeline.steps.map((step) => ({
         id: step.id,
         title: isDirectBooking
@@ -567,6 +586,10 @@ export function BookingDetailPreviewContent({
         !disputeHint;
     const hintText = disputeHint
         ? disputeHint
+        : isMissedRequest(booking)
+          ? "La fecha del evento pasó sin una cotización. Esta solicitud ya no se puede contratar."
+        : booking.status === "cancelled" && booking.rejection_reason?.trim()
+          ? `${booking.cancelled_by === "system" ? "" : "Reserva cancelada. Motivo: "}${booking.rejection_reason.trim()}`
         : isCompletedWithoutDispute
           ? null
           : isDirectBooking
@@ -598,13 +621,17 @@ export function BookingDetailPreviewContent({
     );
 
     // Permisos y visibilidad de acciones por estado
+    const showDateProposal = !isMemberView && hasOpenDateProposal(booking) && upcoming;
+    const canReschedule = !isMemberView && Boolean(booking.can_reschedule) && upcoming;
     const hasPendingChanges =
         !isMemberView &&
+        !booking.pending_event_date &&
         role === "musician" &&
         booking.status === "change_pending" &&
         booking.change_requested_by === "contractor";
     const waitingOwnChange =
         !isMemberView &&
+        !booking.pending_event_date &&
         role === "contractor" &&
         booking.status === "change_pending" &&
         booking.change_requested_by === "contractor";
@@ -629,6 +656,43 @@ export function BookingDetailPreviewContent({
         booking.status === "in_progress" ||
         booking.status === "payment_released" ||
         booking.status === "completed";
+    const showFinished = isShowFinished(booking);
+    const isShowDay = booking.event_date === todayPeruIso();
+    const isOpenShow =
+        booking.status === "payment_retained" ||
+        booking.status === "change_pending" ||
+        booking.status === "in_progress";
+    const canCloseShow =
+        !isMemberView &&
+        role === "musician" &&
+        showFinished &&
+        isOpenShow &&
+        !booking.complaint_status;
+    const showCloseCard = canCloseShow || isClosingShow;
+    const canRateAndClose =
+        !isMemberView &&
+        role === "contractor" &&
+        showFinished &&
+        Boolean(booking.needs_client_action) &&
+        !booking.complaint_status;
+    const claimDeadline = booking.claim_deadline_at ?? null;
+    const canClaim = !isMemberView && role === "contractor" && showFinished && Boolean(booking.can_claim);
+    const claimExpired =
+        !isMemberView &&
+        role === "contractor" &&
+        showFinished &&
+        isConfirmedBookingStatus(booking.status) &&
+        !booking.complaint_status &&
+        claimDeadline != null &&
+        !booking.can_claim;
+    const validity = quoteValidity(booking);
+    const canRequote = !isMemberView && Boolean(booking.can_requote);
+    const closedChatReason = chatClosedReason(booking);
+    const canPickSongs =
+        !isMemberView &&
+        role === "contractor" &&
+        (booking.status === "payment_retained" || booking.status === "change_pending") &&
+        upcoming;
     const canAddReview =
         !isMemberView &&
         role === "contractor" &&
@@ -652,12 +716,22 @@ export function BookingDetailPreviewContent({
         role === "contractor" &&
         !confirmed &&
         booking.status !== "cancelled";
+    const contractorActionLabel =
+        booking.status === "accepted"
+            ? isDirectBooking
+                ? "Revisar cotización"
+                : "Aceptar y pagar"
+            : booking.status === "contract_pending" || booking.status === "contract_signed"
+              ? isDirectBooking
+                  ? "Confirmar acuerdo"
+                  : "Completar pago"
+              : "Ver solicitud";
     const canQuickStartShow =
         role === "musician" &&
         !isMemberView &&
-        booking.status === "payment_retained";
-    const canQuickCompleteShow =
-        !isMemberView && booking.status === "in_progress";
+        booking.status === "payment_retained" &&
+        isShowDay &&
+        !showFinished;
     const canGenerateDirectClientLink =
         role === "musician" &&
         !isMemberView &&
@@ -679,9 +753,9 @@ export function BookingDetailPreviewContent({
         !isMemberView &&
         role === "contractor" &&
         !upcoming &&
-        (booking.status === "payment_retained" ||
-            booking.status === "in_progress" ||
-            booking.status === "change_pending");
+        isOpenShow &&
+        booking.can_claim !== false &&
+        !booking.complaint_status;
     const canShareAchievement =
         booking.status === "payment_retained" ||
         booking.status === "in_progress" ||
@@ -877,32 +951,33 @@ export function BookingDetailPreviewContent({
         }
     }
 
-    async function handleQuickCompleteShow() {
-        if (role === "contractor" && !hasContractorReview) {
-            setIsFinalReviewOpen(true);
-            return;
-        }
-        setIsCompletingShow(true);
+    async function handleRequote() {
+        setIsRequoting(true);
         try {
-            const updated = await completeBooking(booking.id);
+            const previous = {
+                priceAgreed: booking.price_agreed != null ? String(booking.price_agreed) : "",
+                quoteNotes: booking.musician_quote_notes ?? "",
+            };
+            const updated = await requoteBooking(booking.id);
             onBookingUpdated?.(updated);
-            addToast({
-                title: "Presentación finalizada",
-                description: "La contrata quedó cerrada como finalizada.",
-                color: "success",
-            });
+            if (role === "musician") {
+                saveQuoteDraft(booking.id, previous);
+                setActiveModal("quote");
+            } else {
+                addToast({
+                    title: "Pedimos una nueva cotización",
+                    description: "Te avisaremos cuando el artista responda.",
+                    color: "success",
+                });
+            }
         } catch (error) {
             addToast({
-                title: "Faltan requisitos para finalizar",
-                description:
-                    error instanceof Error
-                        ? error.message
-                        : "Revisa las reseñas del evento para completar el cierre.",
-                color: "warning",
+                title: "No se pudo volver a cotizar",
+                description: error instanceof Error ? error.message : "Inténtalo de nuevo.",
+                color: "danger",
             });
-            setActiveModal("reviews");
         } finally {
-            setIsCompletingShow(false);
+            setIsRequoting(false);
         }
     }
 
@@ -964,6 +1039,21 @@ export function BookingDetailPreviewContent({
         });
     }
 
+    // Abre directamente el paso pendiente: sin bajar a buscar otro botón.
+    const nextAction: { label: string; run?: () => void } = memberPending
+        ? { label: "Responder", run: () => setActiveModal("member_invite") }
+        : complaintOpen && !isMemberView && role === "musician"
+          ? { label: "Responder reclamo", run: () => setActiveModal("complaint") }
+          : hasPendingChanges
+            ? { label: "Revisar cambio", run: () => setIsPendingChangesOpen(true) }
+            : canMusicianQuote
+              ? { label: "Cotizar ahora", run: () => setActiveModal("quote") }
+              : canContractorPreConfirmAction && !isPaymentInReview
+                ? { label: contractorActionLabel, run: () => setActiveModal("contractor_act") }
+                : canRateAndClose
+                  ? { label: "Calificar y cerrar", run: () => setIsFinalReviewOpen(true) }
+                  : { label: "Ver opciones" };
+
     return (
         <div className="flex flex-col gap-5">
             {/* 1. Cabecera: Estado, Código, Calendar, Evento, Fecha y Monto */}
@@ -1003,14 +1093,16 @@ export function BookingDetailPreviewContent({
                             {complaintOpen
                                 ? COMPLAINT_STATUS_LABEL[
                                       booking.complaint_status || ""
-                                  ] || "Queja"
+                                  ] || "Reclamo"
                                 : inDispute
                                   ? COMPLAINT_STATUS_LABEL[
                                         booking.complaint_status || ""
                                     ] || "En disputa"
                                   : urgent
                                     ? `Por atender · ${getBookingStatusLabel(booking.status, role)}`
-                                    : getBookingStatusLabel(booking.status, role)}
+                                    : isMissedRequest(booking)
+                                      ? "Sin cotización"
+                                      : getBookingStatusLabel(booking.status, role)}
                         </Chip>
                         {isDirectBooking ? (
                             <Chip size="sm" variant="flat" color="secondary">
@@ -1033,6 +1125,20 @@ export function BookingDetailPreviewContent({
                     <p className="text-sm text-default-600 mt-1">
                         {whenLabel}
                     </p>
+                    {canReschedule ? (
+                        <Button
+                            variant="flat"
+                            color="primary"
+                            radius="full"
+                            className="mt-2 min-h-11 font-semibold"
+                            startContent={
+                                <Icon icon="material-symbols:edit-calendar" width={18} aria-hidden="true" />
+                            }
+                            onPress={() => setIsRescheduleOpen(true)}
+                        >
+                            Reprogramar
+                        </Button>
+                    ) : null}
                 </div>
 
                 <div className="sm:text-right shrink-0">
@@ -1049,6 +1155,11 @@ export function BookingDetailPreviewContent({
                     >
                         {paymentSummary.label}
                     </p>
+                    {validity ? (
+                        <p className="mt-0.5 text-xs font-semibold text-warning-text">
+                            {validity}
+                        </p>
+                    ) : null}
                 </div>
             </header>
 
@@ -1071,7 +1182,53 @@ export function BookingDetailPreviewContent({
                 </div>
             ) : null}
 
-            {hintText ? (
+            {showCloseCard ? (
+                <div id={`booking-close-show-${booking.id}`}>
+                    <BookingCloseShowCard
+                        booking={booking}
+                        clientName={party.name === "Cliente" ? "tu cliente" : party.name}
+                        onUpdated={(updated) => {
+                            setIsClosingShow(true);
+                            onBookingUpdated?.(updated);
+                        }}
+                        onShareAchievement={() => setIsShareAchievementOpen(true)}
+                        onSplitWithTeam={() => setActiveModal("team")}
+                    />
+                </div>
+            ) : null}
+
+            {canRequote ? (
+                <div className="flex flex-col gap-3 rounded-2xl border border-warning/35 bg-warning/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <p className="text-sm font-bold text-foreground">La cotización venció</p>
+                        <p className="text-sm text-default-700">
+                            {role === "musician"
+                                ? "Si todavía te interesa el show, puedes cotizar de nuevo."
+                                : "Si todavía quieres contratar, pide que te coticen otra vez."}
+                        </p>
+                    </div>
+                    <Button
+                        color="primary"
+                        radius="full"
+                        className="min-h-11 shrink-0 font-bold"
+                        isLoading={isRequoting}
+                        onPress={() => void handleRequote()}
+                    >
+                        Volver a cotizar
+                    </Button>
+                </div>
+            ) : null}
+
+            {showDateProposal ? (
+                <BookingDateProposalCard
+                    booking={booking}
+                    role={role}
+                    onUpdated={(updated) => onBookingUpdated?.(updated)}
+                />
+            ) : null}
+            {!isMemberView ? <BookingDateHistory booking={booking} role={role} /> : null}
+
+            {hintText && !showCloseCard && !canRequote && !showDateProposal ? (
                 <div
                     className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border px-3.5 py-3 text-xs sm:text-sm ${
                         disputeHint
@@ -1104,7 +1261,9 @@ export function BookingDetailPreviewContent({
                                     Siguiente paso (tu turno):{" "}
                                 </span>
                             ) : null}
-                            {hintText}
+                            {canRateAndClose
+                                ? "El show terminó. Cuéntanos cómo te fue para cerrar la reserva."
+                                : hintText}
                         </p>
                     </div>
                     {urgent ? (
@@ -1115,11 +1274,16 @@ export function BookingDetailPreviewContent({
                             radius="full"
                             className="min-h-9 font-bold shrink-0"
                             onPress={() => {
-                                const el = document.getElementById(`booking-primary-actions-${booking.id}`);
-                                el?.scrollIntoView({ behavior: "smooth", block: "center" });
+                                if (nextAction.run) {
+                                    nextAction.run();
+                                    return;
+                                }
+                                document
+                                    .getElementById(`booking-primary-actions-${booking.id}`)
+                                    ?.scrollIntoView({ behavior: "smooth", block: "center" });
                             }}
                         >
-                            Ir a acción
+                            {nextAction.label}
                         </Button>
                     ) : null}
                 </div>
@@ -1184,7 +1348,7 @@ export function BookingDetailPreviewContent({
                                 className="h-8 text-xs font-semibold"
                                 startContent={
                                     <Icon
-                                        icon="ic:baseline-whatsapp"
+                                        icon="mdi:whatsapp"
                                         width={15}
                                     />
                                 }
@@ -1216,6 +1380,8 @@ export function BookingDetailPreviewContent({
                                 variant="flat"
                                 radius="full"
                                 aria-label="Abrir chat de la reserva"
+                                aria-describedby={closedChatReason ? `chat-cerrado-${booking.id}` : undefined}
+                                isDisabled={closedChatReason !== null}
                                 className="min-h-10 h-10 px-3 text-xs font-semibold bg-primary/12 text-primary-text hover:bg-primary/20"
                                 startContent={
                                     <Icon
@@ -1248,6 +1414,11 @@ export function BookingDetailPreviewContent({
                             </Tooltip>
                         ) : null}
                     </div>
+                    {closedChatReason && booking.status !== "cancelled" ? (
+                        <p id={`chat-cerrado-${booking.id}`} className="text-xs text-default-600">
+                            {closedChatReason}
+                        </p>
+                    ) : null}
                 </div>
 
                 {/* Lugar del evento */}
@@ -1572,7 +1743,7 @@ export function BookingDetailPreviewContent({
                                         className="h-8 text-xs font-semibold"
                                         startContent={
                                             <Icon
-                                                icon="ic:baseline-whatsapp"
+                                                icon="mdi:whatsapp"
                                                 width={15}
                                             />
                                         }
@@ -1659,9 +1830,9 @@ export function BookingDetailPreviewContent({
                                     />
                                 }
                             >
-                                {complaintOpen
-                                    ? "Responder queja"
-                                    : "Ver disputa / liquidación"}
+                                {complaintOpen && role === "musician"
+                                    ? "Responder reclamo"
+                                    : "Ver reclamo"}
                             </Button>
                         ) : null}
                     </div>
@@ -1726,7 +1897,7 @@ export function BookingDetailPreviewContent({
                                         className="h-8 text-xs font-semibold"
                                         startContent={
                                             <Icon
-                                                icon="ic:baseline-whatsapp"
+                                                icon="mdi:whatsapp"
                                                 width={15}
                                             />
                                         }
@@ -1814,9 +1985,7 @@ export function BookingDetailPreviewContent({
                                 />
                             }
                         >
-                            {booking.status === "completed"
-                                ? "Reseñas"
-                                : "Calificar"}
+                            Reseñas
                         </Button>
                     ) : null}
 
@@ -1849,9 +2018,17 @@ export function BookingDetailPreviewContent({
                         if (canEditCommitment) {
                             moreItems.push({
                                 key: "edit",
-                                label: "Editar fecha o lugar",
+                                label: "Editar lugar y detalles",
                                 icon: "lucide:pencil",
                                 onPress: () => setIsEditCommitmentOpen(true),
+                            });
+                        }
+                        if (canPickSongs) {
+                            moreItems.push({
+                                key: "repertoire",
+                                label: "Elegir canciones",
+                                icon: "material-symbols:music-note",
+                                onPress: () => setActiveModal("repertoire"),
                             });
                         }
                         if (canShareAchievement) {
@@ -1873,7 +2050,7 @@ export function BookingDetailPreviewContent({
                         }
                         if (moreItems.length === 0) return null;
                         return (
-                            <Dropdown placement="top-start">
+                            <Dropdown placement="top-start" shouldCloseOnScroll={false}>
                                 <DropdownTrigger>
                                     <Button
                                         isIconOnly
@@ -1946,7 +2123,7 @@ export function BookingDetailPreviewContent({
                         </Button>
                     ) : null}
 
-                    {complaintOpen && !isMemberView ? (
+                    {complaintOpen && !isMemberView && role === "musician" ? (
                         <Button
                             color="danger"
                             variant="solid"
@@ -1961,7 +2138,7 @@ export function BookingDetailPreviewContent({
                                 />
                             }
                         >
-                            Responder queja
+                            Responder reclamo
                         </Button>
                     ) : null}
 
@@ -2020,6 +2197,7 @@ export function BookingDetailPreviewContent({
                             radius="full"
                             size="md"
                             onPress={() => setActiveModal("contractor_act")}
+                            isDisabled={isPaymentInReview}
                             className="font-bold shadow-soft"
                             startContent={
                                 <Icon
@@ -2028,17 +2206,7 @@ export function BookingDetailPreviewContent({
                                 />
                             }
                         >
-                            {booking.status === "accepted"
-                                ? "Revisar cotización"
-                                : booking.status === "contract_pending"
-                                  ? isDirectBooking
-                                      ? "Confirmar acuerdo"
-                                      : "Confirmar contrato y pagar"
-                                  : booking.status === "contract_signed"
-                                    ? isDirectBooking
-                                        ? "Confirmar acuerdo"
-                                        : "Completar pago"
-                                    : "Ver solicitud"}
+                            {contractorActionLabel}
                         </Button>
                     ) : null}
 
@@ -2064,25 +2232,22 @@ export function BookingDetailPreviewContent({
                         </Button>
                     ) : null}
 
-                    {canQuickCompleteShow ? (
+                    {canRateAndClose ? (
                         <Button
-                            color="success"
+                            color="primary"
                             variant="solid"
                             radius="full"
                             size="md"
-                            isLoading={isCompletingShow}
-                            onPress={() => void handleQuickCompleteShow()}
+                            onPress={() => setIsFinalReviewOpen(true)}
                             className="font-bold shadow-soft"
                             startContent={
-                                !isCompletingShow ? (
-                                    <Icon
-                                        icon="material-symbols:task-alt"
-                                        width={18}
-                                    />
-                                ) : undefined
+                                <Icon
+                                    icon="material-symbols:star-outline-rounded"
+                                    width={18}
+                                />
                             }
                         >
-                            Finalizar presentación
+                            Calificar y cerrar
                         </Button>
                     ) : null}
 
@@ -2092,7 +2257,8 @@ export function BookingDetailPreviewContent({
                     !canMusicianQuote &&
                     !canContractorPreConfirmAction &&
                     !canQuickStartShow &&
-                    !canQuickCompleteShow &&
+                    !canRateAndClose &&
+                    !showCloseCard &&
                     canShareAchievement ? (
                         <Button
                             color="primary"
@@ -2113,6 +2279,39 @@ export function BookingDetailPreviewContent({
                     ) : null}
                 </div>
             </div>
+
+            {canClaim ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-2xl border border-default-200 bg-content1 px-4 py-2.5">
+                    <p className="text-sm text-default-700">
+                        {claimDeadline
+                            ? `¿Algo salió mal? Puedes reclamar hasta el ${formatDeadline(claimDeadline)}`
+                            : "¿Algo salió mal? Todavía puedes reclamar."}
+                    </p>
+                    <Button
+                        variant="light"
+                        color="danger"
+                        radius="full"
+                        className="min-h-11 font-semibold"
+                        onPress={() => {
+                            setStartWithClaim(true);
+                            setIsFinalReviewOpen(true);
+                        }}
+                    >
+                        Tuve un problema
+                    </Button>
+                </div>
+            ) : claimExpired && claimDeadline ? (
+                <p className="rounded-2xl border border-default-200 bg-content1 px-4 py-3 text-sm text-default-600">
+                    El plazo para reclamar terminó el {formatDeadline(claimDeadline)} Si necesitas ayuda, escríbenos a{" "}
+                    <a
+                        href={`mailto:${SUPPORT_EMAIL}`}
+                        className="font-semibold text-primary-text underline underline-offset-2"
+                    >
+                        {SUPPORT_EMAIL}
+                    </a>
+                    .
+                </p>
+            ) : null}
 
             {/* Modales contextuales integrados (sin redirección de página) */}
             <BookingEditCommitmentModal
@@ -2158,8 +2357,14 @@ export function BookingDetailPreviewContent({
             {role === "contractor" ? (
                 <BookingFinalReviewModal
                     bookingId={booking.id}
+                    claimDeadline={claimDeadline}
+                    canClaim={booking.can_claim !== false}
+                    startWithClaim={startWithClaim}
                     isOpen={isFinalReviewOpen}
-                    onOpenChange={setIsFinalReviewOpen}
+                    onOpenChange={(open) => {
+                        setIsFinalReviewOpen(open);
+                        if (!open) setStartWithClaim(false);
+                    }}
                     onSubmitted={async () => {
                         setHasContractorReview(true);
                         await refreshBookingFromServer();
@@ -2215,9 +2420,11 @@ export function BookingDetailPreviewContent({
                                                       "contractor_act"
                                                     ? isDirectBooking
                                                         ? "Revisión y confirmación de acuerdo"
-                                                        : "Revisión y pago de reserva"
+                                                        : "Aceptar y pagar"
+                                                    : activeModal === "repertoire"
+                                                      ? "Elegir canciones"
                                                     : activeModal === "complaint"
-                                                      ? "Estado de reclamo y liquidación"
+                                                      ? "Reclamo y resolución"
                                                       : activeModal ===
                                                           "share_guests"
                                                         ? "Compartir con invitados"
@@ -2422,12 +2629,24 @@ export function BookingDetailPreviewContent({
                                         booking={booking}
                                         onUpdated={(updated) => {
                                             onBookingUpdated?.(updated);
-                                            setActiveModal(null);
+                                            // Aceptar y pagar sigue en la misma ventana; el resto la cierra.
+                                            if (updated.status === "requested" || updated.status === "cancelled") {
+                                                setActiveModal(null);
+                                            }
                                         }}
+                                        onDone={() => setActiveModal(null)}
                                         onEdit={() => {
                                             setActiveModal(null);
                                             setIsEditCommitmentOpen(true);
                                         }}
+                                    />
+                                ) : null}
+
+                                {activeModal === "repertoire" ? (
+                                    <BookingRepertoirePicker
+                                        booking={booking}
+                                        canEdit
+                                        onUpdated={(updated) => onBookingUpdated?.(updated)}
                                     />
                                 ) : null}
 
@@ -2470,6 +2689,16 @@ export function BookingDetailPreviewContent({
                 </ModalContent>
             </Modal>
 
+            {canReschedule ? (
+                <BookingRescheduleModal
+                    booking={booking}
+                    role={role}
+                    isOpen={isRescheduleOpen}
+                    onOpenChange={setIsRescheduleOpen}
+                    onUpdated={(updated) => onBookingUpdated?.(updated)}
+                />
+            ) : null}
+
             <Modal
                 closeButton={<ModalCloseButton aria-label="Cerrar" />}
                 isOpen={isNoShowModalOpen}
@@ -2488,7 +2717,7 @@ export function BookingDetailPreviewContent({
                             </ModalHeader>
                             <ModalBody>
                                 <p className="text-sm text-default-600 leading-relaxed">
-                                    Usa esta opción únicamente si el músico o agrupación no se presentó al evento acordado. La reserva se marcará como cancelada por inasistencia y el equipo de Chivapp revisará tu caso para el reembolso correspondiente.
+                                    Usa esta opción únicamente si el músico o agrupación no se presentó al evento acordado. Tu dinero quedará retenido mientras el equipo de Chivapp revisa el caso y define la devolución de la tarifa.
                                 </p>
                             </ModalBody>
                             <ModalFooter>
@@ -2533,7 +2762,7 @@ function getCompactStatusBadge(
 ): { label: string; className: string } {
     if (booking.complaint_status === "open") {
         return {
-            label: "Queja pendiente",
+            label: "Reclamo abierto",
             className: "bg-danger/15 text-danger-text border-danger/30",
         };
     }
@@ -2583,7 +2812,7 @@ function getCompactStatusBadge(
             };
         default:
             return {
-                label: getBookingStatusLabel(booking.status, role),
+                label: isMissedRequest(booking) ? "Sin cotización" : getBookingStatusLabel(booking.status, role),
                 className: "bg-default-100 text-default-700 border-default-200",
             };
     }
@@ -2655,7 +2884,7 @@ export function BookingAgendaListItem({
                 <span className="text-sm font-extrabold tabular-nums leading-tight">
                     {startTime}
                 </span>
-                <span className="text-[11px] font-semibold opacity-85 mt-0.5 tabular-nums">
+                <span className="text-[11px] font-semibold mt-0.5 tabular-nums">
                     {durationLabel}
                 </span>
             </div>
@@ -2784,15 +3013,16 @@ export function BookingMobileSheet({
         return () => window.removeEventListener("keydown", onKeyDown);
     }, [isOpen, onOpenChange]);
 
-    if (!isOpen) return null;
+    if (!isOpen || typeof document === "undefined") return null;
 
-    return (
+    // En el body para cubrir las barras de navegación: si no, tapan «Volver a reservas» y las últimas acciones.
+    return createPortal(
         <div
             role="region"
             aria-label="Detalle de reserva"
-            className="fixed inset-0 z-40 flex flex-col bg-background lg:hidden"
+            className="fixed inset-0 z-50 flex flex-col bg-background text-foreground lg:hidden"
         >
-            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-default-200/80 bg-background/95 backdrop-blur-md px-3 py-2.5">
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b border-default-200/80 bg-background/95 backdrop-blur-md px-3 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top,0px))]">
                 <Button
                     size="sm"
                     variant="light"
@@ -2810,6 +3040,7 @@ export function BookingMobileSheet({
             <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(2rem+env(safe-area-inset-bottom,0px))] pt-3">
                 <BookingDetailPreviewContent {...props} />
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }

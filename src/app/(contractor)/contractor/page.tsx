@@ -49,9 +49,7 @@ export default function ContractorDashboardPage() {
                 }),
             getContractorOperations()
                 .then((summary) => {
-                    setPendingOperations(
-                        summary.pending_me_count + summary.pending_other_count,
-                    );
+                    setPendingOperations(summary.pending_me_count);
                     setNetOut(summary.net_out);
                     setRetainedExpenses(summary.total_retained);
                 })

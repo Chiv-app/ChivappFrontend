@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Card, CardBody, Chip } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import type { DashboardModule } from "@/lib/dashboard-nav";
@@ -12,19 +11,14 @@ type Props = {
 };
 
 export default function DashboardModuleCard({ module, locked = false }: Props) {
-    const router = useRouter();
     const isInteractive = !locked && !module.comingSoon;
 
     return (
         <Card
-            isPressable={isInteractive}
-            onPress={() => {
-                if (isInteractive) router.push(module.href);
-            }}
-            className={`border border-default-200/70 shadow-soft h-full transition-all duration-300 text-left ${
+            className={`relative border border-default-200/70 shadow-soft h-full transition-all duration-300 text-left ${
                 locked
                     ? "opacity-60 cursor-not-allowed"
-                    : "hover:border-primary/40 hover:shadow-elevated hover:-translate-y-0.5 cursor-pointer"
+                    : "hover:border-primary/40 hover:shadow-elevated hover:-translate-y-0.5"
             }`}
         >
             <CardBody className="gap-4 p-6 flex flex-col justify-between">
@@ -57,14 +51,21 @@ export default function DashboardModuleCard({ module, locked = false }: Props) {
                                         />
                                     }
                                 >
-                                    Verificación requerida
+                                    Perfil por completar
                                 </Chip>
                             ) : null}
                         </div>
                     </div>
                     <div>
                         <h3 className="text-lg font-bold text-foreground">
-                            {module.title}
+                            {/* El enlace cubre toda la tarjeta sin envolver a los demás enlaces. */}
+                            {isInteractive ? (
+                                <Link href={module.href} className="after:absolute after:inset-0 after:rounded-[inherit]">
+                                    {module.title}
+                                </Link>
+                            ) : (
+                                module.title
+                            )}
                         </h3>
                         <p className="text-sm text-default-500 mt-1.5 leading-relaxed">
                             {module.description}
@@ -74,8 +75,7 @@ export default function DashboardModuleCard({ module, locked = false }: Props) {
 
                 {module.subLinks && module.subLinks.length > 0 && !locked ? (
                     <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="pt-3 border-t border-default-200/60 flex flex-wrap gap-1.5"
+                        className="relative z-10 pt-3 border-t border-default-200/60 flex flex-wrap gap-1.5"
                     >
                         {module.subLinks.map((sub) => (
                             <Link

@@ -183,7 +183,7 @@ export default function BookingEditCommitmentModal({
                     <>
                         <ModalHeader className="flex flex-col items-start gap-1 pb-2">
                             <span className="text-xl font-bold">
-                                Editar compromiso
+                                Editar lugar y detalles
                             </span>
                             <span className="text-sm font-normal text-default-500">
                                 {isMusician

@@ -1,4 +1,4 @@
-import type { AvailabilityType, ProfileStatus } from "./enums";
+import type { IdentityStatus, AvailabilityType, ProfileStatus } from "./enums";
 
 export type RepertoireItem = {
     title: string;
@@ -89,6 +89,7 @@ export type MusicianProfileSummary = {
     profile_type: "solo" | "group";
     group_size: string | null;
     status: ProfileStatus;
+    identity_status?: IdentityStatus;
     is_primary: boolean;
     profile_image_url: string | null;
 };
@@ -164,6 +165,10 @@ export type MusicianProfileOut = MusicianProfilePublicOut & {
     submitted_at: string | null;
     published_at: string | null;
     rejection_reason: string | null;
+    /** Revisión del documento. No afecta a la publicación: solo da la etiqueta «Verificado». */
+    identity_status?: IdentityStatus;
+    identity_rejection_reason?: string | null;
+    identity_submitted_at?: string | null;
     id_document_url: string | null;
     contract_template_title: string | null;
     contract_template_body: string | null;

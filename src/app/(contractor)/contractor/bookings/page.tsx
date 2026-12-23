@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import ContractorBookingsView from "@/components/dashboard/contractor-bookings-view";
 
+export const metadata = { title: "Mis reservas" };
+
 export default function ContractorBookingsPage() {
     return (
         <Suspense

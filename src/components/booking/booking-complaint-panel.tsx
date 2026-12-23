@@ -24,14 +24,14 @@ type Props = {
 
 const STATUS_LABEL: Record<string, string> = {
     open: "Esperando al músico",
-    musician_accepted: "Aceptada · pendiente admin",
-    musician_responded: "Con descargo · pendiente admin",
+    musician_accepted: "Aceptada · en revisión",
+    musician_responded: "Con respuesta · en revisión",
     settled: "Liquidada",
 };
 
 const REFUND_STATUS_LABEL: Record<string, string> = {
     none: "Sin devolución",
-    awaiting_transfer: "Espera transferencia admin",
+    awaiting_transfer: "Esperando la transferencia",
     awaiting_validation: "Tu turno: validar comprobante",
     processing: "En proceso",
     completed: "Devolución confirmada",
@@ -116,8 +116,8 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
             const updated = await acceptBookingComplaint(bookingId);
             setComplaint(updated);
             addToast({
-                title: "Queja aceptada",
-                description: "El admin definirá los montos al liquidar.",
+                title: "Reclamo aceptado",
+                description: "El equipo de Chivapp definirá los montos.",
                 color: "success",
             });
             onUpdated?.();
@@ -152,7 +152,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
             setComplaint(updated);
             addToast({
                 title: "Descargo enviado",
-                description: "El admin revisará y liquidará la reserva.",
+                description: "El equipo de Chivapp revisará el caso.",
                 color: "success",
             });
             onUpdated?.();
@@ -206,7 +206,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
             setComplaint(updated);
             addToast({
                 title: "Comprobante rechazado",
-                description: "El admin fue notificado para volver a transferir.",
+                description: "Avisamos al equipo de Chivapp para que vuelva a transferir.",
                 color: "warning",
             });
             onUpdated?.();
@@ -259,7 +259,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
                 </div>
 
                 <div>
-                    <p className="text-sm font-semibold text-default-700">Queja del contratista</p>
+                    <p className="text-sm font-semibold text-default-700">Qué pasó</p>
                     <p className="text-sm text-default-600 mt-1 whitespace-pre-wrap">
                         {complaint.reason}
                     </p>
@@ -302,7 +302,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
 
                 {complaint.status === "settled" ? (
                     <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm">
-                        <p className="font-semibold text-foreground">Liquidación admin</p>
+                        <p className="font-semibold text-foreground">Resolución de Chivapp</p>
                         <p className="text-default-600 mt-1">
                             Músico: {formatCurrency(Number(complaint.admin_musician_amount ?? 0))}
                             {" · "}
@@ -319,8 +319,8 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
                                 refundStatus === "rejected" ? (
                                     <p className="text-default-600">
                                         {refundStatus === "rejected"
-                                            ? "Rechazaste el comprobante. El admin debe volver a transferir."
-                                            : "El admin aún debe transferir la devolución y adjuntar el comprobante."}
+                                            ? "Rechazaste el comprobante. Chivapp volverá a transferir."
+                                            : "Chivapp aún debe transferir la devolución y adjuntar el comprobante."}
                                         {complaint.refund_rejection_reason ? (
                                             <span className="block mt-1 text-danger">
                                                 Motivo: {complaint.refund_rejection_reason}
@@ -414,7 +414,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
                                 isDisabled={busy !== null}
                                 onPress={handleAccept}
                             >
-                                Aceptar queja
+                                Aceptar reclamo
                             </Button>
                         </div>
                         <form onSubmit={handleRespond} className="flex flex-col gap-3">

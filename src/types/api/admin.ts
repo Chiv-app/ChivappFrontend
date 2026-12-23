@@ -65,6 +65,7 @@ export type AdminBookingOut = {
     status: BookingStatus | string;
     event_type: string;
     event_date: string;
+    original_event_date?: string | null;
     start_time: string;
     location_address: string;
     location_city: string | null;

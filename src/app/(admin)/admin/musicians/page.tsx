@@ -17,7 +17,6 @@ import {
     SelectItem,
     Textarea,
     addToast,
-    useDisclosure,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
@@ -35,13 +34,27 @@ import type { MusicianProfileAdminOut, ProfileStatus } from "@/types/api";
 
 const STATUS_OPTIONS = [
     { key: "all", label: "Todos" },
-    { key: "pending_review", label: "Pendientes" },
+    { key: "pending_review", label: "Documentos por revisar" },
     { key: "published", label: "Publicados" },
-    { key: "rejected", label: "Rechazados" },
+    { key: "rejected", label: "Documentos rechazados" },
     { key: "draft", label: "Borradores" },
 ];
 
-const STATUS_LABELS: Record<string, string> = { draft: "Borrador", pending_review: "Perfil en revisión", published: "Publicado", rejected: "Rechazado" };
+const STATUS_LABELS: Record<string, string> = { draft: "Borrador", pending_review: "Sin publicar", published: "Publicado", rejected: "Sin publicar" };
+
+const IDENTITY_LABELS: Record<string, string> = {
+    none: "Sin documento",
+    pending: "Documento por revisar",
+    approved: "Verificado",
+    rejected: "Documento rechazado",
+};
+
+const IDENTITY_COLOR: Record<string, "default" | "warning" | "success" | "danger"> = {
+    none: "default",
+    pending: "warning",
+    approved: "success",
+    rejected: "danger",
+};
 
 const STATUS_COLOR: Record<
     string,
@@ -59,6 +72,7 @@ export default function AdminMusiciansPage() {
     const [profiles, setProfiles] = useState<MusicianProfileAdminOut[]>([]);
     const [selected, setSelected] = useState<MusicianProfileAdminOut | null>(null);
     const [rejectionReason, setRejectionReason] = useState("");
+    const [rejectTarget, setRejectTarget] = useState<{ id: string; name: string } | null>(null);
     const [status, setStatus] = useState(() => {
         if (typeof window === "undefined") return "pending_review";
         const param = new URLSearchParams(window.location.search).get("status");
@@ -81,7 +95,6 @@ export default function AdminMusiciansPage() {
     } | null>(null);
     const [moderateReason, setModerateReason] = useState("");
     const [confirmBusy, setConfirmBusy] = useState(false);
-    const rejectModal = useDisclosure();
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -140,12 +153,12 @@ export default function AdminMusiciansPage() {
     async function handleApprove(id: string) {
         try {
             await approveMusicianProfile(id);
-            addToast({ title: "Perfil aprobado", color: "success" });
+            addToast({ title: "Identidad verificada", color: "success" });
             setSelected(null);
             await load();
         } catch (err: unknown) {
             addToast({
-                title: "No se pudo aprobar",
+                title: "No se pudo verificar",
                 description: err instanceof Error ? err.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -154,13 +167,14 @@ export default function AdminMusiciansPage() {
     }
 
     async function handleReject() {
-        if (!selected) return;
+        if (!rejectTarget) return;
+        setConfirmBusy(true);
         try {
-            await rejectMusicianProfile(selected.id, {
+            await rejectMusicianProfile(rejectTarget.id, {
                 rejection_reason: rejectionReason,
             });
-            addToast({ title: "Perfil rechazado", color: "warning" });
-            rejectModal.onClose();
+            addToast({ title: "Documento rechazado", description: "El perfil sigue publicado.", color: "warning" });
+            setRejectTarget(null);
             setRejectionReason("");
             setSelected(null);
             await load();
@@ -170,6 +184,8 @@ export default function AdminMusiciansPage() {
                 description: err instanceof Error ? err.message : "Intenta de nuevo.",
                 color: "danger",
             });
+        } finally {
+            setConfirmBusy(false);
         }
     }
 
@@ -184,7 +200,7 @@ export default function AdminMusiciansPage() {
                 reason: reasonText.trim(),
             });
             addToast({
-                title: action === "unpublish" ? "Perfil despublicado" : "Reenvío solicitado",
+                title: action === "unpublish" ? "Perfil despublicado" : "Documento solicitado otra vez",
                 description: "Se notificó al músico por correo y en la app.",
                 color: "warning",
             });
@@ -215,7 +231,7 @@ export default function AdminMusiciansPage() {
         <div className="flex flex-col gap-6">
             <AdminPageHeader
                 title="Moderación de músicos"
-                description="Aprueba, rechaza, despublica o solicita correcciones sobre cualquier perfil."
+                description="Revisa los documentos de identidad. Aprobar da la etiqueta «Verificado»; rechazar no oculta el perfil."
                 actions={
                     <Chip color="primary" variant="flat">
                         {profiles.length} resultados
@@ -300,9 +316,16 @@ export default function AdminMusiciansPage() {
                                         >
                                             {STATUS_LABELS[profile.status] ?? profile.status}
                                         </Chip>
-                                        {profile.submitted_at ? (
+                                        <Chip
+                                            size="sm"
+                                            variant="flat"
+                                            color={IDENTITY_COLOR[profile.identity_status ?? "none"]}
+                                        >
+                                            {IDENTITY_LABELS[profile.identity_status ?? "none"]}
+                                        </Chip>
+                                        {profile.identity_submitted_at ? (
                                             <span className="text-xs text-default-500">
-                                                Enviado {formatRelativeTime(profile.submitted_at)}
+                                                Documento enviado {formatRelativeTime(profile.identity_submitted_at)}
                                             </span>
                                         ) : null}
                                     </div>
@@ -310,9 +333,9 @@ export default function AdminMusiciansPage() {
                                 <p className="text-sm text-default-600 line-clamp-3">
                                     {profile.bio}
                                 </p>
-                                {profile.status === "rejected" && profile.rejection_reason ? (
+                                {profile.identity_status === "rejected" && profile.identity_rejection_reason ? (
                                     <p className="text-sm text-danger">
-                                        Motivo del rechazo: {profile.rejection_reason}
+                                        Motivo del rechazo: {profile.identity_rejection_reason}
                                     </p>
                                 ) : null}
                                 <div className="flex flex-wrap gap-2">
@@ -323,8 +346,8 @@ export default function AdminMusiciansPage() {
                                     >
                                         Ver detalle
                                     </Button>
-                                    {profile.status === "pending_review" ||
-                                    profile.status === "rejected" ? (
+                                    {profile.identity_status === "pending" ||
+                                    profile.identity_status === "rejected" ? (
                                         <Button
                                             size="sm"
                                             color="success"
@@ -336,21 +359,23 @@ export default function AdminMusiciansPage() {
                                                 })
                                             }
                                         >
-                                            Aprobar
+                                            Verificar identidad
                                         </Button>
                                     ) : null}
-                                    {profile.status === "pending_review" ||
-                                    profile.status === "published" ? (
+                                    {profile.identity_status === "pending" ? (
                                         <Button
                                             size="sm"
                                             color="danger"
                                             variant="flat"
                                             onPress={() => {
-                                                setSelected(profile);
-                                                rejectModal.onOpen();
+                                                setRejectionReason("");
+                                                setRejectTarget({
+                                                    id: profile.id,
+                                                    name: profile.stage_name || profile.user_fullname || "este músico",
+                                                });
                                             }}
                                         >
-                                            Rechazar
+                                            Rechazar documento
                                         </Button>
                                     ) : null}
                                     {profile.status === "published" ? (
@@ -391,7 +416,7 @@ export default function AdminMusiciansPage() {
                 </div>
             ) : null}
 
-            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={!!selected && !rejectModal.isOpen} onOpenChange={(open) => { if (!open) setSelected(null); }} size="2xl">
+            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={!!selected && !rejectTarget && !moderateTarget} onOpenChange={(open) => { if (!open) setSelected(null); }} size="2xl">
                 <ModalContent>
                     {(onClose) => (
                         <>
@@ -491,7 +516,7 @@ export default function AdminMusiciansPage() {
                             </ModalBody>
                             <ModalFooter className="flex-wrap justify-between">
                                 <div className="flex gap-2">
-                                    {selected?.status === "pending_review" ? (
+                                    {selected?.identity_status === "pending" ? (
                                         <>
                                             <Button
                                                 size="sm"
@@ -506,7 +531,7 @@ export default function AdminMusiciansPage() {
                                                     }
                                                 }}
                                             >
-                                                Aprobar perfil
+                                                Verificar identidad
                                             </Button>
                                             <Button
                                                 size="sm"
@@ -514,11 +539,13 @@ export default function AdminMusiciansPage() {
                                                 variant="flat"
                                                 onPress={() => {
                                                     setRejectionReason("");
-                                                    onClose();
-                                                    rejectModal.onOpen();
+                                                    setRejectTarget({
+                                                        id: selected.id,
+                                                        name: selected.stage_name || selected.fullname || "este músico",
+                                                    });
                                                 }}
                                             >
-                                                Rechazar
+                                                Rechazar documento
                                             </Button>
                                         </>
                                     ) : null}
@@ -552,7 +579,7 @@ export default function AdminMusiciansPage() {
                                                     });
                                                 }}
                                             >
-                                                Pedir reenvío
+                                                Pedir documento otra vez
                                             </Button>
                                         </>
                                     ) : null}
@@ -566,9 +593,9 @@ export default function AdminMusiciansPage() {
                 </ModalContent>
             </Modal>
 
-            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={rejectModal.isOpen} onOpenChange={rejectModal.onOpenChange}>
+            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={rejectTarget != null} onOpenChange={(open) => { if (!open) setRejectTarget(null); }}>
                 <ModalContent>
-                    <ModalHeader>Rechazar perfil</ModalHeader>
+                    <ModalHeader>Rechazar el documento de {rejectTarget?.name}</ModalHeader>
                     <ModalBody>
                         <Textarea
                             label="Motivo del rechazo (obligatorio)"
@@ -576,15 +603,15 @@ export default function AdminMusiciansPage() {
                             value={rejectionReason}
                             onValueChange={setRejectionReason}
                             variant="bordered"
-                            description="Mínimo 5 caracteres. El músico verá este motivo en su panel y correo."
+                            description="Mínimo 5 caracteres. El músico verá este motivo en su panel y su correo. Su perfil sigue publicado."
                         />
                     </ModalBody>
                     <ModalFooter>
-                        <Button variant="light" onPress={rejectModal.onClose}>
+                        <Button variant="light" onPress={() => setRejectTarget(null)}>
                             Cancelar
                         </Button>
-                        <Button color="danger" isDisabled={rejectionReason.trim().length < 5} onPress={handleReject}>
-                            Rechazar perfil
+                        <Button color="danger" isDisabled={rejectionReason.trim().length < 5} isLoading={confirmBusy} onPress={handleReject}>
+                            Rechazar documento
                         </Button>
                     </ModalFooter>
                 </ModalContent>
@@ -604,7 +631,7 @@ export default function AdminMusiciansPage() {
                     <ModalHeader>
                         {moderateTarget?.action === "unpublish"
                             ? "Despublicar perfil de músico"
-                            : "Solicitar correcciones y reenvío"}
+                            : "Pedir el documento otra vez"}
                     </ModalHeader>
                     <ModalBody className="gap-3">
                         <p className="text-sm text-default-600">
@@ -647,7 +674,7 @@ export default function AdminMusiciansPage() {
                                 }
                             }}
                         >
-                            {moderateTarget?.action === "unpublish" ? "Despublicar" : "Solicitar reenvío"}
+                            {moderateTarget?.action === "unpublish" ? "Despublicar" : "Pedir documento"}
                         </Button>
                     </ModalFooter>
                 </ModalContent>
@@ -658,9 +685,9 @@ export default function AdminMusiciansPage() {
                 onOpenChange={(open) => {
                     if (!open) setConfirmAction(null);
                 }}
-                title="¿Aprobar perfil de músico?"
-                description={`El perfil de ${confirmAction?.name ?? "este músico"} quedará publicado y visible en el directorio público.`}
-                confirmLabel="Aprobar perfil"
+                title="¿Verificar la identidad?"
+                description={`Los perfiles de ${confirmAction?.name ?? "este músico"} mostrarán la etiqueta «Verificado».`}
+                confirmLabel="Verificar"
                 color="success"
                 isLoading={confirmBusy}
                 onConfirm={async () => {

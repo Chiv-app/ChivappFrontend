@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import MusicianBookingsView from "@/components/dashboard/musician-bookings-view";
 
+export const metadata = { title: "Mis reservas" };
+
 export default function MusicianBookingsPage() {
     return (
         <Suspense

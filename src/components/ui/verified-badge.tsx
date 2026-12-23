@@ -84,22 +84,13 @@ export default function VerifiedBadge({
                             </ModalHeader>
                             <ModalBody className="text-sm text-default-600 space-y-3">
                                 <p>
-                                    Antes de publicar un perfil en Chivapp, nuestro equipo revisa manualmente:
+                                    El equipo de Chivapp revisó el documento oficial de identidad (DNI, carnet de
+                                    extranjería o pasaporte) del solista o de quien representa a la agrupación.
                                 </p>
-                                <ul className="list-disc pl-5 space-y-2">
-                                    <li>
-                                        <strong className="text-foreground">Identidad validada:</strong>{" "}
-                                        documento oficial de identidad (DNI o Carnet de Extranjería) del representante o solista.
-                                    </li>
-                                    <li>
-                                        <strong className="text-foreground">Material auténtico:</strong>{" "}
-                                        fotos, videos de presentaciones reales y repertorio propio de la agrupación.
-                                    </li>
-                                    <li>
-                                        <strong className="text-foreground">Datos de cobro verificados:</strong>{" "}
-                                        cuenta titular validada para operar con pago protegido y contrato electrónico.
-                                    </li>
-                                </ul>
+                                <p>
+                                    Un perfil sin esta etiqueta también puede recibir reservas: significa que todavía no
+                                    hemos revisado su documento. En todos los casos tu pago va protegido por Chivapp.
+                                </p>
                             </ModalBody>
                             <ModalFooter>
                                 <Button color="primary" onPress={onClose} className="font-semibold">

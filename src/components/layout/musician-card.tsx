@@ -16,6 +16,8 @@ type Props = {
   size?: "default" | "large";
   /** Solo las primeras tarjetas visibles por encima del pliegue deben precargarse con priority. */
   priority?: boolean;
+  /** Fecha buscada: el perfil la deja puesta en el formulario. */
+  eventDate?: string;
 };
 
 const FALLBACK_IMAGE =
@@ -58,6 +60,7 @@ export default function MusicianCardComponent({
   index = 0,
   size = "default",
   priority = false,
+  eventDate,
 }: Props) {
   const shouldReduceMotion = useReducedMotion();
   const location = locationLabel(musician);
@@ -110,7 +113,7 @@ export default function MusicianCardComponent({
 
   return (
     <Link
-      href={`/${musician.slug || musician.id}`}
+      href={`/${musician.slug || musician.id}${eventDate ? `?fecha=${eventDate}` : ""}`}
       className={[
         "relative group overflow-hidden rounded-3xl sm:rounded-4xl break-inside-avoid cursor-pointer block w-full",
         size === "large"

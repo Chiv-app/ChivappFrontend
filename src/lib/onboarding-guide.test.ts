@@ -10,6 +10,7 @@ import {
     emptyGuideData,
     flowFor,
     guideStepsFor,
+    improveStep,
     incompleteSteps,
     minutesLeft,
     resumeStep,
@@ -78,9 +79,9 @@ describe("validateStep", () => {
     });
 
     it("la revisión lista lo que falta", () => {
-        const err = validateStep("revision", { ...complete(), photoUrl: null, dniUrl: null });
+        const err = validateStep("revision", { ...complete(), photoUrl: null, bio: "" });
         expect(err?.field).toBe("review");
-        expect(err?.message).toBe("Falta completar: foto, identidad.");
+        expect(err?.message).toBe("Falta completar: foto, biografía.");
         expect(validateStep("revision", complete())).toBeNull();
     });
 });
@@ -114,7 +115,8 @@ describe("tipo de perfil", () => {
     it("la revisión lo exige, pero no exige los pasos opcionales", () => {
         expect(incompleteSteps({ ...complete(), profileType: null })).toEqual(["tipo"]);
         expect(incompleteSteps(complete())).toEqual([]);
-        for (const step of OPTIONAL_STEPS) expect(validateStep(step, emptyGuideData())).toBeNull();
+        expect(OPTIONAL_STEPS).toContain("dni");
+        for (const step of OPTIONAL_STEPS.filter((s) => s !== "dni")) expect(validateStep(step, emptyGuideData())).toBeNull();
     });
 
     it("un perfil sin avance vuelve a preguntar el tipo; uno con avance conserva el suyo", () => {
@@ -168,17 +170,15 @@ describe("guía corta de un perfil adicional", () => {
         expect(guideStepsFor(true)).toEqual(["welcome", ...ADDITIONAL_FLOW, "enviado"]);
     });
 
-    it("no pide documento al revisar en perfil adicional", () => {
+    it("se puede publicar sin documento", () => {
         const profile: GuideData = { ...complete(), dniUrl: null, signatureUrl: null };
-        expect(incompleteSteps(profile)).toEqual(["dni"]);
-        expect(incompleteSteps(profile, true)).toEqual([]);
-        expect(validateStep("revision", profile, true)).toBeNull();
-        expect(validateStep("revision", profile)?.field).toBe("review");
+        expect(incompleteSteps(profile)).toEqual([]);
+        expect(validateStep("revision", profile)).toBeNull();
     });
 
     it("el documento y la firma copiados no cuentan como avance del perfil nuevo", () => {
         const fresh: GuideData = { ...emptyGuideData(), dniUrl: "/uploads/private/dni.jpg", signatureUrl: "/uploads/private/firma.png" };
-        expect(resumeStep(fresh, true)).toBe("welcome");
+        expect(resumeStep(fresh)).toBe("welcome");
         const loaded = dataFromProfile({
             profile_type: "solo",
             genres: [],
@@ -192,6 +192,19 @@ describe("guía corta de un perfil adicional", () => {
     it("el tiempo restante se calcula sobre la guía corta", () => {
         expect(totalMinutes(ADDITIONAL_FLOW)).toBeLessThan(totalMinutes());
         expect(minutesLeft("tipo", ADDITIONAL_FLOW)).toBe(totalMinutes(ADDITIONAL_FLOW));
+    });
+});
+
+describe("mejorar un perfil ya publicado", () => {
+    it("solo pide foto, biografía y documento", () => {
+        expect(flowFor(false, false, true)).toEqual(["foto", "bio", "dni"]);
+        expect(flowFor(true, false, true)).toEqual(["foto", "bio"]);
+        expect(guideStepsFor(false, false, true)).toEqual(["foto", "bio", "dni", "enviado"]);
+    });
+
+    it("empieza por lo primero que falta", () => {
+        expect(improveStep({ ...complete(), bio: "" })).toBe("bio");
+        expect(improveStep(complete())).toBe("foto");
     });
 });
 

@@ -11,7 +11,8 @@ import { ApiError, apiFetch } from "@/lib/api";
 import { isEmailTakenError } from "@/lib/auth-errors";
 import { CANONICAL_EVENT_TYPES } from "@/lib/booking-labels";
 import { createBookingsBatch } from "@/lib/bookings";
-import { todayPeruIso } from "@/lib/date-utils";
+import { parseEventDateParam, todayPeruIso } from "@/lib/date-utils";
+import { addHoursToTime, formatClock } from "@/lib/event-duration";
 import { getMusicianById } from "@/lib/musicians";
 import {
     MULTI_QUOTE_MAX,
@@ -43,7 +44,8 @@ export default function MultiQuoteForm() {
     const [unavailableCount, setUnavailableCount] = useState(0);
 
     const [eventType, setEventType] = useState("");
-    const [eventDate, setEventDate] = useState("");
+    const linkedDate = parseEventDateParam(searchParams.get("fecha"));
+    const [eventDate, setEventDate] = useState(linkedDate);
     const [startTime, setStartTime] = useState("");
     const [city, setCity] = useState("");
     const [address, setAddress] = useState("");
@@ -69,7 +71,7 @@ export default function MultiQuoteForm() {
                 if (!raw) return;
                 const draft = JSON.parse(raw) as Record<string, string>;
                 if (draft.eventType) setEventType(draft.eventType);
-                if (draft.eventDate) setEventDate(draft.eventDate);
+                if (draft.eventDate) setEventDate((current) => current || draft.eventDate);
                 if (draft.startTime) setStartTime(draft.startTime);
                 if (draft.city) setCity(draft.city);
                 if (draft.address) setAddress(draft.address);
@@ -150,8 +152,11 @@ export default function MultiQuoteForm() {
         };
     }, [idsKey]);
 
+    const hours = toOptionalNumber(duration);
+    const endTime = startTime && hours && hours < 24 ? addHoursToTime(startTime, hours) : "";
+
     const today = useMemo(() => todayPeruIso(), []);
-    const redirectTarget = `${pathname}?ids=${idsKey}`;
+    const redirectTarget = `${pathname}?ids=${idsKey}${linkedDate ? `&fecha=${linkedDate}` : ""}`;
     const isGuest = !user;
 
     const errors = {
@@ -475,6 +480,7 @@ export default function MultiQuoteForm() {
                         labelPlacement="outside"
                         value={duration}
                         onValueChange={setDuration}
+                        description={endTime ? `Termina a las ${formatClock(endTime)}` : undefined}
                         variant="bordered"
                         radius="lg"
                     />

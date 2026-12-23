@@ -116,7 +116,7 @@ export default function ContractorDashboardOverview({
                         label: "Por atender",
                         value: pendingOperations,
                         dotClass: "bg-warning",
-                        href: "/contractor/operations",
+                        href: "/contractor/bookings",
                     },
                     {
                         key: "active",

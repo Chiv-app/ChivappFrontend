@@ -24,6 +24,7 @@ import LocationMapPickerField, {
   type MapLocation,
 } from "@/components/ui/location-map-picker-field";
 import { todayPeruIso } from "@/lib/date-utils";
+import { addHoursToTime, formatClock } from "@/lib/event-duration";
 import { getMusicianAvailability } from "@/lib/availability";
 import {
   formatTimeLabel,
@@ -52,6 +53,7 @@ type MusicianRef = {
 
 type Props = {
   musician: MusicianRef;
+  initialDate?: string;
   onSuccess?: () => void;
 };
 
@@ -81,7 +83,7 @@ function readBookingDraft(storageKey: string): BookingDraft | null {
   }
 }
 
-export default function BookingRequestForm({ musician, onSuccess }: Props) {
+export default function BookingRequestForm({ musician, initialDate, onSuccess }: Props) {
   const { user, login, loginWithOtp, logout, refresh } = useAuth();
   const draftStorageKey = `chivapp:pending_booking_request:${musician.id}`;
   const [initialDraft] = useState<BookingDraft | null>(() =>
@@ -114,7 +116,7 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
   const [isLoadingSlots, setIsLoadingSlots] = useState(true);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [eventDate, setEventDate] = useState(
-    () => initialDraft?.eventDate ?? "",
+    () => initialDraft?.eventDate || initialDate || "",
   );
   const [startTime, setStartTime] = useState(
     () => initialDraft?.startTime ?? "",
@@ -200,6 +202,12 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
       // Ignore storage errors
     }
   }, [persistDraft, oauthReturnPath]);
+
+  const parsedHours = Number(durationHours.trim());
+  const endTime =
+    startTime && durationHours.trim() && parsedHours > 0 && parsedHours < 24
+      ? addHoursToTime(startTime, parsedHours)
+      : "";
 
   const todayIso = useMemo(() => todayPeruIso(), []);
   const [showMapPicker, setShowMapPicker] = useState(false);
@@ -528,7 +536,7 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
         musician_id: musician.id,
         event_date: eventDate,
         start_time: normalizeStartTime(startTime),
-        end_time: null,
+        end_time: endTime ? normalizeStartTime(endTime) : null,
         location_address:
           effectiveLocation?.address || locationCity.trim() || "",
         location_city:
@@ -571,6 +579,10 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
       onSuccess?.();
       router.push(targetUrl);
     } catch (error) {
+      if (registeredAsGuest) {
+        // La cuenta ya existe: con la sesión puesta puede corregir y reintentar sin volver a registrarse.
+        await refresh();
+      }
       addToast({
         title: "No se pudo enviar",
         description:
@@ -767,6 +779,7 @@ export default function BookingRequestForm({ musician, onSuccess }: Props) {
           radius="lg"
           value={durationHours}
           onValueChange={setDurationHours}
+          description={endTime ? `Termina a las ${formatClock(endTime)}` : undefined}
           classNames={{
             label: "font-semibold text-xs",
             input: "font-medium text-base sm:text-sm",

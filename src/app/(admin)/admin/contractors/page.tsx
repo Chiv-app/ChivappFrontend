@@ -17,7 +17,6 @@ import {
     SelectItem,
     Textarea,
     addToast,
-    useDisclosure,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
@@ -59,6 +58,7 @@ export default function AdminContractorsPage() {
     const [profiles, setProfiles] = useState<ContractorProfileAdminOut[]>([]);
     const [selected, setSelected] = useState<ContractorProfileAdminOut | null>(null);
     const [rejectionReason, setRejectionReason] = useState("");
+    const [rejectTarget, setRejectTarget] = useState<{ id: string; name: string } | null>(null);
     const [status, setStatus] = useState(() => {
         if (typeof window === "undefined") return "pending_review";
         const param = new URLSearchParams(window.location.search).get("status");
@@ -81,7 +81,6 @@ export default function AdminContractorsPage() {
     } | null>(null);
     const [moderateReason, setModerateReason] = useState("");
     const [confirmBusy, setConfirmBusy] = useState(false);
-    const rejectModal = useDisclosure();
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -154,13 +153,14 @@ export default function AdminContractorsPage() {
     }
 
     async function handleReject() {
-        if (!selected) return;
+        if (!rejectTarget) return;
+        setConfirmBusy(true);
         try {
-            await rejectContractorProfile(selected.id, {
+            await rejectContractorProfile(rejectTarget.id, {
                 rejection_reason: rejectionReason,
             });
             addToast({ title: "Perfil rechazado", color: "warning" });
-            rejectModal.onClose();
+            setRejectTarget(null);
             setRejectionReason("");
             setSelected(null);
             await load();
@@ -170,6 +170,8 @@ export default function AdminContractorsPage() {
                 description: err instanceof Error ? err.message : "Intenta de nuevo.",
                 color: "danger",
             });
+        } finally {
+            setConfirmBusy(false);
         }
     }
 
@@ -350,8 +352,11 @@ export default function AdminContractorsPage() {
                                             color="danger"
                                             variant="flat"
                                             onPress={() => {
-                                                setSelected(profile);
-                                                rejectModal.onOpen();
+                                                setRejectionReason("");
+                                                setRejectTarget({
+                                                    id: profile.id,
+                                                    name: profile.user_fullname || profile.user_email || "este contratista",
+                                                });
                                             }}
                                         >
                                             Rechazar
@@ -395,7 +400,7 @@ export default function AdminContractorsPage() {
                 </div>
             ) : null}
 
-            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={!!selected && !rejectModal.isOpen} onOpenChange={(open) => { if (!open) setSelected(null); }} size="2xl">
+            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={!!selected && !rejectTarget && !moderateTarget} onOpenChange={(open) => { if (!open) setSelected(null); }} size="2xl">
                 <ModalContent>
                     {(onClose) => (
                         <>
@@ -486,9 +491,9 @@ export default function AdminContractorsPage() {
                 </ModalContent>
             </Modal>
 
-            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={rejectModal.isOpen} onOpenChange={rejectModal.onOpenChange}>
+            <Modal closeButton={<ModalCloseButton aria-label="Cerrar" />} isOpen={rejectTarget != null} onOpenChange={(open) => { if (!open) setRejectTarget(null); }}>
                 <ModalContent>
-                    <ModalHeader>Rechazar perfil</ModalHeader>
+                    <ModalHeader>Rechazar el perfil de {rejectTarget?.name}</ModalHeader>
                     <ModalBody>
                         <Textarea
                             label="Motivo del rechazo (obligatorio)"
@@ -500,10 +505,10 @@ export default function AdminContractorsPage() {
                         />
                     </ModalBody>
                     <ModalFooter>
-                        <Button variant="light" onPress={rejectModal.onClose}>
+                        <Button variant="light" onPress={() => setRejectTarget(null)}>
                             Cancelar
                         </Button>
-                        <Button color="danger" isDisabled={rejectionReason.trim().length < 5} onPress={handleReject}>
+                        <Button color="danger" isDisabled={rejectionReason.trim().length < 5} isLoading={confirmBusy} onPress={handleReject}>
                             Rechazar perfil
                         </Button>
                     </ModalFooter>

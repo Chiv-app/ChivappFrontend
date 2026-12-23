@@ -1,90 +1,74 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Button,
-  Card,
-  CardBody,
-  Chip,
-  Input,
   Modal,
   ModalBody,
   ModalContent,
+  ModalFooter,
+  ModalHeader,
   Spinner,
   Switch,
-  Textarea,
   addToast,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import ConfirmDialog from "@/components/ui/confirm-dialog";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
-import CoverageRadiusMap from "@/components/ui/coverage-radius-map";
-import BlockedContactsModal from "./assistant/blocked-contacts-modal";
 import { parseContactsFile, type ImportedContact } from "@/lib/contact-import";
+import { PROFILE_VERIFICATION_INVALIDATED_EVENT } from "@/lib/profiles";
 import {
-  PROFILE_VERIFICATION_INVALIDATED_EVENT,
-  listMyMusicianProfiles,
-} from "@/lib/profiles";
-import type { MusicianProfileSummary } from "@/types/api";
-import {
-  getAssistantConfig,
-  updateAssistantConfig,
-  simulateAssistantChat,
-  getWhatsAppChannel,
-  updateWhatsAppChannel,
+  blockAssistantContact,
   connectWhatsAppEmbeddedSignup,
   disconnectWhatsAppChannel,
+  getAssistantConfig,
+  getWhatsAppChannel,
   listAssistantConversations,
   listAssistantPending,
   sendManualAssistantReply,
-  blockAssistantContact,
+  unblockAssistantContact,
+  updateAssistantConfig,
   updateAssistantConversationStatus,
-  type AssistantCoverageRing,
-  type AssistantNegotiationRules,
-  type AssistantPackageItem,
+  updateWhatsAppChannel,
+  type AssistantConversationOut,
   type AssistantPendingQuestion,
-  type AssistantZoneSurchargeItem,
-  type MusicianAssistantConfigOut,
-  type MusicianAssistantConfigUpdate,
   type MusicianWhatsAppChannelOut,
   type MusicianWhatsAppChannelUpdate,
-  type AssistantConversationOut,
 } from "@/lib/assistant";
-import { formatCurrency } from "@/lib/booking-labels";
-import { parseUtcDate } from "@/lib/date-utils";
 import {
   EmbeddedSignupCancelled,
   preloadFacebookSdk,
   runEmbeddedSignup,
 } from "@/lib/whatsapp-embedded-signup";
 import AssistantUsageBanner from "@/components/musician/assistant-usage-banner";
-import { startVoiceDictation, type VoiceDictationSession } from "@/lib/voice-dictation";
+import BlockedContactsModal from "@/components/musician/assistant/blocked-contacts-modal";
+import type { BlockedContacts } from "@/components/musician/assistant/blocked-list";
+import { conversationAiState } from "@/components/musician/assistant/conversation-status";
+import ConversationsTab from "@/components/musician/assistant/conversations-tab";
 import AssistantHomeTab from "@/components/musician/assistant/home-tab";
-import AssistantFlowTab from "@/components/musician/assistant/flow-tab";
-import AssistantKnowledgeTab from "@/components/musician/assistant/knowledge-tab";
-import AssistantVoiceTab from "@/components/musician/assistant/voice-tab";
 import AssistantPendingTab from "@/components/musician/assistant/pending-tab";
-import AssistantVersionsTab from "@/components/musician/assistant/versions-tab";
-import AssistantMessageTools from "@/components/musician/assistant/message-trace";
+import { useSimulator } from "@/components/musician/assistant/simulator-card";
+import TrainingStudio from "@/components/musician/assistant/training-studio";
+import { useTraining } from "@/components/musician/assistant/use-training";
+import { useUnsavedGuard } from "@/components/musician/assistant/use-unsaved-guard";
+import WhatsAppTab, {
+  ReconnectBanner,
+} from "@/components/musician/assistant/whatsapp-tab";
 import {
-  ChangesPreviewCard,
-  QuotePreviewCard,
-  pricingDiffersFromSaved,
-} from "@/components/musician/assistant/training-previews";
-import {
+  LoadErrorCard,
   conversationsNeedingMusician,
+  errorText,
   type AssistantTabKey,
 } from "@/components/musician/assistant/shared";
 
-const PRIMARY_TABS: { key: AssistantTabKey; label: string; icon: string }[] = [
-  {
-    key: "home",
-    label: "Resumen",
-    icon: "material-symbols:home-outline",
-  },
+type PrimaryTab = "home" | "training" | "pending" | "conversations" | "whatsapp";
+
+const PRIMARY_TABS: { key: PrimaryTab; label: string; icon: string }[] = [
+  { key: "home", label: "Resumen", icon: "material-symbols:home-outline" },
   {
     key: "training",
-    label: "Entrenamiento",
+    label: "Entrenar la IA",
     icon: "material-symbols:smart-toy-outline",
   },
   {
@@ -97,639 +81,287 @@ const PRIMARY_TABS: { key: AssistantTabKey; label: string; icon: string }[] = [
     label: "Conversaciones",
     icon: "material-symbols:forum-outline",
   },
-  {
-    key: "whatsapp",
-    label: "WhatsApp",
-    icon: "ic:baseline-whatsapp",
-  },
+  { key: "whatsapp", label: "WhatsApp", icon: "mdi:whatsapp" },
 ];
 
-const TRAINING_SUB_TABS: { key: AssistantTabKey; label: string; icon: string }[] = [
-  {
-    key: "training",
-    label: "Tarifario",
-    icon: "material-symbols:tune-rounded",
-  },
-  {
-    key: "knowledge",
-    label: "Lo que sabe",
-    icon: "material-symbols:description",
-  },
-  {
-    key: "voice",
-    label: "Cómo habla",
-    icon: "material-symbols:chat",
-  },
-  {
-    key: "flow",
-    label: "Cómo atiende",
-    icon: "material-symbols:support-agent",
-  },
-  {
-    key: "versions",
-    label: "Versiones",
-    icon: "material-symbols:history",
-  },
-];
+const TRAINING_KEYS = [
+  "training",
+  "zones",
+  "knowledge",
+  "voice",
+  "flow",
+  "versions",
+] as const;
+type TrainingKey = (typeof TRAINING_KEYS)[number];
 
-const TRAINING_GROUP_KEYS: AssistantTabKey[] = TRAINING_SUB_TABS.map((t) => t.key);
+const isTrainingKey = (key: string): key is TrainingKey =>
+  (TRAINING_KEYS as readonly string[]).includes(key);
 
-/** "vuelve a las 15:42" si la IA está pausada porque el músico escribió y la pausa aún no vence. */
-function pausedUntilLabel(conv: AssistantConversationOut): string | null {
-  if (!conv.paused_until) return null;
-  const until = parseUtcDate(conv.paused_until);
-  if (Number.isNaN(until.getTime()) || until.getTime() <= Date.now()) return null;
-  const time = until.toLocaleTimeString("es-PE", { hour: "2-digit", minute: "2-digit" });
-  return `vuelve a las ${time}`;
+const isTabKey = (key: string | null): key is AssistantTabKey =>
+  Boolean(key) &&
+  (isTrainingKey(key as string) || PRIMARY_TABS.some((t) => t.key === key));
+
+function failToast(title: string, err: unknown) {
+  addToast({
+    title,
+    description: errorText(err, "Intenta nuevamente."),
+    color: "danger",
+  });
+}
+
+/** Por debajo de este ancho el chat se abre en una ventana y no al lado de la lista. */
+const isNarrowScreen = () =>
+  typeof window !== "undefined" && window.innerWidth < 1024;
+
+/** Resultado de una parte de la carga: o llegó, o se sabe por qué no. */
+type Loaded<T> = { data: T; error: null } | { data: null; error: string };
+
+async function attempt<T>(
+  request: Promise<T>,
+  fallback: string,
+): Promise<Loaded<T>> {
+  try {
+    return { data: await request, error: null };
+  } catch (err: unknown) {
+    return { data: null, error: errorText(err, fallback) };
+  }
 }
 
 export default function MusicianAssistantView() {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const initialUrlConvId = searchParams.get("id");
-
-  const [myProfiles, setMyProfiles] = useState<MusicianProfileSummary[]>([]);
-  const [selectedProfileId, setSelectedProfileId] = useState<string | null>(
-    null,
-  );
-  const activeProfileId = selectedProfileId;
-  const activeProfileName =
-    myProfiles.find((p) => p.id === selectedProfileId)?.stage_name ||
-    myProfiles.find((p) => p.is_primary)?.stage_name ||
-    "Tu perfil activo";
+  // Los avisos enlazan con `?id=<chat>` o `?tab=<sección>`; `conv` es el nombre anterior.
+  const urlConvId = searchParams.get("id") ?? searchParams.get("conv");
+  const urlTab = searchParams.get("tab");
 
   const baseId = useId();
   const [activeTab, setActiveTab] = useState<AssistantTabKey>(
-    initialUrlConvId ? "conversations" : "home",
+    urlConvId ? "conversations" : isTabKey(urlTab) ? urlTab : "home",
   );
-  const tabRefs = useRef<Record<AssistantTabKey, HTMLButtonElement | null>>({
-    home: null,
-    flow: null,
-    training: null,
-    knowledge: null,
-    voice: null,
-    pending: null,
-    versions: null,
-    whatsapp: null,
-    conversations: null,
-  });
+  // Al volver a «Entrenar la IA» se abre la última sección vista.
+  const [lastSection, setLastSection] = useState<TrainingKey>(
+    isTrainingKey(activeTab) ? activeTab : "training",
+  );
+  const tabRefs = useRef<Partial<Record<PrimaryTab, HTMLButtonElement | null>>>(
+    {},
+  );
 
-  // --- Estado de Entrenamiento (por perfil) ---
-  const [loadingConfig, setLoadingConfig] = useState(true);
-  const [savingConfig, setSavingConfig] = useState(false);
-  const [config, setConfig] = useState<MusicianAssistantConfigOut | null>(null);
+  const training = useTraining();
+  const { hydrate, config, profileId, hasUnsaved } = training;
+  const { pendingHref, cancel: cancelExit } = useUnsavedGuard(hasUnsaved);
 
-  const [enabled, setEnabled] = useState(true);
-  const [greetingMessage, setGreetingMessage] = useState("");
-  const [packages, setPackages] = useState<AssistantPackageItem[]>([]);
-  const [additionalHourPrice, setAdditionalHourPrice] = useState("");
-  const [zoneSurcharges, setZoneSurcharges] = useState<
-    AssistantZoneSurchargeItem[]
-  >([]);
-  const [perKmRate, setPerKmRate] = useState("");
-  const [nightSurchargeAmount, setNightSurchargeAmount] = useState("0");
-  const [nightSurchargeStartHour, setNightSurchargeStartHour] = useState("23");
-  const [specialDatePercent, setSpecialDatePercent] = useState("0");
-  const [maxDiscountAmount, setMaxDiscountAmount] = useState("0");
-  const [maxDiscountPercent, setMaxDiscountPercent] = useState("0");
-  const [customInstructions, setCustomInstructions] = useState("");
-  const [coverageCenterLat, setCoverageCenterLat] = useState<number | null>(null);
-  const [coverageCenterLng, setCoverageCenterLng] = useState<number | null>(null);
-  const [coverageRings, setCoverageRings] = useState<AssistantCoverageRing[]>([]);
-  const [negotiationRules, setNegotiationRules] = useState<AssistantNegotiationRules>({
-    stepped_discount: true,
-    offer_extra_before_discount: true,
-    extra_offer_text: "1 canción especial sin costo adicional",
-    weekday_only_discount: false,
-    require_same_day_booking: true,
-  });
-  const [isBlockedModalOpen, setIsBlockedModalOpen] = useState(false);
-
-  // --- Estado del Simulador en vivo ---
-  const [simConversation, setSimConversation] =
-    useState<AssistantConversationOut | null>(null);
-  const [simInput, setSimInput] = useState("");
-  const [simSending, setSimSending] = useState(false);
-  const simSendingRef = useRef(false);
-  const [runningBatch, setRunningBatch] = useState(false);
-  const [batchProgress, setBatchProgress] = useState(0);
-  const [batchSummary, setBatchSummary] = useState<{
-    total: number;
-    handled: number;
-    escalated: number;
-  } | null>(null);
-  const [simQuoteSummary, setSimQuoteSummary] = useState<string | null>(null);
-  const [simBookingUrl, setSimBookingUrl] = useState<string | null>(null);
-  const [isRecordingSim, setIsRecordingSim] = useState(false);
-  const dictationSessionRef = useRef<VoiceDictationSession | null>(null);
-  const chatScrollRef = useRef<HTMLDivElement | null>(null);
-  const simSectionRef = useRef<HTMLElement | null>(null);
-  const [togglingEnabled, setTogglingEnabled] = useState(false);
-
-  // --- Estado del Canal WhatsApp (Meta Cloud API) ---
-  const [waChannel, setWaChannel] = useState<MusicianWhatsAppChannelOut | null>(
+  const [loading, setLoading] = useState(true);
+  const [configError, setConfigError] = useState<string | null>(null);
+  const [channel, setChannel] = useState<MusicianWhatsAppChannelOut | null>(
     null,
   );
-  const [savingWa, setSavingWa] = useState(false);
-  const [connectingWa, setConnectingWa] = useState(false);
-  const [waPhoneNumberId, setWaPhoneNumberId] = useState("");
-  const [waWabaId, setWaWabaId] = useState("");
-  const [waDisplayPhone, setWaDisplayPhone] = useState("");
-  const [waAccessToken, setWaAccessToken] = useState("");
-  const [waIsActive, setWaIsActive] = useState(true);
-  const [waAutoPause, setWaAutoPause] = useState(true);
-  const [waIgnoreMembers, setWaIgnoreMembers] = useState(false);
-  const [waIgnorePersonal, setWaIgnorePersonal] = useState(true);
-  const [waIgnoredPhonesText, setWaIgnoredPhonesText] = useState("");
-  const [waIgnoredContactLabels, setWaIgnoredContactLabels] = useState<
-    Record<string, string>
-  >({});
-  const [importedCandidates, setImportedCandidates] = useState<
-    ImportedContact[]
-  >([]);
-  const contactFileInputRef = useRef<HTMLInputElement | null>(null);
-  const [blockingContactId, setBlockingContactId] = useState<string | null>(null);
-
-  // --- Estado de Conversaciones ---
+  const [channelError, setChannelError] = useState<string | null>(null);
   const [conversations, setConversations] = useState<
     AssistantConversationOut[]
   >([]);
-  const [loadingConversations, setLoadingConversations] = useState(false);
-  const [selectedConvId, setSelectedConvId] = useState<string | null>(
-    initialUrlConvId,
+  const [conversationsError, setConversationsError] = useState<string | null>(
+    null,
   );
-  const [isMobileConvOpen, setIsMobileConvOpen] = useState(false);
-  const [isMobileSimOpen, setIsMobileSimOpen] = useState(false);
-  const [manualReply, setManualReply] = useState("");
-  const [sendingManualReply, setSendingManualReply] = useState(false);
+  const [pending, setPending] = useState<AssistantPendingQuestion[]>([]);
+  const [pendingError, setPendingError] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState(false);
 
-  // --- Dudas pendientes (lo que un cliente preguntó y el asistente no supo) ---
-  const [pendingQuestions, setPendingQuestions] = useState<
-    AssistantPendingQuestion[]
-  >([]);
+  const [togglingEnabled, setTogglingEnabled] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [selectedConvId, setSelectedConvId] = useState<string | null>(
+    urlConvId,
+  );
+  const [mobileChatOpen, setMobileChatOpen] = useState(
+    () => Boolean(urlConvId) && isNarrowScreen(),
+  );
+  // Un aviso abierto con la pantalla ya cargada cambia la dirección, no el componente.
+  const urlKey = `${urlConvId ?? ""}|${urlTab ?? ""}`;
+  const [seenUrl, setSeenUrl] = useState(urlKey);
+  if (urlKey !== seenUrl) {
+    setSeenUrl(urlKey);
+    if (urlConvId) {
+      setSelectedConvId(urlConvId);
+      setMobileChatOpen(isNarrowScreen());
+      setActiveTab("conversations");
+    } else if (isTabKey(urlTab)) {
+      if (isTrainingKey(urlTab)) setLastSection(urlTab);
+      setActiveTab(urlTab);
+    }
+  }
+  const [refreshing, setRefreshing] = useState(false);
+  const [busyConvId, setBusyConvId] = useState<string | null>(null);
+  const [blockedOpen, setBlockedOpen] = useState(false);
+  const [importedContacts, setImportedContacts] = useState<ImportedContact[]>(
+    [],
+  );
+  const contactFileRef = useRef<HTMLInputElement | null>(null);
+  const [exitSaving, setExitSaving] = useState(false);
 
-  const hydrateConfigForm = useCallback((cfg: MusicianAssistantConfigOut) => {
-    setConfig(cfg);
-    setEnabled(cfg.enabled);
-    setGreetingMessage(cfg.greeting_message || "");
-    setPackages(cfg.packages || []);
-    setAdditionalHourPrice(
-      cfg.additional_hour_price != null
-        ? String(cfg.additional_hour_price)
-        : "",
+  const refreshConversations = useCallback(async () => {
+    const result = await attempt(
+      listAssistantConversations(),
+      "No se pudieron cargar tus conversaciones.",
     );
-    setZoneSurcharges(cfg.zone_surcharges || []);
-    setPerKmRate(cfg.per_km_rate != null ? String(cfg.per_km_rate) : "");
-    setNightSurchargeAmount(String(cfg.night_surcharge_amount ?? 0));
-    setNightSurchargeStartHour(String(cfg.night_surcharge_start_hour ?? 23));
-    setSpecialDatePercent(String(cfg.special_date_surcharge_percent ?? 0));
-    setMaxDiscountAmount(String(cfg.max_discount_amount ?? 0));
-    setMaxDiscountPercent(String(cfg.max_discount_percent ?? 0));
-    setCustomInstructions(cfg.custom_instructions || "");
-    setCoverageCenterLat(cfg.coverage_center_lat ?? null);
-    setCoverageCenterLng(cfg.coverage_center_lng ?? null);
-    setCoverageRings(cfg.coverage_rings || []);
-    setNegotiationRules({
-      stepped_discount: cfg.negotiation_rules?.stepped_discount ?? true,
-      offer_extra_before_discount:
-        cfg.negotiation_rules?.offer_extra_before_discount ?? true,
-      extra_offer_text:
-        cfg.negotiation_rules?.extra_offer_text ||
-        "1 canción especial sin costo adicional",
-      weekday_only_discount: cfg.negotiation_rules?.weekday_only_discount ?? false,
-      require_same_day_booking:
-        cfg.negotiation_rules?.require_same_day_booking ?? true,
-    });
+    if (result.data) setConversations(result.data);
+    setConversationsError(result.error);
+    return result.data;
   }, []);
 
-  const hydrateWaForm = useCallback((ch: MusicianWhatsAppChannelOut) => {
-    setWaChannel(ch);
-    setWaPhoneNumberId(ch.phone_number_id || "");
-    setWaWabaId(ch.waba_id || "");
-    setWaDisplayPhone(ch.display_phone || "");
-    setWaIsActive(ch.is_active);
-    setWaAutoPause(ch.auto_pause_on_human_reply);
-    setWaIgnoreMembers(ch.ignore_ensemble_members);
-    setWaIgnorePersonal(ch.ignore_personal_chats);
-    setWaIgnoredPhonesText((ch.ignored_phones || []).join(", "));
-    setWaIgnoredContactLabels(ch.ignored_contact_labels || {});
-  }, []);
+  // Al abrir un chat se trae lo último: pudo llegar un mensaje desde la carga.
+  useEffect(() => {
+    if (selectedConvId) void Promise.resolve().then(refreshConversations);
+  }, [selectedConvId, refreshConversations]);
 
+  const sim = useSimulator({
+    profileId,
+    onChatChanged: () => void refreshConversations(),
+  });
+  const loadSimulator = sim.load;
+
+  // Cada carga tiene su número: si llega una respuesta vieja (cambio rápido de perfil), se ignora.
+  const loadId = useRef(0);
   const loadAll = useCallback(async () => {
-    setLoadingConfig(true);
-    try {
-      const [profilesList, cfg, wa, convs, pendingList] = await Promise.all([
-        listMyMusicianProfiles().catch(() => [] as MusicianProfileSummary[]),
-        getAssistantConfig(activeProfileId),
-        getWhatsAppChannel(),
+    const id = ++loadId.current;
+    // El perfil activo lo decide el servidor; las dudas se piden cuando ya se sabe cuál es.
+    const [cfg, wa, convs] = await Promise.all([
+      attempt(getAssistantConfig(), "No se pudo cargar tu asistente."),
+      attempt(getWhatsAppChannel(), "No se pudo cargar tu WhatsApp."),
+      attempt(
         listAssistantConversations(),
-        // Las dudas pendientes solo alimentan la pestaña nueva: si fallan, el resto sigue cargando.
-        listAssistantPending(activeProfileId).catch(
-          () => [] as AssistantPendingQuestion[],
-        ),
-      ]);
-      setMyProfiles(profilesList);
-      setPendingQuestions(pendingList);
-      if (!selectedProfileId && cfg.profile_id) {
-        setSelectedProfileId(cfg.profile_id);
-      }
-      hydrateConfigForm(cfg);
-      hydrateWaForm(wa);
-      setConversations(convs);
-      const latestSim = convs.find(
+        "No se pudieron cargar tus conversaciones.",
+      ),
+    ]);
+    const questions = await attempt(
+      listAssistantPending(cfg.data?.profile_id),
+      "No se pudieron cargar las dudas de tus clientes.",
+    );
+    if (id !== loadId.current) return;
+
+    setConfigError(cfg.error);
+    if (cfg.data) hydrate(cfg.data);
+    setChannel(wa.data);
+    setChannelError(wa.error);
+    setConversations(convs.data ?? []);
+    setConversationsError(convs.error);
+    setPending(questions.data ?? []);
+    setPendingError(questions.error);
+    loadSimulator(
+      convs.data?.find(
         (c) =>
           c.channel === "simulator" &&
-          (!cfg.profile_id || c.profile_id === cfg.profile_id),
-      );
-      setSimConversation(latestSim || null);
-      setSimBookingUrl(latestSim?.last_booking_link_url || null);
-      setSimQuoteSummary(
-        typeof latestSim?.extracted_data?.quote_summary === "string"
-          ? latestSim.extracted_data.quote_summary
-          : null,
-      );
-    } catch (err: unknown) {
-      addToast({
-        title: "No se pudo cargar el asistente",
-        description: (err as Error).message || "Intenta recargar la página.",
-        color: "danger",
-      });
-    } finally {
-      setLoadingConfig(false);
-    }
-  }, [activeProfileId, hydrateConfigForm, hydrateWaForm, selectedProfileId]);
+          (!cfg.data || c.profile_id === cfg.data.profile_id),
+      ) ?? null,
+    );
+    setLoading(false);
+  }, [hydrate, loadSimulator]);
 
   useEffect(() => {
-    void Promise.resolve().then(() => loadAll());
+    void Promise.resolve().then(loadAll);
   }, [loadAll]);
 
-  // En celular la ventana de Meta solo se abre si el SDK ya está cargado al pulsar "Conectar WhatsApp".
-  const metaAppId = waChannel?.meta_app_id;
-  useEffect(() => {
-    if (metaAppId) preloadFacebookSdk(metaAppId);
-  }, [metaAppId]);
+  const retry = async () => {
+    setRetrying(true);
+    try {
+      await loadAll();
+    } finally {
+      setRetrying(false);
+    }
+  };
 
   useEffect(() => {
-    const handleProfileSwitch = () => {
-      setSelectedProfileId(null);
-      void loadAll();
-    };
+    const onProfileSwitch = () => void loadAll();
     window.addEventListener(
       PROFILE_VERIFICATION_INVALIDATED_EVENT,
-      handleProfileSwitch,
+      onProfileSwitch,
     );
     return () =>
       window.removeEventListener(
         PROFILE_VERIFICATION_INVALIDATED_EVENT,
-        handleProfileSwitch,
+        onProfileSwitch,
       );
   }, [loadAll]);
 
+  // En celular la ventana de Meta solo se abre si el SDK ya está cargado al pulsar el botón.
+  const metaAppId = channel?.meta_app_id;
   useEffect(() => {
-    if (chatScrollRef.current) {
-      chatScrollRef.current.scrollTop = chatScrollRef.current.scrollHeight;
-    }
-  }, [simConversation?.messages]);
+    if (metaAppId) preloadFacebookSdk(metaAppId);
+  }, [metaAppId]);
 
-  // Las reglas del formulario ya limpiadas, tal como se guardan. Las usan el guardado y las vistas previas.
-  const buildConfigPayload = (): MusicianAssistantConfigUpdate => {
-    const cleanedPackages = packages
-      .filter((p) => p.name.trim() && Number(p.price) >= 10)
-      .map((p, idx) => ({
-        id: p.id || `pkg-${idx + 1}`,
-        name: p.name.trim(),
-        members_count: Math.max(1, Number(p.members_count) || 1),
-        duration_hours: Math.max(0.25, Number(p.duration_hours) || 1),
-        price: Number(p.price),
-        description: p.description?.trim() || null,
-      }));
+  const goTo = useCallback((tab: AssistantTabKey) => {
+    if (isTrainingKey(tab)) setLastSection(tab);
+    setActiveTab(tab);
+    if (window.location.search)
+      window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
-    const cleanedZones = zoneSurcharges
-      .filter((z) => z.zone.trim())
-      .map((z) => ({
-        zone: z.zone.trim(),
-        surcharge: Math.max(0, Number(z.surcharge) || 0),
-        distance_km:
-          z.distance_km != null && String(z.distance_km) !== ""
-            ? Math.max(0, Number(z.distance_km))
-            : null,
-      }));
-
-    return {
-      enabled,
-      greeting_message: greetingMessage.trim() || null,
-      packages: cleanedPackages,
-      additional_hour_price: additionalHourPrice.trim()
-        ? Number(additionalHourPrice)
-        : null,
-      zone_surcharges: cleanedZones,
-      per_km_rate: perKmRate.trim() ? Number(perKmRate) : null,
-      night_surcharge_amount: Math.max(0, Number(nightSurchargeAmount) || 0),
-      night_surcharge_start_hour: Math.min(
-        23,
-        Math.max(0, Number(nightSurchargeStartHour) || 23),
-      ),
-      special_date_surcharge_percent: Math.min(
-        200,
-        Math.max(0, Number(specialDatePercent) || 0),
-      ),
-      max_discount_amount: Math.max(0, Number(maxDiscountAmount) || 0),
-      max_discount_percent: Math.min(
-        80,
-        Math.max(0, Number(maxDiscountPercent) || 0),
-      ),
-      custom_instructions: customInstructions.trim() || null,
-      negotiation_rules: negotiationRules,
-      coverage_center_lat: coverageCenterLat,
-      coverage_center_lng: coverageCenterLng,
-      coverage_rings: coverageRings,
-    };
-  };
-
-  const handleSaveConfig = async () => {
-    setSavingConfig(true);
-    try {
-      // Sin tono, voz ni reglas de aviso: el servidor los conserva tal como están.
-      const updated = await updateAssistantConfig(
-        buildConfigPayload(),
-        activeProfileId,
-      );
-      hydrateConfigForm(updated);
-      addToast({
-        title: "Entrenamiento guardado",
-        description: `El asistente de "${updated.profile_stage_name || activeProfileName}" ya usa tus nuevas reglas.`,
-        color: "success",
-      });
-    } catch (err: unknown) {
-      addToast({
-        title: "Error al guardar",
-        description:
-          (err as Error).message || "Revisa los valores ingresados.",
-        color: "danger",
-      });
-    } finally {
-      setSavingConfig(false);
-    }
-  };
-
-  const handleToggleEnabled = async (next: boolean) => {
-    const previous = enabled;
-    setEnabled(next);
+  // --- Interruptor general: cambia solo eso, sin guardar lo que está a medio editar ---
+  const toggleEnabled = async (next: boolean) => {
+    if (!config) return;
     setTogglingEnabled(true);
     try {
-      const updated = await updateAssistantConfig(
-        { ...buildConfigPayload(), enabled: next },
-        activeProfileId,
+      training.applyExternal(
+        await updateAssistantConfig({ enabled: next }, config.profile_id),
       );
-      hydrateConfigForm(updated);
       addToast({
         title: next
-          ? "Asistente IA activado en este perfil"
-          : "Asistente IA pausado en este perfil",
+          ? "Tu asistente está activo en este perfil"
+          : "Tu asistente está en pausa en este perfil",
         color: next ? "success" : "warning",
       });
     } catch (err: unknown) {
-      setEnabled(previous);
-      addToast({
-        title: "No se pudo cambiar el estado",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
+      failToast("No se pudo cambiar el estado", err);
     } finally {
       setTogglingEnabled(false);
     }
   };
 
-  const handleSendSimulation = async (
-    overrideText?: string,
-    resetChat = false,
-    audioBase64?: string,
-    audioMimeType?: string,
-  ) => {
-    if (simSendingRef.current) return;
-    const textToSend = (overrideText ?? simInput).trim();
-    if (!textToSend && !audioBase64 && !resetChat) return;
-    if (!overrideText) setSimInput("");
-
-    simSendingRef.current = true;
-    setSimSending(true);
+  // --- WhatsApp ---
+  const changeChannel = async (
+    patch: MusicianWhatsAppChannelUpdate,
+    successTitle = "Ajuste de WhatsApp guardado",
+  ): Promise<boolean> => {
     try {
-      const res = await simulateAssistantChat({
-        profile_id: activeProfileId,
-        conversation_id: resetChat ? null : simConversation?.id || null,
-        message:
-          textToSend ||
-          (resetChat
-            ? "Hola, quisiera información para un evento"
-            : null),
-        audio_base64: audioBase64 || null,
-        audio_mime_type: audioMimeType || null,
-        reset: resetChat,
-      });
-      setSimConversation(res.conversation);
-      setSimQuoteSummary(res.quote_summary || null);
-      setSimBookingUrl(res.booking_link_url || null);
-      // Refrescar lista de conversaciones
-      const convs = await listAssistantConversations();
-      setConversations(convs);
+      setChannel(await updateWhatsAppChannel(patch));
+      addToast({ title: successTitle, color: "success" });
     } catch (err: unknown) {
-      addToast({
-        title: "Error en el simulador",
-        description: (err as Error).message || "Intenta enviar nuevamente.",
-        color: "danger",
-      });
-    } finally {
-      simSendingRef.current = false;
-      setSimSending(false);
+      failToast("No se pudo guardar el ajuste", err);
+      return false;
     }
+    return true;
   };
 
-  const TOUGH_CLIENT_SCENARIOS = [
-    {
-      id: "birthday",
-      label: "💬 Cumpleaños sáb 9pm",
-      prompt:
-        "Hola, cuánto me cuesta una serenata de cumpleaños para este sábado a las 9pm",
-    },
-    {
-      id: "haggle",
-      label: "🤝 Regateo",
-      prompt: "¿Me puedes hacer un descuentito por favor?",
-    },
-    {
-      id: "availability",
-      label: "📅 Fecha ocupada",
-      prompt: "¿Están libres mañana a las 8pm para una sorpresa rápida?",
-    },
-    {
-      id: "special_song",
-      label: "🎵 Canción especial",
-      prompt:
-        "¿Pueden tocar una canción especial que le gusta a mi mamá aunque no esté en su repertorio?",
-    },
-    {
-      id: "address_link",
-      label: "📍 Dirección y link",
-      prompt: "Será en Av. Mariscal Cáceres 820, Huamanga. Soy Carlos Pérez",
-    },
-  ] as const;
-
-  const handleRunToughClients = async () => {
-    if (simSendingRef.current || runningBatch) return;
-    simSendingRef.current = true;
-    setSimSending(true);
-    setRunningBatch(true);
-    setBatchProgress(0);
-    setBatchSummary(null);
-
-    let convId: string | null = null;
-    let handled = 0;
-    let escalated = 0;
-
-    try {
-      for (let i = 0; i < TOUGH_CLIENT_SCENARIOS.length; i += 1) {
-        const scenario = TOUGH_CLIENT_SCENARIOS[i];
-        setBatchProgress(i + 1);
-        const res = await simulateAssistantChat({
-          profile_id: activeProfileId,
-          conversation_id: i === 0 ? null : convId,
-          message: scenario.prompt,
-          reset: i === 0,
-        });
-        convId = res.conversation.id;
-        setSimConversation(res.conversation);
-        setSimQuoteSummary(res.quote_summary || null);
-        setSimBookingUrl(res.booking_link_url || null);
-
-        const lastAssistant = [...res.conversation.messages]
-          .reverse()
-          .find((m) => m.sender === "assistant");
-        const tools = lastAssistant?.trace?.tools ?? [];
-        const wasEscalated =
-          res.conversation.status === "needs_musician" ||
-          tools.includes("ask_musician") ||
-          tools.includes("handoff_to_musician");
-        if (wasEscalated) {
-          escalated += 1;
-        } else {
-          handled += 1;
-        }
-      }
-
-      setBatchSummary({
-        total: TOUGH_CLIENT_SCENARIOS.length,
-        handled,
-        escalated,
-      });
-      const convs = await listAssistantConversations();
-      setConversations(convs);
-    } catch (err: unknown) {
-      addToast({
-        title: "No se completó la prueba de los 5 clientes",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
-    } finally {
-      simSendingRef.current = false;
-      setSimSending(false);
-      setRunningBatch(false);
-      setBatchProgress(0);
-    }
+  const blocked: BlockedContacts = {
+    phones: channel?.ignored_phones ?? [],
+    labels: channel?.ignored_contact_labels ?? {},
   };
 
-  const handleToggleSimAudio = async () => {
-    if (isRecordingSim) {
-      dictationSessionRef.current?.stop();
-      setIsRecordingSim(false);
-      return;
-    }
-    if (
-      typeof navigator === "undefined" ||
-      !navigator.mediaDevices?.getUserMedia
-    ) {
-      addToast({
-        title: "Micrófono no disponible",
-        description: "Usa el campo de texto para probar el simulador.",
-        color: "warning",
-      });
-      return;
-    }
-    try {
-      const session = await startVoiceDictation({
-        initialText: simInput,
-        onTranscriptChange: (liveText) => {
-          setSimInput(liveText);
-        },
-        onComplete: ({ transcriptText, base64DataUrl, mimeType }) => {
-          const effectiveText = transcriptText.trim();
-          if (effectiveText || base64DataUrl) {
-            setSimInput("");
-            void handleSendSimulation(
-              effectiveText,
-              false,
-              base64DataUrl || undefined,
-              mimeType,
-            );
-          }
-        },
-      });
-      dictationSessionRef.current = session;
-      setIsRecordingSim(true);
-    } catch {
-      addToast({
-        title: "No se pudo acceder al micrófono",
-        description: "Verifica los permisos de micrófono desde el ícono de la barra de direcciones.",
-        color: "warning",
-      });
-    }
+  const saveBlocked = async (next: BlockedContacts): Promise<boolean> => {
+    const added = next.phones.length > blocked.phones.length;
+    const removed = next.phones.length < blocked.phones.length;
+    const saved = await changeChannel(
+      { ignored_phones: next.phones, ignored_contact_labels: next.labels },
+      added
+        ? "Listo, tu asistente ya no le responderá"
+        : removed
+          ? "Listo, tu asistente volverá a responderle"
+          : "Lista de bloqueados actualizada",
+    );
+    // Bloquear o desbloquear cambia el estado de los chats de ese número.
+    if (saved) void refreshConversations();
+    return saved;
   };
 
-  const handleSaveWhatsApp = async () => {
-    setSavingWa(true);
-    try {
-      const ignoredList = waIgnoredPhonesText
-        .split(/[,\n;]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const updated = await updateWhatsAppChannel({
-        phone_number_id: waPhoneNumberId.trim() || null,
-        waba_id: waWabaId.trim() || null,
-        display_phone: waDisplayPhone.trim() || null,
-        access_token: waAccessToken.trim() ? waAccessToken.trim() : undefined,
-        is_active: waIsActive,
-        auto_pause_on_human_reply: waAutoPause,
-        ignore_ensemble_members: waIgnoreMembers,
-        ignore_personal_chats: waIgnorePersonal,
-        ignored_phones: ignoredList,
-      });
-      hydrateWaForm(updated);
-      setWaAccessToken("");
-      addToast({
-        title: "Configuración de WhatsApp actualizada",
-        description: "Los cambios de tu conexión de WhatsApp se guardaron.",
-        color: "success",
-      });
-    } catch (err: unknown) {
-      addToast({
-        title: "No se pudo guardar WhatsApp",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
-    } finally {
-      setSavingWa(false);
-    }
-  };
-
-  const handleConnectWhatsApp = async () => {
-    if (!waChannel?.meta_app_id || !waChannel.embedded_signup_config_id) return;
-    setConnectingWa(true);
+  const connectWhatsApp = async () => {
+    if (!channel?.meta_app_id || !channel.embedded_signup_config_id) return;
+    setConnecting(true);
     try {
       const signup = await runEmbeddedSignup({
-        appId: waChannel.meta_app_id,
-        configId: waChannel.embedded_signup_config_id,
+        appId: channel.meta_app_id,
+        configId: channel.embedded_signup_config_id,
       });
-      const updated = await connectWhatsAppEmbeddedSignup(signup);
-      hydrateWaForm(updated);
+      setChannel(await connectWhatsAppEmbeddedSignup(signup));
       addToast({
         title: "WhatsApp conectado",
         description:
@@ -737,112 +369,34 @@ export default function MusicianAssistantView() {
         color: "success",
       });
     } catch (err: unknown) {
-      if (err instanceof EmbeddedSignupCancelled) return;
-      addToast({
-        title: "No se pudo conectar WhatsApp",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
+      if (!(err instanceof EmbeddedSignupCancelled))
+        failToast("No se pudo conectar WhatsApp", err);
     } finally {
-      setConnectingWa(false);
+      setConnecting(false);
     }
   };
 
-  const handleDisconnectWhatsApp = async () => {
-    if (
-      !window.confirm(
-        "¿Desconectar tu WhatsApp? El asistente dejará de responder a tus clientes.",
-      )
-    )
-      return;
-    setConnectingWa(true);
+  const disconnectWhatsApp = async () => {
+    setConnecting(true);
     try {
-      hydrateWaForm(await disconnectWhatsAppChannel());
+      setChannel(await disconnectWhatsAppChannel());
+      setConfirmDisconnect(false);
       addToast({ title: "WhatsApp desconectado", color: "success" });
     } catch (err: unknown) {
-      addToast({
-        title: "No se pudo desconectar",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
+      failToast("No se pudo desconectar", err);
     } finally {
-      setConnectingWa(false);
+      setConnecting(false);
     }
   };
 
-  const handleToggleConvStatus = async (conv: AssistantConversationOut) => {
-    const nextStatus =
-      conv.status === "bot_active" ? "paused_by_musician" : "bot_active";
-    try {
-      const updated = await updateAssistantConversationStatus(
-        conv.id,
-        nextStatus,
-      );
-      setConversations((prev) =>
-        prev.map((c) => (c.id === updated.id ? updated : c)),
-      );
-      addToast({
-        title:
-          nextStatus === "bot_active"
-            ? "Asistente IA reactivado en este chat"
-            : "Asistente IA pausado en este chat",
-        color: "success",
-      });
-    } catch (err: unknown) {
-      addToast({
-        title: "Error al cambiar estado",
-        description: (err as Error).message,
-        color: "danger",
-      });
-    }
-  };
-
-  const handleBlockContact = async (conv: AssistantConversationOut) => {
-    setBlockingContactId(conv.id);
-    try {
-      const updated = await blockAssistantContact(conv.id);
-      setConversations((prev) =>
-        prev.map((c) => (c.id === updated.id ? updated : c)),
-      );
-      if (conv.client_phone) {
-        const clean = conv.client_phone.replace(/\D/g, "");
-        if (clean) {
-          setWaIgnoredPhonesText((prev) => {
-            const list = prev
-              .split(/[,\n;]+/)
-              .map((s) => s.trim())
-              .filter(Boolean);
-            if (!list.includes(clean)) list.push(clean);
-            return list.join(", ");
-          });
-        }
-      }
-      addToast({
-        title: "Contacto excluido",
-        description:
-          "El asistente no volverá a responder a este número en WhatsApp.",
-        color: "success",
-      });
-    } catch (err: unknown) {
-      addToast({
-        title: "No se pudo excluir el contacto",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
-    } finally {
-      setBlockingContactId(null);
-    }
-  };
-
-  const handleImportContactsFile = async (
+  const importContactsFile = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
     try {
-      const text = await file.text();
-      const parsed = parseContactsFile(text);
+      const parsed = parseContactsFile(await file.text());
       if (parsed.length === 0) {
         addToast({
           title: "No encontramos números válidos",
@@ -851,8 +405,8 @@ export default function MusicianAssistantView() {
         });
         return;
       }
-      setImportedCandidates(parsed);
-      setIsBlockedModalOpen(true);
+      setImportedContacts(parsed);
+      setBlockedOpen(true);
     } catch {
       addToast({
         title: "No se pudo leer el archivo",
@@ -862,86 +416,72 @@ export default function MusicianAssistantView() {
     }
   };
 
-  // Un ajuste de protección de WhatsApp hecho desde «Cómo atiende» o «WhatsApp»: mismo dato y mismo endpoint.
-  const handleChannelChange = async (patch: MusicianWhatsAppChannelUpdate) => {
+  // --- Conversaciones ---
+  const isAiOff = (conv: AssistantConversationOut) =>
+    channel?.is_active === false ||
+    (config?.enabled === false && conv.profile_id === config.profile_id);
+
+  const replaceConversation = (updated: AssistantConversationOut) =>
+    setConversations((prev) =>
+      prev.map((c) => (c.id === updated.id ? updated : c)),
+    );
+
+  const toggleAi = async (conv: AssistantConversationOut) => {
+    const pause = conversationAiState(conv, isAiOff(conv)).active;
+    setBusyConvId(conv.id);
     try {
-      const updated = await updateWhatsAppChannel(patch);
-      setWaChannel(updated);
-      if (patch.is_active !== undefined) setWaIsActive(updated.is_active);
-      if (patch.auto_pause_on_human_reply !== undefined)
-        setWaAutoPause(updated.auto_pause_on_human_reply);
-      if (patch.ignore_ensemble_members !== undefined)
-        setWaIgnoreMembers(updated.ignore_ensemble_members);
-      if (patch.ignore_personal_chats !== undefined)
-        setWaIgnorePersonal(updated.ignore_personal_chats);
-      if (patch.ignored_phones !== undefined)
-        setWaIgnoredPhonesText((updated.ignored_phones || []).join(", "));
-      if (
-        patch.ignored_contact_labels !== undefined ||
-        patch.ignored_phones !== undefined
-      ) {
-        setWaIgnoredContactLabels(updated.ignored_contact_labels || {});
-      }
-      addToast({ title: "Ajuste de WhatsApp guardado", color: "success" });
-    } catch (err: unknown) {
-      addToast({
-        title: "No se pudo guardar el ajuste",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
-    }
-  };
-
-  const handleSaveIgnoredPhones = async () => {
-    setSavingWa(true);
-    try {
-      const ignoredList = waIgnoredPhonesText
-        .split(/[,\n]+/)
-        .map((s) => s.trim())
-        .filter(Boolean);
-      await handleChannelChange({ ignored_phones: ignoredList });
-    } finally {
-      setSavingWa(false);
-    }
-  };
-
-  // Tras restaurar una versión hay que volver a leer la configuración y rehacer el formulario.
-  const handleVersionRestored = async (restoredNumber: number) => {
-    const fresh = await getAssistantConfig(activeProfileId);
-    hydrateConfigForm(fresh);
-    addToast({
-      title: `Versión ${restoredNumber} restaurada`,
-      description: "Tu asistente ya usa esa configuración.",
-      color: "success",
-    });
-  };
-
-  const handleSelectConversation = (conversationId: string | null) => {
-    setSelectedConvId(conversationId);
-    setManualReply("");
-    if (typeof window !== "undefined") {
-      const nextUrl = conversationId
-        ? `${pathname}?id=${encodeURIComponent(conversationId)}`
-        : pathname;
-      window.history.replaceState(null, "", nextUrl);
-    }
-  };
-
-  const handleOpenConversation = (conversationId: string) => {
-    handleSelectConversation(conversationId);
-    setActiveTab("conversations");
-  };
-
-  const handleSendManualReply = async (conv: AssistantConversationOut) => {
-    const text = manualReply.trim();
-    if (!text || sendingManualReply) return;
-    setSendingManualReply(true);
-    try {
-      const updated = await sendManualAssistantReply(conv.id, text);
-      setConversations((prev) =>
-        prev.map((c) => (c.id === updated.id ? updated : c)),
+      replaceConversation(
+        await updateAssistantConversationStatus(
+          conv.id,
+          pause ? "paused_by_musician" : "bot_active",
+        ),
       );
-      setManualReply("");
+      addToast({
+        title: pause
+          ? "La IA está en pausa en este chat"
+          : "La IA volverá a responder en este chat",
+        color: "success",
+      });
+    } catch (err: unknown) {
+      failToast("No se pudo cambiar el estado de la IA", err);
+    } finally {
+      setBusyConvId(null);
+    }
+  };
+
+  const setConversationBlocked = async (
+    conv: AssistantConversationOut,
+    block: boolean,
+  ) => {
+    setBusyConvId(conv.id);
+    try {
+      replaceConversation(
+        await (block
+          ? blockAssistantContact(conv.id)
+          : unblockAssistantContact(conv.id)),
+      );
+      addToast({
+        title: block
+          ? "Número bloqueado: tu asistente no le responderá"
+          : "Número desbloqueado: tu asistente vuelve a atenderlo",
+        color: "success",
+      });
+      // La lista de bloqueados vive en el canal: se vuelve a leer para que ambas pantallas coincidan.
+      const wa = await attempt(getWhatsAppChannel(), "");
+      if (wa.data) setChannel(wa.data);
+    } catch (err: unknown) {
+      failToast(
+        block ? "No se pudo bloquear" : "No se pudo desbloquear",
+        err,
+      );
+    } finally {
+      setBusyConvId(null);
+    }
+  };
+
+  const reply = async (conv: AssistantConversationOut, text: string) => {
+    try {
+      replaceConversation(await sendManualAssistantReply(conv.id, text));
       addToast({
         title:
           conv.channel === "whatsapp"
@@ -950,330 +490,149 @@ export default function MusicianAssistantView() {
         description: "La IA quedó en pausa en este chat mientras atiendes.",
         color: "success",
       });
+      return true;
     } catch (err: unknown) {
-      addToast({
-        title: "No se pudo enviar la respuesta",
-        description: (err as Error).message || "Intenta nuevamente.",
-        color: "danger",
-      });
-    } finally {
-      setSendingManualReply(false);
+      failToast("No se pudo enviar tu respuesta", err);
+      // El servidor pudo registrar el intento o cerrar la ventana de 24 horas.
+      void refreshConversations();
+      const wa = await attempt(getWhatsAppChannel(), "");
+      if (wa.data) setChannel(wa.data);
+      return false;
     }
   };
 
-  const handleTabKeyDown = (
-    e: React.KeyboardEvent<HTMLButtonElement>,
-    idx: number,
-  ) => {
-    let nextIdx = idx;
-    if (e.key === "ArrowRight") nextIdx = (idx + 1) % PRIMARY_TABS.length;
-    else if (e.key === "ArrowLeft")
-      nextIdx = (idx - 1 + PRIMARY_TABS.length) % PRIMARY_TABS.length;
-    else if (e.key === "Home") nextIdx = 0;
-    else if (e.key === "End") nextIdx = PRIMARY_TABS.length - 1;
-    else return;
-
-    e.preventDefault();
-    const nextKey = PRIMARY_TABS[nextIdx].key;
-    setActiveTab(nextKey);
-    tabRefs.current[nextKey]?.focus();
+  const selectConversation = (id: string) => {
+    setSelectedConvId(id);
+    setMobileChatOpen(isNarrowScreen());
+    window.history.replaceState(
+      null,
+      "",
+      `${pathname}?id=${encodeURIComponent(id)}`,
+    );
   };
 
-  if (loadingConfig) {
+  const openConversation = (id: string) => {
+    selectConversation(id);
+    setActiveTab("conversations");
+  };
+
+  // --- Versiones y salida ---
+  const onVersionRestored = async (restoredNumber: number) => {
+    training.replaceWith(await getAssistantConfig(profileId));
+    addToast({
+      title: `Versión ${restoredNumber} restaurada`,
+      description: "Tu asistente ya usa esa configuración.",
+      color: "success",
+    });
+  };
+
+  const leave = () => {
+    if (!pendingHref) return;
+    cancelExit();
+    router.push(pendingHref);
+  };
+
+  const saveAndLeave = async () => {
+    setExitSaving(true);
+    try {
+      const result = await training.save();
+      if (result.ok) {
+        leave();
+      } else {
+        cancelExit();
+        goTo(lastSection);
+      }
+    } finally {
+      setExitSaving(false);
+    }
+  };
+
+  const onTabKeyDown = (
+    e: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) => {
+    const last = PRIMARY_TABS.length - 1;
+    let next: number;
+    if (e.key === "ArrowRight") next = index === last ? 0 : index + 1;
+    else if (e.key === "ArrowLeft") next = index === 0 ? last : index - 1;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = last;
+    else return;
+    e.preventDefault();
+    const key = PRIMARY_TABS[next].key;
+    goTo(key === "training" ? lastSection : key);
+    tabRefs.current[key]?.focus();
+  };
+
+  if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Spinner size="lg" label="Cargando tu Asistente IA..." />
+        <Spinner size="lg" label="Cargando tu asistente..." />
       </div>
     );
   }
 
-  const targetConvId = selectedConvId ?? initialUrlConvId;
-  const selectedConversation = targetConvId
-    ? conversations.find((c) => c.id === targetConvId) || null
-    : null;
-  const isTrainingGroupActive = TRAINING_GROUP_KEYS.includes(activeTab);
+  // Sin la configuración real no se muestra ningún formulario: guardar encima borraría lo que ya tenías.
+  if (configError || !config) {
+    return (
+      <LoadErrorCard
+        title="No pudimos cargar tu asistente"
+        message={`${configError ?? "Intenta de nuevo."} Lo que ya configuraste sigue guardado.`}
+        retrying={retrying}
+        onRetry={() => void retry()}
+      />
+    );
+  }
 
-  const conversationsNeedingYou = conversationsNeedingMusician(
-    conversations,
-    activeProfileId,
+  const needingYou = conversationsNeedingMusician(conversations, profileId);
+  const pendingCount = pending.length + needingYou.length;
+  const profileName = config.profile_stage_name || "Tu perfil activo";
+  const selectedPrimary: PrimaryTab = isTrainingKey(activeTab)
+    ? "training"
+    : (activeTab as PrimaryTab);
+
+  const badge = (key: PrimaryTab) => {
+    if (key === "pending" && pendingCount > 0) return pendingCount;
+    if (key === "conversations" && conversations.length > 0)
+      return conversations.length;
+    return null;
+  };
+
+  const panel = (key: PrimaryTab, content: React.ReactNode) => (
+    <div
+      id={`${baseId}-panel-${key}`}
+      role="tabpanel"
+      aria-labelledby={`${baseId}-tab-${key}`}
+      hidden={selectedPrimary !== key}
+    >
+      {selectedPrimary === key ? content : null}
+    </div>
   );
-  const pendingBadgeCount =
-    pendingQuestions.length + conversationsNeedingYou.length;
 
-  // Reglas del formulario (sin guardar) para las vistas previas, y si difieren de lo guardado.
-  const formPayload = buildConfigPayload();
-  const formDiffersFromSaved = pricingDiffersFromSaved(formPayload, config);
-  const currentProfileLabel = config?.profile_stage_name || activeProfileName;
-  const lastSimTrace =
-    [...(simConversation?.messages ?? [])]
-      .reverse()
-      .find((m) => m.sender === "assistant" && m.trace)?.trace ?? null;
-
-  const simulatorCard = (
-    <Card className="border border-primary/30 shadow-soft rounded-3xl overflow-hidden">
-      <div className="bg-emerald-700 text-white px-4 py-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5 min-w-0">
-          <Icon icon="ic:baseline-whatsapp" width={22} className="shrink-0" />
-          <div className="min-w-0">
-            <p className="text-sm font-bold leading-tight truncate">
-              Simulador en Vivo
-            </p>
-            <p className="text-[11px] text-emerald-100 truncate">
-              Prueba tus cambios al instante
-            </p>
-          </div>
-        </div>
-        <Button
-          size="sm"
-          variant="flat"
-          radius="full"
-          className="bg-white/15 text-white text-xs font-semibold shrink-0"
-          onPress={() => void handleSendSimulation("", true)}
-        >
-          Reiniciar
-        </Button>
-      </div>
-
-      <CardBody className="p-0 flex flex-col">
-        {/* 5 clientes difíciles + botón «Probar los 5» */}
-        <div className="px-3 py-2 bg-default-100/80 border-b border-default-200 flex flex-col gap-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-default-600">
-              Clientes difíciles
-            </span>
-            <Button
-              size="sm"
-              color="primary"
-              variant="flat"
-              radius="full"
-              className="h-6 min-w-0 px-2.5 text-[11px] font-semibold"
-              isLoading={runningBatch}
-              isDisabled={simSending && !runningBatch}
-              onPress={() => void handleRunToughClients()}
-            >
-              {runningBatch
-                ? `Probando ${batchProgress}/${TOUGH_CLIENT_SCENARIOS.length}...`
-                : "Probar los 5"}
-            </Button>
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {TOUGH_CLIENT_SCENARIOS.map((scenario) => (
-              <button
-                key={scenario.id}
-                type="button"
-                disabled={simSending || runningBatch}
-                onClick={() => void handleSendSimulation(scenario.prompt)}
-                className="text-[11px] bg-content1 hover:bg-primary/10 disabled:opacity-50 border border-default-200 rounded-full px-2.5 py-1 text-default-700 cursor-pointer transition-colors"
-              >
-                {scenario.label}
-              </button>
-            ))}
-          </div>
-          {batchSummary && (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-content1 border border-default-200 px-2.5 py-1.5 text-[11px]">
-              <span className="text-default-700">
-                <strong className="text-success">{batchSummary.handled}</strong>{" "}
-                resueltas por tu IA ·{" "}
-                <strong className="text-warning-600">
-                  {batchSummary.escalated}
-                </strong>{" "}
-                derivadas a ti
-              </span>
-              <button
-                type="button"
-                aria-label="Cerrar resumen de prueba"
-                onClick={() => setBatchSummary(null)}
-                className="text-default-400 hover:text-foreground cursor-pointer"
-              >
-                <Icon icon="lucide:x" width={13} />
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Historial de mensajes */}
-        <div
-          ref={chatScrollRef}
-          className="h-[440px] sm:h-[520px] overflow-y-auto p-4 flex flex-col gap-3 bg-default-50/60"
-        >
-          {(!simConversation || simConversation.messages.length === 0) && (
-            <div className="my-auto text-center text-xs text-default-500 px-3">
-              Escribe o graba un audio como cliente para ver cómo responde tu
-              asistente con las tarifas, tono y reglas de este perfil.
-            </div>
-          )}
-          {simConversation?.messages.map((msg, msgIdx, allMsgs) => {
-            const isClientMsg = msg.sender === "client";
-            const previousClientText =
-              allMsgs
-                .slice(0, msgIdx)
-                .reverse()
-                .find((m) => m.sender === "client")?.text ?? null;
-            return (
-              <div
-                key={msg.id}
-                className={`flex flex-col max-w-[88%] rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm whitespace-pre-line ${
-                  isClientMsg
-                    ? "self-end bg-emerald-600 text-white rounded-br-xs"
-                    : "self-start bg-content1 border border-default-200 text-foreground rounded-bl-xs shadow-2xs"
-                }`}
-              >
-                {msg.media_type === "audio" && (
-                  <span className="text-[10px] uppercase tracking-wider opacity-80 mb-0.5 flex items-center gap-1">
-                    <Icon icon="lucide:mic" width={12} /> Nota de voz transcrita
-                  </span>
-                )}
-                <span>{msg.text}</span>
-                {!isClientMsg && (
-                  <div className="whitespace-normal">
-                    <AssistantMessageTools
-                      message={msg}
-                      previousClientText={previousClientText}
-                      profileId={activeProfileId}
-                      allowCorrectWithoutTrace
-                      onLearned={(question) =>
-                        void handleSendSimulation(question)
-                      }
-                    />
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {simSending && (
-            <div className="self-start bg-content1 border border-default-200 rounded-2xl px-3.5 py-2 text-xs text-default-500 flex items-center gap-2">
-              <Spinner size="sm" /> Revisando agenda y calculando...
-            </div>
-          )}
-        </div>
-
-        {/* Tarjeta del Link de Contrato generado en vivo */}
-        {(simQuoteSummary || simBookingUrl) && (
-          <div className="px-3.5 py-2.5 bg-success/10 border-t border-success/30 flex flex-col gap-2">
-            {simQuoteSummary && (
-              <p className="text-xs font-semibold text-foreground">
-                📊 {simQuoteSummary}
-              </p>
-            )}
-            {simBookingUrl && (
-              <div className="flex items-center justify-between gap-2 bg-content1 rounded-xl p-2 border border-success/40">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-success">
-                    ¡Enlace de contrato creado!
-                  </p>
-                  <p className="text-xs truncate text-default-600">
-                    {simBookingUrl}
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 shrink-0">
-                  <Button
-                    size="sm"
-                    color="success"
-                    variant="flat"
-                    radius="full"
-                    as="a"
-                    href={simBookingUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    Abrir
-                  </Button>
-                  <Button
-                    isIconOnly
-                    size="sm"
-                    variant="light"
-                    radius="full"
-                    aria-label="Copiar enlace generado"
-                    onPress={() => {
-                      navigator.clipboard.writeText(simBookingUrl);
-                      addToast({
-                        title: "Enlace copiado",
-                        color: "success",
-                      });
-                    }}
-                  >
-                    <Icon icon="lucide:copy" width={15} />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Barra de entrada con soporte IME-safe Enter y micrófono */}
-        <div className="p-2.5 bg-content1 border-t border-default-200 flex items-center gap-2">
-          <Button
-            isIconOnly
-            size="sm"
-            radius="full"
-            color={isRecordingSim ? "danger" : "default"}
-            variant={isRecordingSim ? "solid" : "flat"}
-            aria-label={
-              isRecordingSim
-                ? "Detener grabación de voz"
-                : "Enviar nota de voz al simulador"
-            }
-            onPress={handleToggleSimAudio}
-          >
-            <Icon
-              icon={isRecordingSim ? "lucide:square" : "lucide:mic"}
-              width={16}
-            />
-          </Button>
-          <input
-            type="text"
-            aria-label="Mensaje de prueba como cliente"
-            placeholder="Escribe como cliente..."
-            value={simInput}
-            onChange={(e) => setSimInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (
-                e.key === "Enter" &&
-                !e.shiftKey &&
-                !e.nativeEvent.isComposing
-              ) {
-                e.preventDefault();
-                void handleSendSimulation();
-              }
-            }}
-            className="flex-1 min-w-0 bg-default-100 rounded-full px-3.5 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/40"
-          />
-          <Button
-            isIconOnly
-            size="sm"
-            radius="full"
-            color="primary"
-            aria-label="Enviar mensaje al simulador"
-            isLoading={simSending}
-            onPress={() => void handleSendSimulation()}
-          >
-            <Icon icon="lucide:send" width={15} />
-          </Button>
-        </div>
-      </CardBody>
-    </Card>
+  const partError = (title: string, message: string) => (
+    <LoadErrorCard
+      title={title}
+      message={message}
+      retrying={retrying}
+      onRetry={() => void retry()}
+    />
   );
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Cabecera compacta de 1 fila simétrica con Reservas / Equipo / Finanzas */}
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 min-w-0 max-w-full">
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight shrink-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
+          <h1 className="shrink-0 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
             Asistente IA
           </h1>
-
-          {/* 5 pestañas principales en píldora integrada (single-row scrollable) */}
           <div
             role="tablist"
             aria-label="Secciones del Asistente IA"
-            className="inline-flex items-center gap-1 rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs overflow-x-auto max-w-full [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
-            {PRIMARY_TABS.map((tab, idx) => {
-              const isSelected =
-                tab.key === "training"
-                  ? isTrainingGroupActive
-                  : activeTab === tab.key;
+            {PRIMARY_TABS.map((tab, index) => {
+              const isSelected = tab.key === selectedPrimary;
+              const count = badge(tab.key);
               return (
                 <button
                   key={tab.key}
@@ -1284,43 +643,40 @@ export default function MusicianAssistantView() {
                   role="tab"
                   type="button"
                   aria-selected={isSelected}
+                  aria-controls={`${baseId}-panel-${tab.key}`}
                   tabIndex={isSelected ? 0 : -1}
                   onClick={(e) => {
-                    setActiveTab(tab.key);
-                    e.currentTarget.scrollIntoView({
+                    goTo(tab.key === "training" ? lastSection : tab.key);
+                    e.currentTarget.scrollIntoView?.({
                       block: "nearest",
                       inline: "nearest",
                     });
                   }}
-                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-bold whitespace-nowrap shrink-0 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                  onKeyDown={(e) => onTabKeyDown(e, index)}
+                  className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus lg:min-h-9 ${
                     isSelected
                       ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-default-600 hover:text-foreground hover:bg-default-100/70"
+                      : "text-default-600 hover:bg-default-100/70 hover:text-foreground"
                   }`}
                 >
                   <Icon icon={tab.icon} width={15} aria-hidden="true" />
                   <span>{tab.label}</span>
-                  {tab.key === "conversations" && conversations.length > 0 && (
-                    <span
-                      className={`px-1.5 py-0.5 text-[11px] rounded-full tabular-nums ${
-                        isSelected
-                          ? "bg-white/20 text-white"
-                          : "bg-default-200 text-default-700"
-                      }`}
-                    >
-                      {conversations.length}
+                  {tab.key === "training" && hasUnsaved && (
+                    <span className="size-2 rounded-full bg-warning">
+                      <span className="sr-only">con cambios sin guardar</span>
                     </span>
                   )}
-                  {tab.key === "pending" && pendingBadgeCount > 0 && (
+                  {count !== null && (
                     <span
-                      className={`px-1.5 py-0.5 text-[11px] rounded-full tabular-nums ${
+                      className={`rounded-full px-1.5 py-0.5 text-[11px] tabular-nums ${
                         isSelected
                           ? "bg-white/20 text-white"
-                          : "bg-warning-100 text-warning-700"
+                          : tab.key === "pending"
+                            ? "bg-warning-100 text-warning-700"
+                            : "bg-default-200 text-default-700"
                       }`}
                     >
-                      {pendingBadgeCount}
+                      {count}
                     </span>
                   )}
                 </button>
@@ -1330,1845 +686,236 @@ export default function MusicianAssistantView() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <AssistantUsageBanner
-            variant="pill"
-            refreshKey={simConversation?.messages?.length ?? 0}
-          />
+          <AssistantUsageBanner variant="pill" refreshKey={sim.messageCount} />
           <div
-            title={`Perfil activo: ${currentProfileLabel}`}
-            className="flex items-center gap-2 rounded-full border border-default-200/80 bg-content1 px-3 py-1.5 shadow-xs"
+            title={`Perfil activo: ${profileName}`}
+            className="flex min-h-11 items-center rounded-full border border-default-200/80 bg-content1 px-3 shadow-xs"
           >
             <Switch
-              isSelected={enabled}
+              isSelected={config.enabled}
               isDisabled={togglingEnabled}
-              onValueChange={(next) => void handleToggleEnabled(next)}
+              onValueChange={(next) => void toggleEnabled(next)}
               color="success"
               size="sm"
-              aria-label={`Activar asistente para ${currentProfileLabel}`}
+              aria-label={`Activar asistente para ${profileName}`}
             >
-              <span className="text-xs font-bold whitespace-nowrap">
-                {enabled ? "IA Activa" : "IA Pausada"}
+              <span className="whitespace-nowrap text-xs font-bold">
+                {config.enabled ? "IA activa" : "IA en pausa"}
               </span>
             </Switch>
           </div>
         </div>
       </header>
 
-      {/* INICIO: preparación del asistente */}
-      <div
-        id={`${baseId}-panel-home`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-home`}
-        hidden={activeTab !== "home"}
-      >
-        {activeTab === "home" && (
-          <AssistantHomeTab
-            profileId={activeProfileId}
-            usageRefreshKey={simConversation?.messages?.length ?? 0}
-            lastTrace={lastSimTrace}
-            onGoTo={setActiveTab}
+      {channel && (
+        <ReconnectBanner
+          channel={channel}
+          connecting={connecting}
+          onConnect={() => void connectWhatsApp()}
+        />
+      )}
+
+      {panel(
+        "home",
+        <AssistantHomeTab
+          profileId={profileId}
+          usageRefreshKey={sim.messageCount}
+          lastTrace={sim.lastTrace}
+          onGoTo={goTo}
+        />,
+      )}
+
+      {panel(
+        "training",
+        <TrainingStudio
+          training={training}
+          section={lastSection}
+          onGoTo={goTo}
+          sim={sim}
+          channel={channel}
+          onChannelChange={async (patch) => {
+            await changeChannel(patch);
+          }}
+          pendingCount={pending.length}
+          onVersionRestored={onVersionRestored}
+        />,
+      )}
+
+      {panel(
+        "pending",
+        <div className="flex flex-col gap-4">
+          {pendingError &&
+            partError("No pudimos cargar las dudas de tus clientes", pendingError)}
+          {(!pendingError || needingYou.length > 0) && (
+            <AssistantPendingTab
+              profileId={profileId}
+              conversations={needingYou}
+              pending={pending}
+              onPendingResolved={(id) => {
+                setPending((prev) => prev.filter((q) => q.id !== id));
+                training.reloadEntries();
+                void refreshConversations();
+              }}
+              onOpenConversation={openConversation}
+            />
+          )}
+        </div>,
+      )}
+
+      {panel(
+        "conversations",
+        conversationsError && conversations.length === 0 ? (
+          partError("No pudimos cargar tus conversaciones", conversationsError)
+        ) : (
+          <ConversationsTab
+            conversations={conversations}
+            selectedId={selectedConvId}
+            onSelect={selectConversation}
+            mobileOpen={mobileChatOpen}
+            onMobileOpenChange={setMobileChatOpen}
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              void refreshConversations()
+                .then((list) => {
+                  if (!list)
+                    addToast({
+                      title: "No se pudo actualizar la lista",
+                      color: "danger",
+                    });
+                })
+                .finally(() => setRefreshing(false));
+            }}
+            onOpenBlocked={() => setBlockedOpen(true)}
+            onTrySimulator={() => goTo(lastSection)}
+            isAiOff={isAiOff}
+            fallbackProfileName={profileName}
+            actions={{
+              busyId: busyConvId,
+              onToggleAi: toggleAi,
+              onBlock: (conv) => setConversationBlocked(conv, true),
+              onUnblock: (conv) => setConversationBlocked(conv, false),
+              onReply: reply,
+            }}
           />
-        )}
-      </div>
+        ),
+      )}
 
-      {/* ENTRENAMIENTO (Maestro-Simulador unificado para las 5 sub-pestañas) */}
-      <div
-        id={`${baseId}-panel-training`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-training`}
-        hidden={!isTrainingGroupActive}
-      >
-        {isTrainingGroupActive && (
-          <div className="flex flex-col gap-6 min-w-0">
-            {/* Sub-pestañas + contenido de entrenamiento a ancho completo */}
-            <div className="flex flex-col gap-4 min-w-0">
-              <div className="flex items-center justify-between gap-2 rounded-2xl border border-default-200/80 bg-content1 p-1.5 shadow-xs">
-                <div
-                  role="group"
-                  aria-label="Subsecciones de Entrenamiento"
-                  className="flex items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-                >
-                  {TRAINING_SUB_TABS.map((sub) => {
-                    const isSubActive = activeTab === sub.key;
-                    return (
-                      <button
-                        key={sub.key}
-                        type="button"
-                        aria-pressed={isSubActive}
-                        onClick={(e) => {
-                          setActiveTab(sub.key);
-                          e.currentTarget.scrollIntoView({
-                            block: "nearest",
-                            inline: "nearest",
-                          });
-                        }}
-                        className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                          isSubActive
-                            ? "bg-primary/15 text-primary-text"
-                            : "text-default-600 hover:text-foreground hover:bg-default-100/70"
-                        }`}
-                      >
-                        <Icon icon={sub.icon} width={15} aria-hidden="true" />
-                        <span>{sub.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <Button
-                  size="sm"
-                  color="success"
-                  variant="flat"
-                  radius="full"
-                  className="lg:hidden font-semibold shrink-0"
-                  startContent={<Icon icon="ic:baseline-whatsapp" width={16} />}
-                  onPress={() => setIsMobileSimOpen(true)}
-                >
-                  Probar
-                </Button>
-                <Button
-                  size="sm"
-                  color="success"
-                  variant="flat"
-                  radius="full"
-                  className="hidden lg:inline-flex font-semibold shrink-0"
-                  startContent={<Icon icon="ic:baseline-whatsapp" width={16} />}
-                  onPress={() =>
-                    simSectionRef.current?.scrollIntoView({
-                      behavior: "smooth",
-                      block: "center",
-                    })
-                  }
-                >
-                  Ir al Simulador
-                </Button>
-              </div>
+      {panel(
+        "whatsapp",
+        channel ? (
+          <WhatsAppTab
+            key={channel.phone_number_id ?? "sin-numero"}
+            channel={channel}
+            connecting={connecting}
+            onConnect={() => void connectWhatsApp()}
+            onDisconnect={() => setConfirmDisconnect(true)}
+            onChannelChange={(patch) => changeChannel(patch)}
+            blocked={blocked}
+            onSaveBlocked={saveBlocked}
+            onOpenBlocked={() => setBlockedOpen(true)}
+            onUploadFileClick={() => contactFileRef.current?.click()}
+          />
+        ) : (
+          partError(
+            "No pudimos cargar tu WhatsApp",
+            channelError ?? "Intenta de nuevo.",
+          )
+        ),
+      )}
 
-              {activeTab === "training" && (
-                <div className="flex flex-col gap-5">
-                  {/* Vista previa de cómo cotiza el asistente con las reglas en pantalla */}
-                  <QuotePreviewCard
-                    payload={formPayload}
-                    profileId={activeProfileId}
-                  />
-                  {formDiffersFromSaved && (
-                    <ChangesPreviewCard
-                      payload={formPayload}
-                      profileId={activeProfileId}
-                    />
-                  )}
+      <input
+        ref={contactFileRef}
+        type="file"
+        aria-label="Archivo de contactos"
+        accept=".vcf,.csv,.txt,text/vcard,text/csv,text/plain"
+        className="hidden"
+        onChange={(e) => void importContactsFile(e)}
+      />
+      {channel && (
+        <BlockedContactsModal
+          isOpen={blockedOpen}
+          onOpenChange={setBlockedOpen}
+          blocked={blocked}
+          importedCandidates={importedContacts}
+          onClearImportedCandidates={() => setImportedContacts([])}
+          conversations={conversations}
+          onSave={saveBlocked}
+          onUploadFileClick={() => contactFileRef.current?.click()}
+          onReactivateConversation={toggleAi}
+          onBlockConversation={(conv) => setConversationBlocked(conv, true)}
+          onUnblockConversation={(conv) => setConversationBlocked(conv, false)}
+        />
+      )}
 
-                  {/* 1. Paquetes por integrantes y duración */}
-                  <Card className="border border-default-200 shadow-xs">
-                    <CardBody className="flex flex-col gap-4 p-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                            <Icon
-                              icon="lucide:users"
-                              className="text-primary"
-                              width={18}
-                            />
-                            1. Tarifas por cantidad de integrantes y duración
-                          </h2>
-                          <p className="text-xs text-default-500">
-                            Configura cuánto cobras según el número de músicos y
-                            las horas de show.
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          color="primary"
-                          variant="flat"
-                          startContent={<Icon icon="lucide:plus" width={15} />}
-                          onPress={() =>
-                            setPackages((prev) => [
-                              ...prev,
-                              {
-                                id: `pkg-${Date.now()}`,
-                                name: "Nuevo formato",
-                                members_count: 5,
-                                duration_hours: 1,
-                                price: 400,
-                                description: "",
-                              },
-                            ])
-                          }
-                        >
-                          Agregar paquete
-                        </Button>
-                      </div>
-
-                      <div className="flex flex-col gap-3">
-                        {packages.map((pkg, idx) => (
-                          <div
-                            key={pkg.id || idx}
-                            className="rounded-xl border border-default-200 bg-default-50/50 p-3.5 flex flex-col gap-3"
-                          >
-                            <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
-                              <div className="sm:col-span-5">
-                                <Input
-                                  label="Nombre del paquete"
-                                  size="sm"
-                                  variant="bordered"
-                                  value={pkg.name}
-                                  onValueChange={(v) =>
-                                    setPackages((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx ? { ...item, name: v } : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <Input
-                                  label="Integrantes"
-                                  type="number"
-                                  min={1}
-                                  max={50}
-                                  size="sm"
-                                  variant="bordered"
-                                  value={String(pkg.members_count)}
-                                  onValueChange={(v) =>
-                                    setPackages((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx
-                                          ? {
-                                              ...item,
-                                              members_count: Number(v) || 1,
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <Input
-                                  label="Horas"
-                                  type="number"
-                                  step="0.5"
-                                  min={0.5}
-                                  max={12}
-                                  size="sm"
-                                  variant="bordered"
-                                  value={String(pkg.duration_hours)}
-                                  onValueChange={(v) =>
-                                    setPackages((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx
-                                          ? {
-                                              ...item,
-                                              duration_hours: Number(v) || 1,
-                                            }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="sm:col-span-2">
-                                <Input
-                                  label="Precio (S/)"
-                                  type="number"
-                                  min={10}
-                                  size="sm"
-                                  variant="bordered"
-                                  value={String(pkg.price)}
-                                  onValueChange={(v) =>
-                                    setPackages((prev) =>
-                                      prev.map((item, i) =>
-                                        i === idx
-                                          ? { ...item, price: Number(v) || 0 }
-                                          : item,
-                                      ),
-                                    )
-                                  }
-                                />
-                              </div>
-                              <div className="sm:col-span-1 flex justify-end">
-                                <Button
-                                  isIconOnly
-                                  size="sm"
-                                  color="danger"
-                                  variant="light"
-                                  aria-label="Eliminar paquete"
-                                  isDisabled={packages.length <= 1}
-                                  onPress={() =>
-                                    setPackages((prev) =>
-                                      prev.filter((_, i) => i !== idx),
-                                    )
-                                  }
-                                >
-                                  <Icon icon="lucide:trash-2" width={16} />
-                                </Button>
-                              </div>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                        <Input
-                          label="Precio hora adicional (S/)"
-                          labelPlacement="outside"
-                          type="number"
-                          min={0}
-                          size="sm"
-                          variant="bordered"
-                          radius="lg"
-                          placeholder="Ej. 250"
-                          value={additionalHourPrice}
-                          onValueChange={setAdditionalHourPrice}
-                        />
-                        <Input
-                          label="Recargo nocturno (S/)"
-                          labelPlacement="outside"
-                          type="number"
-                          min={0}
-                          size="sm"
-                          variant="bordered"
-                          radius="lg"
-                          placeholder="Ej. 50"
-                          value={nightSurchargeAmount}
-                          onValueChange={setNightSurchargeAmount}
-                        />
-                        <Input
-                          label="Hora inicio nocturno (0-23h)"
-                          labelPlacement="outside"
-                          type="number"
-                          min={0}
-                          max={23}
-                          size="sm"
-                          variant="bordered"
-                          radius="lg"
-                          value={nightSurchargeStartHour}
-                          onValueChange={setNightSurchargeStartHour}
-                        />
-                      </div>
-                    </CardBody>
-                  </Card>
-
-                  {/* 2. Movilidad por Zonas / Distritos */}
-                  <Card className="border border-default-200 shadow-xs">
-                    <CardBody className="flex flex-col gap-4 p-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <div>
-                          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                            <Icon
-                              icon="lucide:map-pin"
-                              className="text-primary"
-                              width={18}
-                            />
-                            2. Zonas de cobertura y recargo por movilidad
-                          </h2>
-                          <p className="text-xs text-default-500">
-                            Si un cliente pide un evento fuera de tus zonas, el
-                            asistente guardará los datos y te avisará para que
-                            tú confirmes el traslado.
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          color="primary"
-                          variant="flat"
-                          startContent={<Icon icon="lucide:plus" width={15} />}
-                          onPress={() =>
-                            setZoneSurcharges((prev) => [
-                              ...prev,
-                              { zone: "", surcharge: 30, distance_km: 5 },
-                            ])
-                          }
-                        >
-                          Agregar zona
-                        </Button>
-                      </div>
-
-                      <CoverageRadiusMap
-                        centerLat={coverageCenterLat}
-                        centerLng={coverageCenterLng}
-                        rings={coverageRings}
-                        defaultCityQuery={config?.profile_city || ""}
-                        onChange={(next) => {
-                          setCoverageCenterLat(next.centerLat);
-                          setCoverageCenterLng(next.centerLng);
-                          setCoverageRings(next.rings);
-                        }}
-                      />
-
-                      <div className="flex flex-col gap-2.5">
-                        {zoneSurcharges.map((z, idx) => (
-                          <div
-                            key={idx}
-                            className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-center"
-                          >
-                            <div className="sm:col-span-6">
-                              <Input
-                                label="Distrito / Zona / Ciudad"
-                                placeholder="Ej. Carmen Alto, San Juan Bautista"
-                                size="sm"
-                                variant="bordered"
-                                value={z.zone}
-                                onValueChange={(v) =>
-                                  setZoneSurcharges((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx ? { ...item, zone: v } : item,
-                                    ),
-                                  )
-                                }
-                              />
-                            </div>
-                            <div className="sm:col-span-5">
-                              <Input
-                                label="Recargo movilidad (S/)"
-                                type="number"
-                                min={0}
-                                size="sm"
-                                variant="bordered"
-                                value={String(z.surcharge)}
-                                onValueChange={(v) =>
-                                  setZoneSurcharges((prev) =>
-                                    prev.map((item, i) =>
-                                      i === idx
-                                        ? { ...item, surcharge: Number(v) || 0 }
-                                        : item,
-                                    ),
-                                  )
-                                }
-                              />
-                            </div>
-                            <div className="sm:col-span-1 flex justify-end">
-                              <Button
-                                isIconOnly
-                                size="sm"
-                                color="danger"
-                                variant="light"
-                                aria-label="Eliminar zona"
-                                onPress={() =>
-                                  setZoneSurcharges((prev) =>
-                                    prev.filter((_, i) => i !== idx),
-                                  )
-                                }
-                              >
-                                <Icon icon="lucide:trash-2" width={16} />
-                              </Button>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    </CardBody>
-                  </Card>
-
-                  {/* 3. Negociación, Descuentos e Instrucciones libres */}
-                  <Card className="border border-default-200 shadow-xs">
-                    <CardBody className="flex flex-col gap-4 p-5">
-                      <div>
-                        <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                          <Icon
-                            icon="lucide:handshake"
-                            className="text-primary"
-                            width={18}
-                          />
-                          3. Margen de negociación e instrucciones
-                          personalizadas
-                        </h2>
-                        <p className="text-xs text-default-500">
-                          Define cuánto descuento máximo puede ofrecer la IA si
-                          el cliente pide rebaja, y escribe reglas en tus
-                          propias palabras.
-                        </p>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <Input
-                          label="Descuento máx. en soles (S/)"
-                          labelPlacement="outside"
-                          type="number"
-                          min={0}
-                          size="sm"
-                          variant="bordered"
-                          radius="lg"
-                          value={maxDiscountAmount}
-                          onValueChange={setMaxDiscountAmount}
-                        />
-                        <Input
-                          label="Descuento máx. (%)"
-                          labelPlacement="outside"
-                          type="number"
-                          min={0}
-                          max={80}
-                          size="sm"
-                          variant="bordered"
-                          radius="lg"
-                          value={maxDiscountPercent}
-                          onValueChange={setMaxDiscountPercent}
-                        />
-                        <Input
-                          label="Recargo Día de la Madre/Navidad (%)"
-                          labelPlacement="outside"
-                          type="number"
-                          min={0}
-                          max={200}
-                          size="sm"
-                          variant="bordered"
-                          radius="lg"
-                          value={specialDatePercent}
-                          onValueChange={setSpecialDatePercent}
-                        />
-                      </div>
-
-                      {/* Playbook de negociación escalonada */}
-                      <div className="rounded-2xl border border-default-200/80 bg-default-50/60 p-4 flex flex-col gap-3">
-                        <div>
-                          <p className="text-xs sm:text-sm font-bold text-foreground flex items-center gap-1.5">
-                            <Icon
-                              icon="lucide:handshake"
-                              width={16}
-                              className="text-primary"
-                            />
-                            Reglas inteligentes de negociación
-                          </p>
-                          <p className="text-[11px] sm:text-xs text-default-500">
-                            Evita que la IA regale tu descuento máximo a la primera.
-                          </p>
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                          <Switch
-                            size="sm"
-                            isSelected={negotiationRules.stepped_discount}
-                            onValueChange={(v) =>
-                              setNegotiationRules((r) => ({
-                                ...r,
-                                stepped_discount: v,
-                              }))
-                            }
-                          >
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold">
-                                Negociación escalonada (3 pasos)
-                              </span>
-                              <span className="text-[11px] text-default-500">
-                                1.° defiende precio · 2.° ofrece 50% · 3.° tope máximo.
-                              </span>
-                            </div>
-                          </Switch>
-
-                          <Switch
-                            size="sm"
-                            isSelected={negotiationRules.offer_extra_before_discount}
-                            onValueChange={(v) =>
-                              setNegotiationRules((r) => ({
-                                ...r,
-                                offer_extra_before_discount: v,
-                              }))
-                            }
-                          >
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold">
-                                Ofrecer valor extra antes de bajar precio
-                              </span>
-                              <span className="text-[11px] text-default-500">
-                                Propone un detalle sin costo en vez de descontar.
-                              </span>
-                            </div>
-                          </Switch>
-
-                          <Switch
-                            size="sm"
-                            isSelected={negotiationRules.require_same_day_booking}
-                            onValueChange={(v) =>
-                              setNegotiationRules((r) => ({
-                                ...r,
-                                require_same_day_booking: v,
-                              }))
-                            }
-                          >
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold">
-                                Condicionar descuento a reservar hoy
-                              </span>
-                              <span className="text-[11px] text-default-500">
-                                Crea urgencia real para cerrar el contrato.
-                              </span>
-                            </div>
-                          </Switch>
-
-                          <Switch
-                            size="sm"
-                            isSelected={negotiationRules.weekday_only_discount}
-                            onValueChange={(v) =>
-                              setNegotiationRules((r) => ({
-                                ...r,
-                                weekday_only_discount: v,
-                              }))
-                            }
-                          >
-                            <div className="flex flex-col">
-                              <span className="text-xs font-semibold">
-                                Solo dar descuento de lunes a jueves
-                              </span>
-                              <span className="text-[11px] text-default-500">
-                                Viernes, sábados y domingos mantiene precio lleno.
-                              </span>
-                            </div>
-                          </Switch>
-                        </div>
-
-                        {negotiationRules.offer_extra_before_discount && (
-                          <Input
-                            label="Beneficio extra que ofrece en la 1.ª solicitud de rebaja"
-                            labelPlacement="outside"
-                            size="sm"
-                            variant="bordered"
-                            radius="lg"
-                            maxLength={200}
-                            placeholder="Ej. 1 canción especial sin costo adicional"
-                            value={negotiationRules.extra_offer_text}
-                            onValueChange={(v) =>
-                              setNegotiationRules((r) => ({
-                                ...r,
-                                extra_offer_text: v,
-                              }))
-                            }
-                          />
-                        )}
-                      </div>
-
-                      <Input
-                        label="Mensaje de saludo inicial"
-                        labelPlacement="outside"
-                        size="sm"
-                        variant="bordered"
-                        radius="lg"
-                        placeholder="Ej. ¡Hola! Soy el asistente de..."
-                        value={greetingMessage}
-                        onValueChange={setGreetingMessage}
-                      />
-
-                      <Textarea
-                        label="Instrucciones libres para tu asistente (en tus propias palabras)"
-                        labelPlacement="outside"
-                        placeholder="Ej: Si piden serenata de lunes a jueves antes de las 9pm puedes ofrecer 1 canción extra de regalo. Menciona siempre que vamos con traje de gala completo y equipo de sonido propio."
-                        minRows={3}
-                        variant="bordered"
-                        radius="lg"
-                        value={customInstructions}
-                        onValueChange={setCustomInstructions}
-                      />
-
-                      <div className="flex justify-end">
-                        <Button
-                          color="primary"
-                          radius="full"
-                          className="font-bold shadow-soft px-5"
-                          isLoading={savingConfig}
-                          onPress={handleSaveConfig}
-                          startContent={
-                            !savingConfig ? (
-                              <Icon icon="lucide:save" width={16} />
-                            ) : undefined
-                          }
-                        >
-                          Guardar entrenamiento del perfil
-                        </Button>
-                      </div>
-                    </CardBody>
-                  </Card>
-                </div>
-              )}
-
-              {activeTab === "knowledge" && (
-                <AssistantKnowledgeTab
-                  profileId={activeProfileId}
-                  config={config}
-                  onConfigSaved={setConfig}
-                />
-              )}
-
-              {activeTab === "voice" && (
-                <AssistantVoiceTab
-                  config={config}
-                  profileId={activeProfileId}
-                  onConfigSaved={setConfig}
-                  onGoTo={setActiveTab}
-                />
-              )}
-
-              {activeTab === "flow" && (
-                <AssistantFlowTab
-                  config={config}
-                  profileId={activeProfileId}
-                  channel={waChannel}
-                  onChannelChange={handleChannelChange}
-                  onConfigSaved={setConfig}
-                  onGoTo={setActiveTab}
-                />
-              )}
-
-              {activeTab === "versions" && (
-                <AssistantVersionsTab
-                  profileId={activeProfileId}
-                  onRestored={handleVersionRestored}
-                />
-              )}
-            </div>
-
-            {/* Simulador centrado y más largo en Desktop */}
-            <section
-              ref={simSectionRef}
-              aria-label="Simulador de cliente en vivo"
-              className="hidden lg:block w-full max-w-3xl mx-auto"
-            >
-              {simulatorCard}
-            </section>
-          </div>
-        )}
-      </div>
-
-      {/* Modal de contactos bloqueados y pausados por anti-spam */}
-      <BlockedContactsModal
-        isOpen={isBlockedModalOpen}
-        onOpenChange={setIsBlockedModalOpen}
-        ignoredPhones={waIgnoredPhonesText
-          .split(/[,\n;]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)}
-        ignoredContactLabels={waIgnoredContactLabels}
-        importedCandidates={importedCandidates}
-        onClearImportedCandidates={() => setImportedCandidates([])}
-        conversations={conversations}
-        saving={savingWa}
-        onSaveIgnoredContacts={async (nextPhones, nextLabels) => {
-          setWaIgnoredPhonesText(nextPhones.join(", "));
-          setWaIgnoredContactLabels(nextLabels);
-          await handleChannelChange({
-            ignored_phones: nextPhones,
-            ignored_contact_labels: nextLabels,
-          });
-        }}
-        onUploadFileClick={() => contactFileInputRef.current?.click()}
-        onReactivateConversation={async (conv) => {
-          await handleToggleConvStatus(conv);
-        }}
-        onBlockConversation={async (conv) => {
-          await handleBlockContact(conv);
-        }}
+      <ConfirmDialog
+        isOpen={confirmDisconnect}
+        onClose={() => setConfirmDisconnect(false)}
+        onConfirm={disconnectWhatsApp}
+        title="¿Desconectar tu WhatsApp?"
+        description="Tu asistente dejará de responder a tus clientes. Tu entrenamiento y tus conversaciones se conservan."
+        confirmLabel="Sí, desconectar"
+        cancelLabel="Mantener conectado"
+        isLoading={connecting}
       />
 
-      {/* Bottom Sheet (Mobile) para el Simulador en Vivo */}
-      <Modal
-        closeButton={<ModalCloseButton aria-label="Cerrar simulador" />}
-        isOpen={isMobileSimOpen}
-        onOpenChange={setIsMobileSimOpen}
-        size="xl"
-        scrollBehavior="inside"
-        placement="bottom"
-        backdrop="blur"
-      >
-        <ModalContent>
-          <ModalBody className="p-0">{simulatorCard}</ModalBody>
-        </ModalContent>
-      </Modal>
-
-      {/* PENDIENTES: chats que esperan al músico y dudas sin responder */}
-      <div
-        id={`${baseId}-panel-pending`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-pending`}
-        hidden={activeTab !== "pending"}
-      >
-        {activeTab === "pending" && (
-          <AssistantPendingTab
-            profileId={activeProfileId}
-            conversations={conversationsNeedingYou}
-            pending={pendingQuestions}
-            onPendingResolved={(id) =>
-              setPendingQuestions((prev) => prev.filter((q) => q.id !== id))
-            }
-            onOpenConversation={handleOpenConversation}
-          />
-        )}
-      </div>
-
-      {/* TAB 2: CONEXIÓN WHATSAPP OFICIAL (META CLOUD API) */}
-      <div
-        id={`${baseId}-panel-whatsapp`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-whatsapp`}
-        hidden={activeTab !== "whatsapp"}
-      >
-        {activeTab === "whatsapp" && (
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-            <Card className="lg:col-span-7 border border-default-200/80 shadow-soft rounded-3xl">
-              <CardBody className="flex flex-col gap-4 p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-base font-bold text-foreground flex items-center gap-2">
-                      <Icon
-                        icon="ic:baseline-whatsapp"
-                        className="text-emerald-600"
-                        width={22}
-                      />
-                      Conectar tu WhatsApp Business
-                    </h2>
-                    <p className="text-xs text-default-500">
-                      El asistente responderá desde tu propio número de WhatsApp
-                      Business y conocerá todos tus perfiles publicados en
-                      Chivapp.
-                    </p>
-                  </div>
-                  <Chip
-                    size="sm"
-                    color={waChannel?.phone_number_id ? "success" : "warning"}
-                    variant="flat"
-                  >
-                    {waChannel?.phone_number_id
-                      ? "Conectado"
-                      : "Sin conectar"}
-                  </Chip>
-                </div>
-
-                {waChannel?.phone_number_id ? (
-                  <>
-                    <div className="rounded-2xl border border-success-200 bg-success-50 p-3.5 flex flex-wrap items-center justify-between gap-3">
-                      <div className="text-sm min-w-0 flex-1">
-                        <p className="font-bold text-foreground">
-                          {waChannel.display_phone || "Número conectado"}
-                        </p>
-                        <p className="text-xs text-default-600">
-                          Tu asistente responde cuando un cliente te escribe a
-                          este número. Nunca inicia la conversación.
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        color="danger"
-                        variant="flat"
-                        radius="full"
-                        className="shrink-0 whitespace-nowrap"
-                        isLoading={connectingWa}
-                        onPress={handleDisconnectWhatsApp}
-                      >
-                        Desconectar
-                      </Button>
-                    </div>
-
-                    <div className="rounded-2xl border border-default-200/80 bg-default-50/60 p-4 flex flex-col gap-2.5">
-                      <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
-                        <Icon
-                          icon="lucide:sparkles"
-                          className="text-primary"
-                          width={15}
-                          aria-hidden="true"
-                        />
-                        Funciones activas en tu WhatsApp
-                      </p>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-default-600">
-                        <div className="flex items-start gap-2">
-                          <Icon
-                            icon="lucide:check-circle-2"
-                            className="text-success shrink-0 mt-0.5"
-                            width={14}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="text-foreground">Entiende a tus clientes:</strong>{" "}
-                            mensajes de texto, audios, ubicación y fotos con descripción
-                          </span>
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <Icon
-                            icon="lucide:check-circle-2"
-                            className="text-success shrink-0 mt-0.5"
-                            width={14}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="text-foreground">Junta mensajes seguidos:</strong>{" "}
-                            espera unos segundos y responde todo de una vez
-                          </span>
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <Icon
-                            icon="lucide:check-circle-2"
-                            className="text-success shrink-0 mt-0.5"
-                            width={14}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="text-foreground">Atención visible:</strong>{" "}
-                            marca los mensajes como leídos y muestra «escribiendo…»
-                          </span>
-                        </div>
-                        <div className="flex items-start gap-2">
-                          <Icon
-                            icon="lucide:check-circle-2"
-                            className="text-success shrink-0 mt-0.5"
-                            width={14}
-                            aria-hidden="true"
-                          />
-                          <span>
-                            <strong className="text-foreground">Comparte lo necesario:</strong>{" "}
-                            fotos, ubicación y el enlace de pago
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  </>
-                ) : waChannel?.embedded_signup_available ? (
-                  <div className="rounded-xl border border-default-200 bg-default-50 p-3.5 flex flex-col gap-2">
-                    <p className="text-xs text-default-600">
-                      Conecta el número de tu app WhatsApp Business sin perder
-                      tus chats: seguirás escribiendo desde tu celular y el
-                      asistente contestará a quienes te pregunten por tu tarifa.
-                      Si respondes tú en una conversación, el asistente se pausa
-                      en ella.
-                    </p>
-                    <ul className="list-disc pl-5 text-xs text-default-600 flex flex-col gap-1">
-                      <li>
-                        Usa la app <strong>WhatsApp Business</strong> (no el
-                        WhatsApp personal), versión actualizada.
-                      </li>
-                      <li>
-                        Meta te pedirá entrar con Facebook y elegir o crear tu
-                        negocio.
-                      </li>
-                      <li>
-                        Al conectar, se cierran los dispositivos vinculados (los
-                        puedes volver a vincular), y los mensajes temporales,
-                        &quot;ver una vez&quot; y las listas de difusión pasan a
-                        funcionar de forma limitada.
-                      </li>
-                      <li>
-                        Abre tu app de WhatsApp Business al menos cada dos
-                        semanas, o Meta desconectará el asistente.
-                      </li>
-                      <li>
-                        Los primeros 1.000 mensajes del asistente cada mes son
-                        gratis. Si lo superas, Meta te cobra a ti con la
-                        tarjeta que registres en tu cuenta de WhatsApp
-                        Business.
-                      </li>
-                    </ul>
-                    <div>
-                      <Button
-                        color="success"
-                        className="text-white"
-                        isLoading={connectingWa}
-                        onPress={handleConnectWhatsApp}
-                        startContent={
-                          <Icon icon="ic:baseline-whatsapp" width={18} />
-                        }
-                      >
-                        Conectar WhatsApp
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-default-500">
-                    Estamos activando la conexión con WhatsApp. Te avisaremos
-                    cuando puedas conectar tu número.
-                  </p>
-                )}
-
-                {/* Solo para pruebas internas: en producción la variable no existe y los músicos no lo ven. */}
-                {process.env.NEXT_PUBLIC_WHATSAPP_MANUAL_CONNECT === "true" && (
-                <details className="group">
-                  <summary className="cursor-pointer text-xs font-semibold text-default-500 select-none">
-                    Conexión manual (solo pruebas internas)
-                  </summary>
-                  <div className="flex flex-col gap-4 pt-3">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Phone Number ID (Meta)"
-                    labelPlacement="outside"
-                    placeholder="Ej. 105928374651928"
-                    value={waPhoneNumberId}
-                    onValueChange={setWaPhoneNumberId}
-                    variant="bordered"
-                    radius="lg"
-                    size="sm"
-                  />
-                  <Input
-                    label="WhatsApp Business Account ID (WABA)"
-                    labelPlacement="outside"
-                    placeholder="Ej. 109283746519283"
-                    value={waWabaId}
-                    onValueChange={setWaWabaId}
-                    variant="bordered"
-                    radius="lg"
-                    size="sm"
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Input
-                    label="Número visible (Display Phone)"
-                    labelPlacement="outside"
-                    placeholder="Ej. +51 987 654 321"
-                    type="tel"
-                    inputMode="tel"
-                    value={waDisplayPhone}
-                    onValueChange={setWaDisplayPhone}
-                    variant="bordered"
-                    radius="lg"
-                    size="sm"
-                  />
-                  <Input
-                    label={
-                      waChannel?.has_access_token
-                        ? "Access Token permanente (ya guardado)"
-                        : "Access Token de Meta Cloud API"
-                    }
-                    labelPlacement="outside"
-                    type="password"
-                    placeholder="EAAB..."
-                    value={waAccessToken}
-                    onValueChange={setWaAccessToken}
-                    variant="bordered"
-                    radius="lg"
-                    size="sm"
-                  />
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <Button
-                    color="primary"
-                    isLoading={savingWa}
-                    onPress={handleSaveWhatsApp}
-                  >
-                    Guardar conexión de WhatsApp
-                  </Button>
-                </div>
-                  </div>
-                </details>
-                )}
-              </CardBody>
-            </Card>
-
-            {/* Reglas de protección de chats personales e integrantes */}
-            <Card className="lg:col-span-5 border border-default-200/80 shadow-soft rounded-3xl">
-              <CardBody className="flex flex-col gap-4 p-5">
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-base font-bold text-foreground flex items-center gap-2">
-                    <Icon
-                      icon="lucide:shield-check"
-                      className="text-primary"
-                      width={18}
-                    />
-                    Protección de chats personales e integrantes
-                  </h3>
-                  <span className="text-[11px] font-medium text-default-400 shrink-0">
-                    Guardado automático
-                  </span>
-                </div>
-
-                <Switch
-                  isSelected={waIsActive}
-                  onValueChange={(next) => {
-                    setWaIsActive(next);
-                    void handleChannelChange({ is_active: next });
-                  }}
-                  size="sm"
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold">
-                      Responder automáticamente en WhatsApp
-                    </span>
-                    <span className="text-[11px] text-default-500">
-                      Puedes apagarlo temporalmente cuando quieras.
-                    </span>
-                  </div>
-                </Switch>
-
-                <Switch
-                  isSelected={waIgnoreMembers}
-                  onValueChange={(next) => {
-                    setWaIgnoreMembers(next);
-                    void handleChannelChange({ ignore_ensemble_members: next });
-                  }}
-                  size="sm"
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold">
-                      Ignorar a los integrantes de mi agrupación
-                    </span>
-                    <span className="text-[11px] text-default-500">
-                      La IA nunca responderá a los números registrados en tu
-                      sección Integrantes.
-                    </span>
-                  </div>
-                </Switch>
-
-                <Switch
-                  isSelected={waIgnorePersonal}
-                  onValueChange={(next) => {
-                    setWaIgnorePersonal(next);
-                    void handleChannelChange({ ignore_personal_chats: next });
-                  }}
-                  size="sm"
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold">
-                      Filtro inteligente de chats personales / familiares
-                    </span>
-                    <span className="text-[11px] text-default-500">
-                      Solo interviene cuando el mensaje consulta por eventos,
-                      precios, fechas o presentaciones.
-                    </span>
-                  </div>
-                </Switch>
-
-                <Switch
-                  isSelected={waAutoPause}
-                  onValueChange={(next) => {
-                    setWaAutoPause(next);
-                    void handleChannelChange({
-                      auto_pause_on_human_reply: next,
-                    });
-                  }}
-                  size="sm"
-                >
-                  <div className="flex flex-col">
-                    <span className="text-xs font-bold">
-                      Pausar IA automáticamente cuando yo escribo desde mi
-                      celular
-                    </span>
-                    <span className="text-[11px] text-default-500">
-                      Si escribes en un chat, el bot se silencia ahí por 10
-                      minutos. Puedes reactivarlo antes desde Conversaciones.
-                    </span>
-                  </div>
-                </Switch>
-
-                <div className="flex flex-col gap-2.5 pt-2 border-t border-default-200/70">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground">
-                      Números excluidos ({
-                        waIgnoredPhonesText
-                          .split(/[,\n;]+/)
-                          .map((s) => s.trim())
-                          .filter(Boolean).length
-                      }/1000)
-                    </span>
-                    <input
-                      ref={contactFileInputRef}
-                      type="file"
-                      accept=".vcf,.csv,.txt,text/vcard,text/csv,text/plain"
-                      className="hidden"
-                      onChange={(e) => void handleImportContactsFile(e)}
-                    />
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <Button
-                        size="sm"
-                        variant="bordered"
-                        radius="full"
-                        className="text-xs font-semibold"
-                        startContent={<Icon icon="lucide:shield-ban" width={14} />}
-                        onPress={() => setIsBlockedModalOpen(true)}
-                      >
-                        Ver bloqueados
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant="flat"
-                        radius="full"
-                        className="text-xs font-semibold"
-                        startContent={<Icon icon="lucide:upload" width={14} />}
-                        onPress={() => contactFileInputRef.current?.click()}
-                      >
-                        Subir contactos (.vcf / .csv)
-                      </Button>
-                    </div>
-                  </div>
-                  <Textarea
-                    aria-label="Números adicionales a excluir"
-                    placeholder="Pega números separados por coma o salto de línea (ej. 999888777, 911222333) o sube tus contactos exportados."
-                    minRows={2}
-                    size="sm"
-                    variant="bordered"
-                    radius="lg"
-                    value={waIgnoredPhonesText}
-                    onValueChange={setWaIgnoredPhonesText}
-                  />
-
-                  <Button
-                    size="sm"
-                    color="primary"
-                    radius="full"
-                    className="self-end font-bold px-5"
-                    isLoading={savingWa}
-                    onPress={handleSaveIgnoredPhones}
-                  >
-                    Guardar exclusiones
-                  </Button>
-                </div>
-              </CardBody>
-            </Card>
-          </div>
-        )}
-      </div>
-
-      {/* CONVERSACIONES Y ENLACES GENERADOS (Maestro-Detalle simétrico) */}
-      <div
-        id={`${baseId}-panel-conversations`}
-        role="tabpanel"
-        aria-labelledby={`${baseId}-tab-conversations`}
-        hidden={activeTab !== "conversations"}
-      >
-        {activeTab === "conversations" && (
-          <div className="grid grid-cols-1 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] xl:grid-cols-[27rem_minmax(0,1fr)] gap-4 items-start">
-            <Card className="border border-default-200/80 shadow-soft rounded-3xl">
-              <CardBody className="p-4 flex flex-col gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-sm font-bold text-foreground truncate">
-                    Conversaciones recientes ({conversations.length})
-                  </h2>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="flat"
-                      radius="full"
-                      className="text-xs font-semibold"
-                      startContent={<Icon icon="lucide:shield-ban" width={13} />}
-                      onPress={() => setIsBlockedModalOpen(true)}
-                    >
-                      Bloqueados
-                    </Button>
-                    <Button
-                      size="sm"
-                    variant="light"
-                    radius="full"
-                    isLoading={loadingConversations}
-                    onPress={async () => {
-                      setLoadingConversations(true);
-                      try {
-                        const list = await listAssistantConversations();
-                        setConversations(list);
-                      } finally {
-                        setLoadingConversations(false);
-                      }
-                    }}
-                  >
-                    Actualizar
-                  </Button>
-                  </div>
-                </div>
-
-                {conversations.length === 0 ? (
-                  <p className="text-xs text-default-500 py-8 text-center">
-                    Aún no hay conversaciones registradas. Prueba el simulador
-                    en la pestaña Entrenamiento.
-                  </p>
-                ) : (
-                  <div className="flex flex-col gap-2 max-h-[560px] overflow-y-auto">
-                    {conversations.map((conv) => {
-                      const isSel = selectedConversation?.id === conv.id;
-                      return (
-                        <button
-                          key={conv.id}
-                          type="button"
-                          aria-pressed={isSel}
-                          onClick={() => {
-                            handleSelectConversation(conv.id);
-                            if (
-                              typeof window !== "undefined" &&
-                              window.innerWidth < 1024
-                            ) {
-                              setIsMobileConvOpen(true);
-                            }
-                          }}
-                          className={`text-left rounded-2xl p-3.5 border transition-all cursor-pointer ${
-                            isSel
-                              ? "border-primary bg-primary/5 shadow-soft ring-1 ring-primary/30"
-                              : "border-default-200/80 bg-content1 hover:border-default-300 hover:bg-default-50/50"
-                          }`}
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-foreground truncate">
-                              {conv.client_name ||
-                                conv.client_phone ||
-                                "Cliente"}
-                            </span>
-                            <Chip
-                              size="sm"
-                              variant="flat"
-                              className="h-5 text-[11px] shrink-0"
-                              color={
-                                conv.status === "needs_musician"
-                                  ? "warning"
-                                  : conv.status === "bot_active" ||
-                                      conv.status === "link_sent"
-                                    ? "success"
-                                    : "default"
-                              }
-                            >
-                              {conv.status === "needs_musician"
-                                ? "Requiere atención"
-                                : conv.status === "paused_by_musician"
-                                  ? pausedUntilLabel(conv)
-                                    ? `Pausado · ${pausedUntilLabel(conv)}`
-                                    : "Pausado por ti"
-                                  : conv.status === "ignored_personal"
-                                    ? "Ignorado"
-                                    : conv.status === "link_sent"
-                                      ? "Link enviado"
-                                      : "IA Activa"}
-                            </Chip>
-                          </div>
-                          <p className="text-[11px] text-default-500 mt-1 truncate">
-                            {conv.channel === "whatsapp"
-                              ? "WhatsApp"
-                              : "Simulador"}{" "}
-                            · {conv.profile_stage_name || "Perfil"}
-                          </p>
-                          {conv.last_booking_link_url && (
-                            <p className="text-[11px] font-semibold text-success mt-1">
-                              ✓ Link de contrato generado
-                            </p>
-                          )}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </CardBody>
-            </Card>
-
-            {/* Panel derecho (Desktop) */}
-            <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]">
-              {!selectedConversation ? (
-                <Card className="border border-dashed border-default-300/80 bg-content1/80 shadow-soft rounded-3xl">
-                  <CardBody className="flex flex-col items-center justify-center gap-4 px-8 py-16 text-center">
-                    <div className="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-text">
-                      <Icon
-                        icon="material-symbols:forum-outline"
-                        width={28}
-                        aria-hidden="true"
-                      />
-                    </div>
-                    <div className="space-y-1.5 max-w-sm">
-                      <h3 className="text-base font-bold text-foreground">
-                        Selecciona una conversación para ver el detalle
-                      </h3>
-                      <p className="text-xs sm:text-sm text-default-500 leading-relaxed">
-                        Haz clic en cualquier chat de la lista para revisar los datos extraídos, el enlace enviado y responder directamente por WhatsApp.
-                      </p>
-                    </div>
-                    <Button
-                      color="primary"
-                      variant="flat"
-                      radius="full"
-                      className="font-semibold px-5"
-                      onPress={() => setActiveTab("training")}
-                    >
-                      Probar en el simulador
-                    </Button>
-                  </CardBody>
-                </Card>
-              ) : (
-                <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
-                  <CardBody className="p-6 flex flex-col gap-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-default-200/70 pb-3">
-                      <div>
-                        <h3 className="text-base font-bold text-foreground">
-                          {selectedConversation.client_name ||
-                            selectedConversation.client_phone ||
-                            "Cliente"}
-                        </h3>
-                        <p className="text-xs text-default-500">
-                          {selectedConversation.client_phone
-                            ? `${selectedConversation.client_phone} · `
-                            : ""}
-                          Perfil:{" "}
-                          <strong>
-                            {selectedConversation.profile_stage_name ||
-                              activeProfileName}
-                          </strong>
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        {selectedConversation.client_phone && (
-                          <Button
-                            as="a"
-                            href={`https://wa.me/${selectedConversation.client_phone.replace(/\D/g, "")}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            size="sm"
-                            color="success"
-                            variant="flat"
-                            radius="full"
-                            className="font-semibold"
-                            startContent={
-                              <Icon icon="ic:baseline-whatsapp" width={16} />
-                            }
-                          >
-                            WhatsApp
-                          </Button>
-                        )}
-                        {selectedConversation.channel === "whatsapp" &&
-                          selectedConversation.client_phone && (
-                            <Button
-                              size="sm"
-                              color="danger"
-                              variant="flat"
-                              radius="full"
-                              className="font-semibold"
-                              isLoading={
-                                blockingContactId === selectedConversation.id
-                              }
-                              startContent={
-                                blockingContactId !== selectedConversation.id ? (
-                                  <Icon icon="lucide:user-x" width={14} />
-                                ) : undefined
-                              }
-                              onPress={() =>
-                                void handleBlockContact(selectedConversation)
-                              }
-                            >
-                              No responder a este número
-                            </Button>
-                          )}
-                        <Button
-                          size="sm"
-                          color={
-                            selectedConversation.status === "bot_active" ||
-                            selectedConversation.status === "link_sent"
-                              ? "warning"
-                              : "success"
-                          }
-                          variant="bordered"
-                          radius="full"
-                          className="font-semibold"
-                          onPress={() =>
-                            void handleToggleConvStatus(selectedConversation)
-                          }
-                        >
-                          {selectedConversation.status === "bot_active" ||
-                          selectedConversation.status === "link_sent"
-                            ? "Pausar IA"
-                            : "Reactivar IA"}
-                        </Button>
-                      </div>
-                    </div>
-
-                    {selectedConversation.status === "paused_by_musician" &&
-                      pausedUntilLabel(selectedConversation) && (
-                        <div className="rounded-2xl bg-default-100 border border-default-200 p-3 text-xs text-default-700">
-                          Escribiste en este chat: la IA está en pausa y{" "}
-                          {pausedUntilLabel(selectedConversation)}. Si quieres que responda
-                          antes, pulsa «Reactivar IA».
-                        </div>
-                      )}
-
-                    {selectedConversation.escalation_reason && (
-                      <div className="rounded-2xl bg-warning/15 border border-warning/30 p-3 text-xs text-warning-text">
-                        <strong>Motivo de aviso:</strong>{" "}
-                        {selectedConversation.escalation_reason}
-                      </div>
-                    )}
-
-                    {/* Resumen de datos extraídos */}
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 bg-default-50/60 rounded-2xl p-3.5 border border-default-200/80 text-xs">
-                      <div>
-                        <span className="text-default-500 block">Fecha:</span>
-                        <strong>
-                          {String(
-                            selectedConversation.extracted_data?.event_date ||
-                              "Por definir",
-                          )}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-default-500 block">Hora:</span>
-                        <strong>
-                          {String(
-                            selectedConversation.extracted_data?.start_time ||
-                              "Por definir",
-                          )}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-default-500 block">Evento:</span>
-                        <strong>
-                          {String(
-                            selectedConversation.extracted_data?.event_type ||
-                              "Por definir",
-                          )}
-                        </strong>
-                      </div>
-                      <div className="col-span-2">
-                        <span className="text-default-500 block">
-                          Dirección:
-                        </span>
-                        <strong>
-                          {String(
-                            selectedConversation.extracted_data
-                              ?.location_address || "Por definir",
-                          )}
-                        </strong>
-                      </div>
-                      <div>
-                        <span className="text-default-500 block">
-                          Cotización:
-                        </span>
-                        <strong className="text-primary-text tabular-nums">
-                          {selectedConversation.extracted_data?.calculated_price
-                            ? formatCurrency(
-                                Number(
-                                  selectedConversation.extracted_data
-                                    .calculated_price,
-                                ),
-                              )
-                            : "—"}
-                        </strong>
-                      </div>
-                    </div>
-
-                    {selectedConversation.last_booking_link_url && (
-                      <div className="flex items-center justify-between gap-2 rounded-2xl bg-success/10 border border-success/30 p-3">
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-success-text">
-                            Enlace de contrato pre-llenado enviado al cliente
-                          </p>
-                          <p className="text-xs truncate text-default-600">
-                            {selectedConversation.last_booking_link_url}
-                          </p>
-                        </div>
-                        <Button
-                          size="sm"
-                          color="success"
-                          variant="flat"
-                          radius="full"
-                          className="font-semibold shrink-0"
-                          as="a"
-                          href={selectedConversation.last_booking_link_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          Ver contrato
-                        </Button>
-                      </div>
-                    )}
-
-                    <div className="flex flex-col gap-2 max-h-[320px] overflow-y-auto p-3.5 rounded-2xl bg-default-50/60 border border-default-200/80">
-                      {selectedConversation.messages.map((m) => (
-                        <div
-                          key={m.id}
-                          className={`rounded-2xl px-3.5 py-2 text-xs max-w-[85%] whitespace-pre-line ${
-                            m.sender === "client"
-                              ? "self-start bg-content1 border border-default-200 text-foreground"
-                              : m.sender === "musician"
-                                ? "self-end bg-primary text-primary-foreground"
-                                : "self-end bg-emerald-600 text-white"
-                          }`}
-                        >
-                          {m.sender === "musician" && (
-                            <span className="block text-[10px] font-bold opacity-85 mb-0.5">
-                              Tú (manual)
-                            </span>
-                          )}
-                          {m.text}
-                        </div>
-                      ))}
-                    </div>
-
-                    {/* Respuesta directa del músico */}
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void handleSendManualReply(selectedConversation);
-                      }}
-                      className="flex items-center gap-2 pt-2 border-t border-default-200/70"
-                    >
-                      <Input
-                        aria-label="Responder directamente al cliente"
-                        placeholder={
-                          selectedConversation.channel === "whatsapp"
-                            ? "Responder directo por WhatsApp (pausa la IA)..."
-                            : "Agregar nota / respuesta manual..."
-                        }
-                        value={manualReply}
-                        onValueChange={setManualReply}
-                        variant="bordered"
-                        radius="full"
-                        size="sm"
-                        isDisabled={sendingManualReply}
-                      />
-                      <Button
-                        type="submit"
-                        color="primary"
-                        radius="full"
-                        size="sm"
-                        className="font-bold px-4 shrink-0"
-                        isLoading={sendingManualReply}
-                        isDisabled={!manualReply.trim()}
-                      >
-                        Enviar
-                      </Button>
-                    </form>
-                  </CardBody>
-                </Card>
-              )}
-            </div>
-
-            {/* Bottom Sheet (Mobile) para detalle de conversación (paridad total con Desktop) */}
-            <Modal
-              closeButton={<ModalCloseButton aria-label="Cerrar chat" />}
-              isOpen={isMobileConvOpen && Boolean(selectedConversation)}
-              onOpenChange={setIsMobileConvOpen}
-              size="2xl"
-              scrollBehavior="inside"
-              placement="bottom"
-              backdrop="blur"
-            >
-              <ModalContent>
-                <ModalBody className="p-4 sm:p-5 flex flex-col gap-3.5">
-                  {selectedConversation && (
-                    <>
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-default-200/70 pb-3 pr-8">
-                        <div className="min-w-0">
-                          <h3 className="text-base font-bold text-foreground truncate">
-                            {selectedConversation.client_name ||
-                              selectedConversation.client_phone ||
-                              "Cliente"}
-                          </h3>
-                          <p className="text-xs text-default-500 truncate">
-                            {selectedConversation.client_phone
-                              ? `${selectedConversation.client_phone} · `
-                              : ""}
-                            {selectedConversation.profile_stage_name ||
-                              activeProfileName}
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {selectedConversation.client_phone && (
-                            <Button
-                              as="a"
-                              href={`https://wa.me/${selectedConversation.client_phone.replace(/\D/g, "")}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              size="sm"
-                              color="success"
-                              variant="flat"
-                              radius="full"
-                              className="font-semibold"
-                              startContent={
-                                <Icon icon="ic:baseline-whatsapp" width={15} />
-                              }
-                            >
-                              WhatsApp
-                            </Button>
-                          )}
-                          {selectedConversation.channel === "whatsapp" &&
-                            selectedConversation.client_phone && (
-                              <Button
-                                size="sm"
-                                color="danger"
-                                variant="flat"
-                                radius="full"
-                                className="font-semibold"
-                                isLoading={
-                                  blockingContactId === selectedConversation.id
-                                }
-                                startContent={
-                                  blockingContactId !==
-                                  selectedConversation.id ? (
-                                    <Icon icon="lucide:user-x" width={14} />
-                                  ) : undefined
-                                }
-                                onPress={() =>
-                                  void handleBlockContact(selectedConversation)
-                                }
-                              >
-                                Excluir
-                              </Button>
-                            )}
-                          <Button
-                            size="sm"
-                            color={
-                              selectedConversation.status === "bot_active" ||
-                              selectedConversation.status === "link_sent"
-                                ? "warning"
-                                : "success"
-                            }
-                            variant="bordered"
-                            radius="full"
-                            className="font-semibold"
-                            onPress={() =>
-                              void handleToggleConvStatus(selectedConversation)
-                            }
-                          >
-                            {selectedConversation.status === "bot_active" ||
-                            selectedConversation.status === "link_sent"
-                              ? "Pausar IA"
-                              : "Reactivar IA"}
-                          </Button>
-                        </div>
-                      </div>
-
-                      {selectedConversation.status === "paused_by_musician" &&
-                        pausedUntilLabel(selectedConversation) && (
-                          <div className="rounded-2xl bg-default-100 border border-default-200 p-3 text-xs text-default-700">
-                            Escribiste en este chat: la IA está en pausa y{" "}
-                            {pausedUntilLabel(selectedConversation)}. Si quieres que responda
-                            antes, pulsa «Reactivar IA».
-                          </div>
-                        )}
-
-                      {selectedConversation.escalation_reason && (
-                        <div className="rounded-2xl bg-warning/15 border border-warning/30 p-3 text-xs text-warning-text">
-                          <strong>Motivo de aviso:</strong>{" "}
-                          {selectedConversation.escalation_reason}
-                        </div>
-                      )}
-
-                      {/* Resumen de datos extraídos */}
-                      <div className="grid grid-cols-2 gap-2.5 bg-default-50/60 rounded-2xl p-3 border border-default-200/80 text-xs">
-                        <div>
-                          <span className="text-default-500 block">Fecha:</span>
-                          <strong>
-                            {String(
-                              selectedConversation.extracted_data?.event_date ||
-                                "Por definir",
-                            )}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-default-500 block">Hora:</span>
-                          <strong>
-                            {String(
-                              selectedConversation.extracted_data?.start_time ||
-                                "Por definir",
-                            )}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-default-500 block">Evento:</span>
-                          <strong>
-                            {String(
-                              selectedConversation.extracted_data?.event_type ||
-                                "Por definir",
-                            )}
-                          </strong>
-                        </div>
-                        <div>
-                          <span className="text-default-500 block">
-                            Cotización:
-                          </span>
-                          <strong className="text-primary-text tabular-nums">
-                            {selectedConversation.extracted_data?.calculated_price
-                              ? formatCurrency(
-                                  Number(
-                                    selectedConversation.extracted_data
-                                      .calculated_price,
-                                  ),
-                                )
-                              : "—"}
-                          </strong>
-                        </div>
-                        <div className="col-span-2">
-                          <span className="text-default-500 block">
-                            Dirección:
-                          </span>
-                          <strong>
-                            {String(
-                              selectedConversation.extracted_data
-                                ?.location_address || "Por definir",
-                            )}
-                          </strong>
-                        </div>
-                      </div>
-
-                      {selectedConversation.last_booking_link_url && (
-                        <div className="flex items-center justify-between gap-2 rounded-2xl bg-success/10 border border-success/30 p-3">
-                          <div className="min-w-0">
-                            <p className="text-xs font-bold text-success-text">
-                              Enlace de contrato enviado
-                            </p>
-                            <p className="text-xs truncate text-default-600">
-                              {selectedConversation.last_booking_link_url}
-                            </p>
-                          </div>
-                          <Button
-                            size="sm"
-                            color="success"
-                            variant="flat"
-                            radius="full"
-                            className="font-semibold shrink-0"
-                            as="a"
-                            href={selectedConversation.last_booking_link_url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            Ver contrato
-                          </Button>
-                        </div>
-                      )}
-
-                      <div className="flex flex-col gap-2 max-h-[38vh] overflow-y-auto overscroll-contain p-3 rounded-2xl bg-default-50/60 border border-default-200/80">
-                        {selectedConversation.messages.map((m) => (
-                          <div
-                            key={m.id}
-                            className={`rounded-2xl px-3 py-2 text-xs max-w-[88%] whitespace-pre-line ${
-                              m.sender === "client"
-                                ? "self-start bg-content1 border border-default-200 text-foreground"
-                                : m.sender === "musician"
-                                  ? "self-end bg-primary text-primary-foreground"
-                                  : "self-end bg-emerald-600 text-white"
-                            }`}
-                          >
-                            {m.sender === "musician" && (
-                              <span className="block text-[10px] font-bold opacity-85 mb-0.5">
-                                Tú (manual)
-                              </span>
-                            )}
-                            {m.text}
-                          </div>
-                        ))}
-                      </div>
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          void handleSendManualReply(selectedConversation);
-                        }}
-                        className="flex items-center gap-2 pt-1"
-                      >
-                        <Input
-                          aria-label="Responder al cliente"
-                          placeholder={
-                            selectedConversation.channel === "whatsapp"
-                              ? "Responder por WhatsApp (pausa IA)..."
-                              : "Escribe tu respuesta..."
-                          }
-                          value={manualReply}
-                          onValueChange={setManualReply}
-                          variant="bordered"
-                          radius="full"
-                          size="sm"
-                          isDisabled={sendingManualReply}
-                        />
-                        <Button
-                          type="submit"
-                          color="primary"
-                          radius="full"
-                          size="sm"
-                          className="font-bold px-4 shrink-0"
-                          isLoading={sendingManualReply}
-                          isDisabled={!manualReply.trim()}
-                        >
-                          Enviar
-                        </Button>
-                      </form>
-                    </>
-                  )}
-                </ModalBody>
-              </ModalContent>
-            </Modal>
-          </div>
-        )}
-      </div>
+      <ExitDialog
+        isOpen={pendingHref !== null}
+        saving={exitSaving}
+        onStay={cancelExit}
+        onLeave={leave}
+        onSave={() => void saveAndLeave()}
+      />
     </div>
+  );
+}
+
+function ExitDialog({
+  isOpen,
+  saving,
+  onStay,
+  onLeave,
+  onSave,
+}: {
+  isOpen: boolean;
+  saving: boolean;
+  onStay: () => void;
+  onLeave: () => void;
+  onSave: () => void;
+}) {
+  return (
+    <Modal
+      isOpen={isOpen}
+      onClose={onStay}
+      placement="center"
+      closeButton={<ModalCloseButton aria-label="Seguir editando" />}
+    >
+      <ModalContent>
+        <ModalHeader className="pr-14">Tienes cambios sin guardar</ModalHeader>
+        <ModalBody>
+          <p className="text-sm text-default-600">
+            Tu asistente todavía no usa lo que cambiaste en «Entrenar la IA».
+          </p>
+        </ModalBody>
+        <ModalFooter className="flex-col sm:flex-row">
+          <Button
+            variant="light"
+            className="min-h-11"
+            isDisabled={saving}
+            onPress={onLeave}
+          >
+            Salir sin guardar
+          </Button>
+          <Button
+            color="primary"
+            className="min-h-11 font-semibold"
+            isLoading={saving}
+            onPress={onSave}
+          >
+            Guardar y salir
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }

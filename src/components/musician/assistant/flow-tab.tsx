@@ -1,53 +1,29 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Input, Switch, addToast } from "@heroui/react";
+import { Button, Input } from "@heroui/react";
 import { Icon } from "@iconify/react";
-import {
-  saveAssistantConfigChange,
-  type AssistantEscalationRules,
-  type MusicianAssistantConfigOut,
-  type MusicianWhatsAppChannelOut,
-  type MusicianWhatsAppChannelUpdate,
+import type {
+  AssistantEscalationRules,
+  MusicianWhatsAppChannelOut,
+  MusicianWhatsAppChannelUpdate,
 } from "@/lib/assistant";
-import { SectionCard, errorText, type AssistantTabKey } from "./shared";
+import { SettingSwitch } from "./pricing-section";
+import { FoldedCard, SectionCard, type AssistantTabKey } from "./shared";
+import { MAX_GUESTS, MIN_GUESTS, type TrainingDraft } from "./training-draft";
 
-export const DEFAULT_ESCALATION_RULES: AssistantEscalationRules = {
-  big_event_on: false,
-  big_event_guests: 100,
-  special_date_on: false,
-  unknown_question_on: true,
-};
-
-const MIN_GUESTS = 10;
-const MAX_GUESTS = 5000;
-
-type ProtectionKey =
-  | "is_active"
-  | "ignore_ensemble_members"
-  | "ignore_personal_chats"
-  | "auto_pause_on_human_reply";
+type ProtectionKey = "is_active" | "auto_pause_on_human_reply";
 
 const PROTECTIONS: { key: ProtectionKey; title: string; hint: string }[] = [
   {
     key: "is_active",
     title: "Responder automáticamente en WhatsApp",
-    hint: "Puedes apagarlo temporalmente cuando quieras.",
-  },
-  {
-    key: "ignore_ensemble_members",
-    title: "Ignorar a los integrantes de mi agrupación",
-    hint: "Nunca responde a los números de tu sección Integrantes.",
-  },
-  {
-    key: "ignore_personal_chats",
-    title: "Filtro de chats personales o familiares",
-    hint: "Solo interviene si el mensaje consulta por eventos, precios, fechas o presentaciones.",
+    hint: "Puedes apagarlo un rato cuando quieras.",
   },
   {
     key: "auto_pause_on_human_reply",
     title: "Pausar cuando yo escribo desde mi celular",
-    hint: "Si intervienes en un chat, el asistente se silencia ahí.",
+    hint: "Si escribes en un chat, la IA calla ahí y vuelve sola a los 10 minutos.",
   },
 ];
 
@@ -100,40 +76,29 @@ function Step({
 }
 
 export default function AssistantFlowTab({
-  config,
-  profileId,
+  draft,
+  onChange,
   channel,
   onChannelChange,
-  onConfigSaved,
   onGoTo,
 }: {
-  config: MusicianAssistantConfigOut | null;
-  profileId: string | null;
+  draft: TrainingDraft;
+  onChange: (patch: Partial<TrainingDraft>) => void;
   channel: MusicianWhatsAppChannelOut | null;
-  /** Guarda un ajuste del canal de WhatsApp (el mismo dato y endpoint de la pestaña de WhatsApp). */
+  /** Ajustes del canal de WhatsApp: son los mismos de la pestaña WhatsApp y se aplican al instante. */
   onChannelChange: (patch: MusicianWhatsAppChannelUpdate) => Promise<void>;
-  onConfigSaved: (config: MusicianAssistantConfigOut) => void;
   onGoTo: (tab: AssistantTabKey) => void;
 }) {
-  const saved = config?.escalation_rules ?? DEFAULT_ESCALATION_RULES;
-  const [rules, setRules] = useState<AssistantEscalationRules>(saved);
-  const [guestsText, setGuestsText] = useState(String(saved.big_event_guests));
-  const [saving, setSaving] = useState(false);
   const [busyKey, setBusyKey] = useState<ProtectionKey | null>(null);
+  const rules = draft.escalation_rules;
+  const setRules = (patch: Partial<AssistantEscalationRules>) =>
+    onChange({ escalation_rules: { ...rules, ...patch } });
 
-  const guests = /^\d+$/.test(guestsText.trim()) ? Number(guestsText) : NaN;
+  const guests = Number(draft.big_event_guests);
   const guestsValid =
-    Number.isInteger(guests) && guests >= MIN_GUESTS && guests <= MAX_GUESTS;
-  const draft: AssistantEscalationRules = {
-    ...rules,
-    big_event_guests: guestsValid ? guests : rules.big_event_guests,
-  };
-  const dirty =
-    draft.big_event_on !== saved.big_event_on ||
-    draft.big_event_guests !== saved.big_event_guests ||
-    draft.special_date_on !== saved.special_date_on ||
-    draft.unknown_question_on !== saved.unknown_question_on;
-  const canSave = !!config && dirty && guestsValid;
+    /^\d+$/.test(draft.big_event_guests.trim()) &&
+    guests >= MIN_GUESTS &&
+    guests <= MAX_GUESTS;
 
   const toggleProtection = async (key: ProtectionKey, value: boolean) => {
     setBusyKey(key);
@@ -144,41 +109,102 @@ export default function AssistantFlowTab({
     }
   };
 
-  const saveRules = async () => {
-    if (!config || !canSave) return;
-    setSaving(true);
-    try {
-      const updated = await saveAssistantConfigChange(
-        config,
-        { escalation_rules: draft },
-        profileId,
-      );
-      onConfigSaved(updated);
-      const next = updated.escalation_rules ?? draft;
-      setRules(next);
-      setGuestsText(String(next.big_event_guests));
-      addToast({
-        title: "Avisos guardados",
-        description: "El asistente ya se detiene en estos casos.",
-        color: "success",
-      });
-    } catch (err: unknown) {
-      addToast({
-        title: "No se pudieron guardar los avisos",
-        description: errorText(err, "Intenta nuevamente."),
-        color: "danger",
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
-
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <SectionCard
-        title="Cómo atiende tu asistente"
+        title="Cuándo te pasa la conversación"
+        icon="lucide:bell-ring"
+        subtitle="En estos casos tu asistente avisa al cliente que tú responderás, te notifica y no escribe más en ese chat hasta que lo reactives."
+      >
+        <SettingSwitch
+          title="Evento fuera de tus zonas de cobertura"
+          hint="Siempre te avisa; no se puede desactivar."
+          selected
+          disabled
+        />
+        <div className="flex flex-col gap-2">
+          <SettingSwitch
+            title="Evento grande"
+            hint="Si piden para más invitados que este número, te lo pasa a ti."
+            selected={rules.big_event_on}
+            onChange={(big_event_on) => setRules({ big_event_on })}
+          />
+          <div className="flex items-start gap-2 pl-[52px]">
+            <Input
+              type="number"
+              inputMode="numeric"
+              variant="bordered"
+              className="max-w-[140px]"
+              classNames={{ inputWrapper: "min-h-11" }}
+              aria-label="Número de invitados que activa el aviso"
+              min={MIN_GUESTS}
+              max={MAX_GUESTS}
+              isDisabled={!rules.big_event_on}
+              value={draft.big_event_guests}
+              onValueChange={(big_event_guests) =>
+                onChange({ big_event_guests })
+              }
+              isInvalid={rules.big_event_on && !guestsValid}
+              errorMessage={`Entre ${MIN_GUESTS} y ${MAX_GUESTS}`}
+            />
+            <span className="pt-3 text-xs text-default-500">invitados</span>
+          </div>
+        </div>
+        <SettingSwitch
+          title="Fecha especial"
+          hint="Fechas como Navidad o el Día de la Madre pasan a ti antes de cotizar."
+          selected={rules.special_date_on}
+          onChange={(special_date_on) => setRules({ special_date_on })}
+        />
+        <SettingSwitch
+          title="Si piden algo que no sé"
+          hint="Te lo deja en «Pendientes» para que lo respondas una sola vez."
+          selected={rules.unknown_question_on}
+          onChange={(unknown_question_on) => setRules({ unknown_question_on })}
+        />
+      </SectionCard>
+
+      <SectionCard
+        title="A quién atiende"
+        icon="lucide:shield-check"
+        subtitle="Responde a todos los que te escriben, menos a los números que bloquees. Estos ajustes se aplican al instante."
+        action={
+          <Button
+            variant="flat"
+            className="min-h-11"
+            onPress={() => onGoTo("whatsapp")}
+            startContent={<Icon icon="lucide:shield-ban" width={16} />}
+          >
+            Números bloqueados
+            {channel?.ignored_phones?.length
+              ? ` (${channel.ignored_phones.length})`
+              : ""}
+          </Button>
+        }
+      >
+        {channel ? (
+          PROTECTIONS.map((p) => (
+            <SettingSwitch
+              key={p.key}
+              title={p.title}
+              hint={p.hint}
+              selected={channel[p.key]}
+              disabled={busyKey !== null}
+              onChange={(value) => void toggleProtection(p.key, value)}
+            />
+          ))
+        ) : (
+          <p className="text-sm text-default-500">
+            No se pudieron cargar los ajustes de WhatsApp. Ábrelos en la pestaña
+            WhatsApp para reintentar.
+          </p>
+        )}
+      </SectionCard>
+
+      <FoldedCard
+        title="Así atiende paso a paso"
         icon="material-symbols:support-agent"
-        subtitle="Este recorrido es el mismo para todos los músicos. Tú decides en qué puntos se detiene y te llama."
+        summary="El recorrido de cada conversación, desde el primer mensaje hasta el enlace de pago."
       >
         <ol>
           <Step
@@ -186,55 +212,21 @@ export default function AssistantFlowTab({
             title="El cliente escribe primero"
             description="El asistente nunca abre una conversación ni usa plantillas: solo responde."
           />
-
           <Step
             index={2}
-            title="¿Es un chat que debo atender?"
-            description="Descarta a tu familia, a tus integrantes y a los chats donde ya intervienes tú."
-          >
-            {channel ? (
-              <>
-                {PROTECTIONS.map((p) => (
-                  <Switch
-                    key={p.key}
-                    isSelected={channel[p.key]}
-                    isDisabled={busyKey !== null}
-                    onValueChange={(v) => void toggleProtection(p.key, v)}
-                    size="sm"
-                  >
-                    <div className="flex flex-col">
-                      <span className="text-xs font-bold">{p.title}</span>
-                      <span className="text-[11px] text-default-500">
-                        {p.hint}
-                      </span>
-                    </div>
-                  </Switch>
-                ))}
-                <p className="text-xs text-default-500">
-                  Son los mismos ajustes de la pestaña de WhatsApp y se aplican
-                  al instante.
-                </p>
-              </>
-            ) : (
-              <p className="text-xs text-default-500">
-                No se pudieron cargar los ajustes de WhatsApp. Recarga la página
-                para verlos.
-              </p>
-            )}
-          </Step>
-
+            title="Revisa si debe atender el chat"
+            description="Omite tus números bloqueados y los chats donde ya intervienes tú."
+          />
           <Step
             index={3}
             title="Entiende el pedido"
             description="Saca fecha, hora, lugar, tipo de evento y datos del cliente de lo que escribe o dicta."
           />
-
           <Step
             index={4}
             title="Revisa tu agenda"
             description="Cruza tu agenda de Chivapp y Google Calendar. Si ese horario está ocupado, propone otro."
           />
-
           <Step
             index={5}
             title="Cotiza con tus reglas"
@@ -242,120 +234,31 @@ export default function AssistantFlowTab({
           >
             <div>
               <Button
-                size="sm"
                 variant="flat"
+                className="min-h-11"
                 onPress={() => onGoTo("training")}
                 endContent={
                   <Icon icon="material-symbols:arrow-forward" width={16} />
                 }
               >
-                Editar precios y reglas
+                Editar precios
               </Button>
             </div>
           </Step>
-
           <Step
             index={6}
             title="Crea tu enlace de pago"
             description="Cuando tiene los datos y el horario está libre, genera el enlace con todo precargado."
           />
-
           <Step
             index={7}
             title="Te avisa cuando hace falta"
-            description="Estos son los casos en que el asistente se detiene y te pasa la conversación."
+            description="Se detiene en los casos que elegiste arriba y te pasa la conversación."
             last
             highlight
-          >
-            <Switch isSelected isDisabled size="sm">
-              <div className="flex flex-col">
-                <span className="text-xs font-bold">
-                  Evento fuera de tus zonas de cobertura
-                </span>
-                <span className="text-[11px] text-default-500">
-                  Siempre te avisa; no se puede desactivar.
-                </span>
-              </div>
-            </Switch>
-
-            <div className="flex flex-col gap-2">
-              <Switch
-                isSelected={rules.big_event_on}
-                onValueChange={(v) => setRules((r) => ({ ...r, big_event_on: v }))}
-                size="sm"
-              >
-                <div className="flex flex-col">
-                  <span className="text-xs font-bold">Evento grande</span>
-                  <span className="text-[11px] text-default-500">
-                    Si piden más de este número de invitados, te lo pasa a ti.
-                  </span>
-                </div>
-              </Switch>
-              <div className="flex items-center gap-2 pl-[52px]">
-                <Input
-                  type="number"
-                  size="sm"
-                  variant="bordered"
-                  className="max-w-[120px]"
-                  aria-label="Número de invitados que activa el aviso"
-                  min={MIN_GUESTS}
-                  max={MAX_GUESTS}
-                  isDisabled={!rules.big_event_on}
-                  value={guestsText}
-                  onValueChange={setGuestsText}
-                  isInvalid={rules.big_event_on && !guestsValid}
-                  errorMessage={`Entre ${MIN_GUESTS} y ${MAX_GUESTS}`}
-                />
-                <span className="text-xs text-default-500">invitados</span>
-              </div>
-            </div>
-
-            <Switch
-              isSelected={rules.special_date_on}
-              onValueChange={(v) =>
-                setRules((r) => ({ ...r, special_date_on: v }))
-              }
-              size="sm"
-            >
-              <div className="flex flex-col">
-                <span className="text-xs font-bold">Fecha especial</span>
-                <span className="text-[11px] text-default-500">
-                  Fechas como Navidad o el Día de la Madre pasan a ti antes de cotizar.
-                </span>
-              </div>
-            </Switch>
-
-            <Switch
-              isSelected={rules.unknown_question_on}
-              onValueChange={(v) =>
-                setRules((r) => ({ ...r, unknown_question_on: v }))
-              }
-              size="sm"
-            >
-              <div className="flex flex-col">
-                <span className="text-xs font-bold">
-                  Si piden algo que no sé
-                </span>
-                <span className="text-[11px] text-default-500">
-                  Te lo deja en «Pendientes» para que lo respondas una vez.
-                </span>
-              </div>
-            </Switch>
-
-            <div className="flex justify-end">
-              <Button
-                color="primary"
-                size="sm"
-                isLoading={saving}
-                isDisabled={!canSave}
-                onPress={() => void saveRules()}
-              >
-                Guardar avisos
-              </Button>
-            </div>
-          </Step>
+          />
         </ol>
-      </SectionCard>
+      </FoldedCard>
     </div>
   );
 }

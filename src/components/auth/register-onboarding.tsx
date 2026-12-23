@@ -53,7 +53,7 @@ const ROLE_OPTIONS: Array<{
     {
         role: "contractor",
         title: "Busco músicos para mi evento",
-        subtitle: "Cotiza bandas, mariachis, DJs y solistas verificados con contrato digital y pago protegido.",
+        subtitle: "Cotiza bandas, mariachis, DJs y solistas con contrato digital y pago protegido.",
         badge: "Contratante",
         icon: "material-symbols:celebration-outline",
         highlights: ["Cotizaciones rápidas", "Pago protegido", "Contrato digital"],
@@ -64,7 +64,7 @@ const ROLE_OPTIONS: Array<{
         subtitle: "Publica tu perfil profesional, recibe reservas seguras y automatiza cotizaciones por WhatsApp.",
         badge: "Músico / Agrupación",
         icon: "material-symbols:music-note",
-        highlights: ["Perfil verificado", "Pagos garantizados", "Asistente IA"],
+        highlights: ["Perfil público", "Pagos garantizados", "Asistente IA"],
     },
 ];
 

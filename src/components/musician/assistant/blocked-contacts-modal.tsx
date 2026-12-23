@@ -18,107 +18,68 @@ import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import type { AssistantConversationOut } from "@/lib/assistant";
 import {
   isNativeContactPickerSupported,
-  normalizeContactPhone,
   pickNativeContacts,
   type ImportedContact,
 } from "@/lib/contact-import";
+import BlockedList, {
+  MAX_BLOCKED,
+  addBlocked,
+  blockedPhone,
+  type BlockedContacts,
+} from "./blocked-list";
+import { conversationAiState } from "./conversation-status";
 
+type ModalTab = "blocked" | "recent" | "paused";
+
+/** Agenda, chats recientes y chats pausados: todo lo que alimenta la lista de números bloqueados. */
 export default function BlockedContactsModal({
   isOpen,
   onOpenChange,
-  ignoredPhones,
-  ignoredContactLabels,
+  blocked,
   importedCandidates,
   onClearImportedCandidates,
   conversations,
-  saving,
-  onSaveIgnoredContacts,
+  onSave,
   onUploadFileClick,
   onReactivateConversation,
   onBlockConversation,
+  onUnblockConversation,
 }: {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
-  ignoredPhones: string[];
-  ignoredContactLabels: Record<string, string>;
+  blocked: BlockedContacts;
   importedCandidates: ImportedContact[];
   onClearImportedCandidates: () => void;
   conversations: AssistantConversationOut[];
-  saving: boolean;
-  onSaveIgnoredContacts: (
-    nextPhones: string[],
-    nextLabels: Record<string, string>,
-  ) => Promise<void>;
+  /** Devuelve true si se guardó. */
+  onSave: (next: BlockedContacts) => Promise<boolean>;
   onUploadFileClick: () => void;
   onReactivateConversation: (conv: AssistantConversationOut) => Promise<void>;
   onBlockConversation: (conv: AssistantConversationOut) => Promise<void>;
+  onUnblockConversation: (conv: AssistantConversationOut) => Promise<void>;
 }) {
-  const [tab, setTab] = useState<"excluded" | "recent" | "spam">("excluded");
-  const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<ModalTab>("blocked");
   const [importQuery, setImportQuery] = useState("");
   const [selectedImportPhones, setSelectedImportPhones] = useState<string[]>([]);
-  const [newName, setNewName] = useState("");
-  const [newPhone, setNewPhone] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pickingNative, setPickingNative] = useState(false);
+  const [savingImport, setSavingImport] = useState(false);
 
   const nativePickerAvailable = useMemo(() => isNativeContactPickerSupported(), []);
-
-  const normalizedIgnoredSet = useMemo(
-    () => new Set(ignoredPhones.map((p) => normalizeContactPhone(p) || p)),
-    [ignoredPhones],
+  const isImportPickerMode = importedCandidates.length > 0;
+  const selectedSet = useMemo(
+    () => new Set(selectedImportPhones),
+    [selectedImportPhones],
   );
 
-  const spamConversations = useMemo(
-    () =>
-      conversations.filter((c) => {
-        const reason = (c.escalation_reason || "").toLowerCase();
-        return (
-          c.status === "paused_by_musician" &&
-          (reason.includes("anti-spam") ||
-            reason.includes("inusual") ||
-            reason.includes("excluido"))
-        );
-      }),
-    [conversations],
+  const chats = conversations.filter(
+    (c) => c.channel === "whatsapp" && Boolean(c.client_phone),
   );
-
-  const recentWhatsAppChats = useMemo(
-    () =>
-      conversations.filter(
-        (c) => c.channel === "whatsapp" && Boolean(c.client_phone),
-      ),
-    [conversations],
-  );
-
-  const filteredPhones = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return ignoredPhones;
-    return ignoredPhones.filter((p) => {
-      const label = (ignoredContactLabels[p] || "").toLowerCase();
-      return p.toLowerCase().includes(q) || label.includes(q);
-    });
-  }, [ignoredPhones, ignoredContactLabels, query]);
-
-  const filteredRecent = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return recentWhatsAppChats;
-    return recentWhatsAppChats.filter(
-      (c) =>
-        (c.client_name || "").toLowerCase().includes(q) ||
-        (c.client_phone || "").toLowerCase().includes(q),
-    );
-  }, [recentWhatsAppChats, query]);
-
-  const filteredSpam = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return spamConversations;
-    return spamConversations.filter(
-      (c) =>
-        (c.client_name || "").toLowerCase().includes(q) ||
-        (c.client_phone || "").toLowerCase().includes(q),
-    );
-  }, [spamConversations, query]);
+  // Un chat bloqueado no se «reactiva»: se desbloquea.
+  const paused = chats.filter((c) => {
+    const state = conversationAiState(c);
+    return state.canToggle && !state.active;
+  });
 
   const filteredCandidates = useMemo(() => {
     const q = importQuery.trim().toLowerCase();
@@ -129,63 +90,29 @@ export default function BlockedContactsModal({
     );
   }, [importedCandidates, importQuery]);
 
-  const selectedSet = useMemo(
-    () => new Set(selectedImportPhones),
-    [selectedImportPhones],
-  );
-
-  const isImportPickerMode = importedCandidates.length > 0;
-
-  async function handleAddSingle() {
-    const norm = normalizeContactPhone(newPhone);
-    if (!norm) return;
-    const nextPhones = ignoredPhones.includes(norm)
-      ? ignoredPhones
-      : [...ignoredPhones, norm].slice(0, 1000);
-    const nextLabels = { ...ignoredContactLabels };
-    if (newName.trim()) {
-      nextLabels[norm] = newName.trim().slice(0, 80);
+  async function saveContacts(contacts: ImportedContact[]): Promise<boolean> {
+    const next = addBlocked(blocked, contacts);
+    if (next.phones.length > MAX_BLOCKED) {
+      addToast({
+        title: `Puedes bloquear hasta ${MAX_BLOCKED} números`,
+        description: "Elige menos contactos o quita algunos de tu lista.",
+        color: "warning",
+      });
+      return false;
     }
-    await onSaveIgnoredContacts(nextPhones, nextLabels);
-    setNewName("");
-    setNewPhone("");
-  }
-
-  async function handleRemovePhone(phone: string) {
-    setBusyId(phone);
-    try {
-      const nextPhones = ignoredPhones.filter((p) => p !== phone);
-      const nextLabels = { ...ignoredContactLabels };
-      delete nextLabels[phone];
-      await onSaveIgnoredContacts(nextPhones, nextLabels);
-    } finally {
-      setBusyId(null);
-    }
+    return onSave(next);
   }
 
   async function handleNativePick() {
     setPickingNative(true);
     try {
       const picked = await pickNativeContacts();
-      if (picked.length === 0) return;
-      const mergedPhones = Array.from(
-        new Set([...ignoredPhones, ...picked.map((c) => c.phone)]),
-      ).slice(0, 1000);
-      const nextLabels = { ...ignoredContactLabels };
-      for (const c of picked) {
-        if (c.name) nextLabels[c.phone] = c.name;
-      }
-      await onSaveIgnoredContacts(mergedPhones, nextLabels);
-      addToast({
-        title: `${picked.length} contacto${picked.length === 1 ? "" : "s"} excluido${picked.length === 1 ? "" : "s"}`,
-        description: "Tu asistente ya no les responderá.",
-        color: "success",
-      });
+      if (picked.length > 0) await saveContacts(picked);
     } catch (err) {
       if ((err as Error)?.name !== "AbortError") {
         addToast({
           title: "No se pudo abrir tu agenda",
-          description: "Puedes usar el botón «Importar .vcf / .csv» como alternativa.",
+          description: "Puedes importar un archivo .vcf o .csv.",
           color: "warning",
         });
       }
@@ -202,7 +129,7 @@ export default function BlockedContactsModal({
 
   function selectAllVisibleCandidates() {
     const selectable = filteredCandidates
-      .filter((c) => !normalizedIgnoredSet.has(c.phone))
+      .filter((c) => !blocked.phones.includes(blockedPhone(c.phone)))
       .map((c) => c.phone);
     setSelectedImportPhones((prev) => Array.from(new Set([...prev, ...selectable])));
   }
@@ -211,71 +138,68 @@ export default function BlockedContactsModal({
     setSelectedImportPhones([]);
   }
 
-  async function handleConfirmImportedSelection() {
-    const chosen = importedCandidates.filter((c) => selectedSet.has(c.phone));
-    if (chosen.length === 0) {
-      onClearImportedCandidates();
-      setImportQuery("");
-      setSelectedImportPhones([]);
-      return;
-    }
-    const mergedPhones = Array.from(
-      new Set([...ignoredPhones, ...chosen.map((c) => c.phone)]),
-    ).slice(0, 1000);
-    const nextLabels = { ...ignoredContactLabels };
-    for (const c of chosen) {
-      if (c.name) nextLabels[c.phone] = c.name;
-    }
-    await onSaveIgnoredContacts(mergedPhones, nextLabels);
-    addToast({
-      title: `${chosen.length} contacto${chosen.length === 1 ? "" : "s"} excluido${chosen.length === 1 ? "" : "s"}`,
-      description: "Tu asistente omitirá estos números automáticamente.",
-      color: "success",
-    });
-    setSelectedImportPhones([]);
-    setImportQuery("");
-    onClearImportedCandidates();
-  }
-
   function handleCloseImportPicker() {
     setSelectedImportPhones([]);
     setImportQuery("");
     onClearImportedCandidates();
   }
 
+  async function handleConfirmImportedSelection() {
+    setSavingImport(true);
+    try {
+      const saved = await saveContacts(
+        importedCandidates.filter((c) => selectedSet.has(c.phone)),
+      );
+      if (saved) handleCloseImportPicker();
+    } finally {
+      setSavingImport(false);
+    }
+  }
+
+  async function run(id: string, action: () => Promise<void>) {
+    setBusyId(id);
+    try {
+      await action();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  const tabs: { key: ModalTab; label: string }[] = [
+    { key: "blocked", label: `Bloqueados (${blocked.phones.length})` },
+    { key: "recent", label: `Chats (${chats.length})` },
+    { key: "paused", label: `IA en pausa (${paused.length})` },
+  ];
+  const list = tab === "recent" ? chats : paused;
+
   return (
     <Modal
       isOpen={isOpen}
       onOpenChange={(open) => {
-        if (!open) {
-          handleCloseImportPicker();
-        }
+        if (!open) handleCloseImportPicker();
         onOpenChange(open);
       }}
-      closeButton={<ModalCloseButton aria-label="Cerrar contactos bloqueados" />}
+      closeButton={<ModalCloseButton aria-label="Cerrar números bloqueados" />}
       size="lg"
       scrollBehavior="inside"
       backdrop="blur"
     >
       <ModalContent>
-        <ModalHeader className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
+        <ModalHeader className="flex flex-col gap-1 pr-14">
+          <span className="flex items-center gap-2">
             <Icon
               icon={isImportPickerMode ? "lucide:user-check" : "lucide:shield-ban"}
               width={20}
               className={isImportPickerMode ? "text-primary" : "text-danger"}
+              aria-hidden="true"
             />
-            <span>
-              {isImportPickerMode
-                ? "Elige a quiénes NO responder"
-                : "Contactos excluidos del asistente"}
-            </span>
-          </div>
-          <p className="text-xs font-normal text-default-500">
+            {isImportPickerMode ? "Elige a quiénes bloquear" : "Números bloqueados"}
+          </span>
+          <span className="text-xs font-normal text-default-500">
             {isImportPickerMode
-              ? "Marca los contactos que deseas excluir. Los no seleccionados nunca salen de tu navegador."
-              : "Administra los contactos a los que tu IA no responde y los chats pausados."}
-          </p>
+              ? "Marca los contactos a los que tu asistente no debe responder. Los demás no salen de tu navegador."
+              : "Tu asistente responde a todos, menos a los números de esta lista."}
+          </span>
         </ModalHeader>
 
         <ModalBody className="flex flex-col gap-3">
@@ -294,7 +218,7 @@ export default function BlockedContactsModal({
                     size="sm"
                     variant="flat"
                     radius="full"
-                    className="text-xs font-semibold"
+                    className="min-h-11 font-semibold"
                     onPress={selectAllVisibleCandidates}
                   >
                     Seleccionar visibles
@@ -304,7 +228,7 @@ export default function BlockedContactsModal({
                       size="sm"
                       variant="light"
                       radius="full"
-                      className="text-xs font-semibold text-default-500"
+                      className="min-h-11 font-semibold"
                       onPress={clearSelectedCandidates}
                     >
                       Limpiar
@@ -333,7 +257,7 @@ export default function BlockedContactsModal({
               ) : (
                 <div className="flex flex-col divide-y divide-default-200/70 rounded-2xl border border-default-200/80 bg-content1 max-h-[45dvh] overflow-y-auto">
                   {filteredCandidates.slice(0, 300).map((contact) => {
-                    const alreadyExcluded = normalizedIgnoredSet.has(contact.phone);
+                    const alreadyExcluded = blocked.phones.includes(blockedPhone(contact.phone));
                     const isChecked = alreadyExcluded || selectedSet.has(contact.phone);
                     return (
                       <label
@@ -364,7 +288,7 @@ export default function BlockedContactsModal({
                         </div>
                         {alreadyExcluded ? (
                           <Chip size="sm" variant="flat" color="default" className="text-[11px] shrink-0">
-                            Ya excluido
+                            Ya bloqueado
                           </Chip>
                         ) : null}
                       </label>
@@ -385,10 +309,9 @@ export default function BlockedContactsModal({
                 <div className="flex flex-wrap items-center gap-2">
                   {nativePickerAvailable ? (
                     <Button
-                      size="sm"
                       color="primary"
                       radius="full"
-                      className="text-xs font-bold"
+                      className="min-h-11 font-semibold"
                       isLoading={pickingNative}
                       startContent={<Icon icon="lucide:contact-round" width={15} />}
                       onPress={() => void handleNativePick()}
@@ -397,11 +320,10 @@ export default function BlockedContactsModal({
                     </Button>
                   ) : null}
                   <Button
-                    size="sm"
                     variant={nativePickerAvailable ? "flat" : "solid"}
                     color={nativePickerAvailable ? "default" : "primary"}
                     radius="full"
-                    className="text-xs font-semibold"
+                    className="min-h-11 font-semibold"
                     startContent={<Icon icon="lucide:upload" width={14} />}
                     onPress={onUploadFileClick}
                   >
@@ -415,271 +337,97 @@ export default function BlockedContactsModal({
                 </p>
               </div>
 
-              {/* Selector de vista */}
-              <div className="inline-flex flex-wrap rounded-full border border-default-200 bg-default-100/70 p-1 w-fit">
-                <button
-                  type="button"
-                  onClick={() => setTab("excluded")}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                    tab === "excluded"
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-default-600 hover:text-foreground"
-                  }`}
-                >
-                  Excluidos ({ignoredPhones.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("recent")}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                    tab === "recent"
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-default-600 hover:text-foreground"
-                  }`}
-                >
-                  Chats recientes ({recentWhatsAppChats.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab("spam")}
-                  className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                    tab === "spam"
-                      ? "bg-primary text-primary-foreground shadow-xs"
-                      : "text-default-600 hover:text-foreground"
-                  }`}
-                >
-                  Anti-spam ({spamConversations.length})
-                </button>
+              <div
+                role="group"
+                aria-label="Qué ver"
+                className="grid grid-cols-3 gap-1 rounded-2xl border border-default-200 bg-default-100/70 p-1"
+              >
+                {tabs.map((t) => (
+                  <button
+                    key={t.key}
+                    type="button"
+                    aria-pressed={tab === t.key}
+                    onClick={() => setTab(t.key)}
+                    className={`min-h-11 cursor-pointer rounded-xl px-2 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-focus ${
+                      tab === t.key
+                        ? "bg-primary text-primary-foreground"
+                        : "text-default-700 hover:text-foreground"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                ))}
               </div>
 
-              <Input
-                size="sm"
-                variant="bordered"
-                radius="full"
-                aria-label="Buscar contacto"
-                placeholder="Buscar por nombre o número..."
-                startContent={
-                  <Icon icon="lucide:search" width={15} className="text-default-400" />
-                }
-                value={query}
-                onValueChange={setQuery}
-              />
-
-              {tab === "excluded" ? (
-                <>
-                  <div className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto] items-center gap-2">
-                    <Input
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      aria-label="Nombre del contacto (opcional)"
-                      placeholder="Nombre (opcional, ej. Mamá)"
-                      value={newName}
-                      onValueChange={setNewName}
-                    />
-                    <Input
-                      size="sm"
-                      variant="bordered"
-                      radius="lg"
-                      aria-label="Agregar número a excluir"
-                      placeholder="Número (ej. 999888777)"
-                      value={newPhone}
-                      onValueChange={setNewPhone}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          void handleAddSingle();
-                        }
-                      }}
-                    />
-                    <Button
-                      size="sm"
-                      color="primary"
-                      radius="full"
-                      className="font-semibold shrink-0"
-                      isLoading={saving}
-                      isDisabled={newPhone.replace(/\D/g, "").length < 7}
-                      onPress={() => void handleAddSingle()}
-                    >
-                      Excluir
-                    </Button>
-                  </div>
-
-                  {filteredPhones.length === 0 ? (
-                    <div className="rounded-2xl border border-dashed border-default-200 p-6 text-center text-xs text-default-500">
-                      {ignoredPhones.length === 0
-                        ? "Aún no tienes contactos excluidos. Elígelos desde tu celular, sube tu agenda o agrégalos arriba."
-                        : "Ningún contacto coincide con tu búsqueda."}
-                    </div>
-                  ) : (
-                    <div className="flex flex-col divide-y divide-default-200/70 rounded-2xl border border-default-200/80 bg-content1">
-                      {filteredPhones.map((phone) => {
-                        const label = ignoredContactLabels[phone];
-                        return (
-                          <div
-                            key={phone}
-                            className="flex items-center justify-between gap-2 px-3.5 py-2.5"
-                          >
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <Icon
-                                icon="lucide:phone-off"
-                                width={15}
-                                className="text-danger shrink-0"
-                              />
-                              <div className="min-w-0">
-                                <p className="text-sm font-semibold text-foreground truncate">
-                                  {label || phone}
-                                </p>
-                                {label ? (
-                                  <p className="text-xs text-default-500 tabular-nums">
-                                    {phone}
-                                  </p>
-                                ) : null}
-                              </div>
-                            </div>
-                            <Button
-                              size="sm"
-                              variant="light"
-                              color="danger"
-                              radius="full"
-                              className="text-xs font-semibold shrink-0"
-                              isLoading={busyId === phone}
-                              onPress={() => void handleRemovePhone(phone)}
-                            >
-                              Quitar
-                            </Button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
-              ) : tab === "recent" ? (
-                filteredRecent.length === 0 ? (
-                  <div className="rounded-2xl border border-dashed border-default-200 p-6 text-center text-xs text-default-500">
-                    Aún no hay chats recientes de WhatsApp para mostrar.
-                  </div>
-                ) : (
-                  <div className="flex flex-col divide-y divide-default-200/70 rounded-2xl border border-default-200/80 bg-content1">
-                    {filteredRecent.map((conv) => {
-                      const norm = normalizeContactPhone(conv.client_phone || "");
-                      const isExcluded = Boolean(norm && normalizedIgnoredSet.has(norm));
-                      return (
-                        <div
-                          key={conv.id}
-                          className="flex items-center justify-between gap-2 px-3.5 py-2.5"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-sm font-semibold text-foreground truncate">
-                              {conv.client_name || conv.client_phone}
+              {tab === "blocked" ? (
+                <BlockedList blocked={blocked} onSave={onSave} />
+              ) : list.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-default-200 p-6 text-center text-sm text-default-500">
+                  {tab === "recent"
+                    ? "Aún no hay chats de WhatsApp."
+                    : "La IA no está en pausa en ningún chat."}
+                </p>
+              ) : (
+                <ul className="flex flex-col divide-y divide-default-200/70 rounded-2xl border border-default-200/80 bg-content1">
+                  {list.map((conv) => {
+                    const isBlocked =
+                      conv.is_blocked ||
+                      blocked.phones.includes(blockedPhone(conv.client_phone || ""));
+                    return (
+                      <li
+                        key={conv.id}
+                        className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2"
+                      >
+                        <div className="min-w-0 flex-1 basis-40">
+                          <p className="truncate text-sm font-semibold text-foreground">
+                            {conv.client_name || conv.client_phone}
+                          </p>
+                          <p className="text-xs text-default-500">
+                            {conv.client_name ? `${conv.client_phone} · ` : ""}
+                            {conversationAiState(conv).label}
+                          </p>
+                          {tab === "paused" && conv.escalation_reason && (
+                            <p className="text-xs text-default-600">
+                              {conv.escalation_reason}
                             </p>
-                            {conv.client_name && conv.client_phone ? (
-                              <p className="text-xs text-default-500 tabular-nums">
-                                {conv.client_phone}
-                              </p>
-                            ) : null}
-                          </div>
-                          {isExcluded ? (
-                            <Chip size="sm" variant="flat" color="danger" className="text-xs">
-                              Excluido
-                            </Chip>
-                          ) : (
-                            <Button
-                              size="sm"
-                              variant="flat"
-                              color="danger"
-                              radius="full"
-                              className="text-xs font-semibold shrink-0"
-                              isLoading={busyId === conv.id}
-                              onPress={async () => {
-                                setBusyId(conv.id);
-                                try {
-                                  await onBlockConversation(conv);
-                                } finally {
-                                  setBusyId(null);
-                                }
-                              }}
-                            >
-                              No responder
-                            </Button>
                           )}
                         </div>
-                      );
-                    })}
-                  </div>
-                )
-              ) : filteredSpam.length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-default-200 p-6 text-center text-xs text-default-500">
-                  No hay chats pausados por anti-spam o bloqueo reciente.
-                </div>
-              ) : (
-                <div className="flex flex-col gap-2.5">
-                  {filteredSpam.map((conv) => (
-                    <div
-                      key={conv.id}
-                      className="rounded-2xl border border-default-200/80 bg-content1 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-foreground truncate">
-                            {conv.client_name || conv.client_phone || "Contacto"}
-                          </span>
-                          <Chip size="sm" color="warning" variant="flat" className="text-[10px]">
-                            Pausado
-                          </Chip>
+                        <div className="flex items-center gap-1">
+                          {tab === "paused" && (
+                            <Button
+                              variant="flat"
+                              color="success"
+                              className="min-h-11"
+                              isLoading={busyId === `reactivate-${conv.id}`}
+                              onPress={() =>
+                                void run(`reactivate-${conv.id}`, () =>
+                                  onReactivateConversation(conv),
+                                )
+                              }
+                            >
+                              Reactivar IA
+                            </Button>
+                          )}
+                          <Button
+                            variant="light"
+                            color={isBlocked ? "default" : "danger"}
+                            className="min-h-11"
+                            isLoading={busyId === conv.id}
+                            onPress={() =>
+                              void run(conv.id, () =>
+                                isBlocked
+                                  ? onUnblockConversation(conv)
+                                  : onBlockConversation(conv),
+                              )
+                            }
+                          >
+                            {isBlocked ? "Desbloquear" : "Bloquear"}
+                          </Button>
                         </div>
-                        {conv.client_phone && (
-                          <p className="text-xs text-default-500 tabular-nums">
-                            {conv.client_phone}
-                          </p>
-                        )}
-                        {conv.escalation_reason && (
-                          <p className="text-xs text-default-600 mt-1">
-                            {conv.escalation_reason}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="flat"
-                          color="success"
-                          radius="full"
-                          className="text-xs font-semibold"
-                          isLoading={busyId === `reactivate-${conv.id}`}
-                          onPress={async () => {
-                            setBusyId(`reactivate-${conv.id}`);
-                            try {
-                              await onReactivateConversation(conv);
-                            } finally {
-                              setBusyId(null);
-                            }
-                          }}
-                        >
-                          Reactivar IA
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="light"
-                          color="danger"
-                          radius="full"
-                          className="text-xs font-semibold"
-                          isLoading={busyId === `block-${conv.id}`}
-                          onPress={async () => {
-                            setBusyId(`block-${conv.id}`);
-                            try {
-                              await onBlockConversation(conv);
-                            } finally {
-                              setBusyId(null);
-                            }
-                          }}
-                        >
-                          Excluir siempre
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                      </li>
+                    );
+                  })}
+                </ul>
               )}
             </>
           )}
@@ -687,32 +435,29 @@ export default function BlockedContactsModal({
 
         <ModalFooter>
           {isImportPickerMode ? (
-            <div className="w-full flex items-center justify-between gap-2">
+            <div className="flex w-full items-center justify-between gap-2">
               <Button
                 variant="light"
-                radius="full"
-                className="font-semibold"
+                className="min-h-11"
                 onPress={handleCloseImportPicker}
               >
                 Cancelar
               </Button>
               <Button
                 color="primary"
-                radius="full"
-                className="font-bold"
-                isLoading={saving}
+                className="min-h-11 font-bold"
+                isLoading={savingImport}
                 isDisabled={selectedImportPhones.length === 0}
                 onPress={() => void handleConfirmImportedSelection()}
               >
-                Excluir {selectedImportPhones.length} contacto
+                Bloquear {selectedImportPhones.length} contacto
                 {selectedImportPhones.length === 1 ? "" : "s"}
               </Button>
             </div>
           ) : (
             <Button
               variant="flat"
-              radius="full"
-              className="font-semibold"
+              className="min-h-11 font-semibold"
               onPress={() => onOpenChange(false)}
             >
               Cerrar

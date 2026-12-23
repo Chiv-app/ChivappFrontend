@@ -252,7 +252,7 @@ export function toMusicianDetailFromOwnedProfile(
     return toMusicianDetail({
         ...profile,
         gallery_images: mergedGallery,
-        is_verified: profile.status === "published",
+        is_verified: profile.identity_status === "approved",
         reviews: profile.reviews ?? [],
     });
 }

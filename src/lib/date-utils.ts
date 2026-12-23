@@ -223,3 +223,9 @@ export function todayPeruIso(): string {
     }).format(new Date());
 }
 
+/** Fecha de un enlace («?fecha=2026-12-31»): vacía si no es válida o ya pasó. */
+export function parseEventDateParam(value: string | null | undefined): string {
+    if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return "";
+    if (Number.isNaN(new Date(`${value}T12:00:00-05:00`).getTime())) return "";
+    return value >= todayPeruIso() ? value : "";
+}

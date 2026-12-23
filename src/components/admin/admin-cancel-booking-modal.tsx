@@ -61,15 +61,12 @@ export default function AdminCancelBookingModal({
             });
             const refundAmount = toAmount(updated.cancellation_refund_amount);
             addToast({
-                title: "Reserva cancelada por admin",
+                title: "Reserva cancelada",
                 description:
-                    updated.cancellation_refund_status === "failed"
-                        ? "El reembolso en Mercado Pago falló. Puedes reintentarlo desde el detalle."
-                        : refundAmount > 0
-                          ? `Reembolso de ${formatCurrency(refundAmount)} iniciado.`
-                          : undefined,
-                color:
-                    updated.cancellation_refund_status === "failed" ? "danger" : "warning",
+                    refundAmount > 0
+                        ? `Falta transferir ${formatCurrency(refundAmount)} al cliente. Está en Pagos › Reembolsos hasta que registres el envío.`
+                        : "No hay dinero por devolver.",
+                color: "warning",
             });
             onCancelled(updated);
             onClose();
@@ -97,7 +94,7 @@ export default function AdminCancelBookingModal({
                             </p>
                             <Input
                                 type="number"
-                                label="Reembolso al contratista (%)"
+                                label="Reembolso al cliente (%)"
                                 min={0}
                                 max={100}
                                 step={1}
@@ -107,7 +104,7 @@ export default function AdminCancelBookingModal({
                                 endContent={<span className="text-default-400 text-sm">%</span>}
                                 isInvalid={!percentValid}
                                 errorMessage="Ingresa un número entero entre 0 y 100."
-                                description="Se aplica solo si hay un pago retenido. Se reembolsa automáticamente por Mercado Pago al medio de pago original (100 % por defecto)."
+                                description="Solo aplica si el cliente ya pagó, y se calcula sobre la tarifa del músico. Mercado Pago no lo devuelve solo: tú lo transfieres y registras el envío en Pagos › Reembolsos."
                             />
                             <Textarea
                                 label="Motivo (opcional)"

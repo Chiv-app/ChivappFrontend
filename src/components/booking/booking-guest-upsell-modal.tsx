@@ -90,7 +90,7 @@ export default function BookingGuestUpsellModal({
                 {() => (
                     <>
                         <ModalHeader className="flex flex-col gap-1">
-                            <h3 className="text-xl font-bold">¡Estás a un paso!</h3>
+                            <h3 className="text-xl font-bold">Crea tu contraseña</h3>
                         </ModalHeader>
                         <ModalBody>
                             {needsVerification ? (
@@ -100,14 +100,13 @@ export default function BookingGuestUpsellModal({
                                 >
                                     Te enviamos un correo de verificación a{" "}
                                     <strong>{user?.email}</strong>. Confírmalo desde tu bandeja
-                                    de entrada para crear tu contraseña permanente, o continúa
-                                    con tu reserva ahora mismo.
+                                    de entrada para crear tu contraseña.
                                 </div>
                             ) : (
                                 <>
                                     <p className="text-sm text-default-600 mb-3">
-                                        Crea una contraseña rápida para asegurar tu cuenta y
-                                        consultar tus reservas y recibos en cualquier momento.
+                                        Es opcional: también puedes entrar con un código que
+                                        enviamos a tu correo.
                                     </p>
 
                                     <Input
@@ -135,9 +134,7 @@ export default function BookingGuestUpsellModal({
                                 isDisabled={isLoading}
                                 className="w-full sm:w-auto"
                             >
-                                {needsVerification
-                                    ? "Continuar con mi reserva"
-                                    : "No gracias, continuar"}
+                                {needsVerification ? "Entendido" : "Ahora no"}
                             </Button>
                             {!needsVerification ? (
                                 <Button
@@ -150,7 +147,7 @@ export default function BookingGuestUpsellModal({
                                         !isLoading ? <Icon icon="lucide:arrow-right" /> : null
                                     }
                                 >
-                                    Guardar y continuar
+                                    Guardar contraseña
                                 </Button>
                             ) : null}
                         </ModalFooter>

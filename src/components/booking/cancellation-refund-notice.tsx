@@ -19,7 +19,7 @@ type Props = {
 
 /**
  * Aviso del reembolso de una reserva cancelada (si corresponde). El reembolso
- * lo revisa y aprueba Chivapp antes de enviarse por Mercado Pago.
+ * lo revisa y aprueba Chivapp antes de transferirlo a mano.
  */
 export default function CancellationRefundNotice({ booking, className = "" }: Props) {
     const amount = toAmount(booking.cancellation_refund_amount);

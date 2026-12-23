@@ -18,84 +18,27 @@ import {
     DashboardModuleHeader,
 } from "@/components/dashboard/dashboard-module-header";
 import {
-    BookingAgendaListItem,
     BookingDetailPreviewContent,
     BookingMobileSheet,
-    groupBookingsByEventDate,
 } from "@/components/dashboard/booking-master-detail-panel";
+import BookingSectionList from "@/components/dashboard/booking-section-list";
+import PaymentReturnNotice, {
+    type PaymentReturnState,
+} from "@/components/dashboard/payment-return-notice";
+import { usePendingPaymentPolling } from "@/hooks/use-pending-payment-polling";
+import { bookingBucket, mergeBookingUpdate, needsAttention, sortBookings } from "@/lib/booking-status";
 import { getBooking, listBookings } from "@/lib/bookings";
 import {
     BOOKING_STATUS_LABELS,
     formatCurrency,
     isCancellableBookingStatus,
 } from "@/lib/booking-labels";
-import { isDirectExternalBooking } from "@/lib/platform-fee";
 import { checkMercadoPagoPaymentStatus } from "@/lib/payments";
-import type { BookingOut, BookingStatus } from "@/types/api";
+import type { BookingOut } from "@/types/api";
 
 type FilterKey = "all" | "action" | "active" | "completed" | "cancelled";
 
 const PAGE_SIZE = 10;
-
-const ACTION_STATUSES: BookingStatus[] = [
-    "accepted",
-    "contract_pending",
-    "contract_signed",
-    "in_progress",
-];
-
-function needsContractorAction(booking: BookingOut) {
-    if (booking.status === "completed" || booking.status === "cancelled") {
-        return false;
-    }
-    if (
-        booking.complaint_status &&
-        booking.complaint_status !== "settled"
-    ) {
-        return true;
-    }
-    if (booking.status === "change_pending") {
-        return booking.change_requested_by === "musician";
-    }
-    return ACTION_STATUSES.includes(booking.status);
-}
-
-function getContractorBookingBucket(
-    booking: BookingOut,
-): Exclude<FilterKey, "all"> {
-    if (booking.status === "completed") return "completed";
-    if (booking.status === "cancelled") return "cancelled";
-    if (needsContractorAction(booking)) return "action";
-    return "active";
-}
-
-function actionLabel(booking: BookingOut) {
-    if (booking.complaint_status === "open") return "Ver disputa";
-    if (
-        booking.complaint_status === "musician_accepted" ||
-        booking.complaint_status === "musician_responded"
-    ) {
-        return "Ver disputa";
-    }
-    const status = booking.status;
-    if (status === "accepted") return "Revisar cotización";
-    if (status === "contract_pending") return "Firmar contrato";
-    if (status === "contract_signed") {
-        return isDirectExternalBooking(booking)
-            ? "Confirmar acuerdo"
-            : "Completar pago";
-    }
-    if (status === "change_pending") return "Revisar cambio";
-    if (status === "in_progress") return "Calificar presentación";
-    if (
-        status === "completed" ||
-        status === "payment_released" ||
-        status === "cancelled"
-    ) {
-        return "Ver expediente y contrato";
-    }
-    return "Gestionar reserva";
-}
 
 export default function ContractorBookingsView() {
     const searchParams = useSearchParams();
@@ -115,7 +58,43 @@ export default function ContractorBookingsView() {
     );
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [linkedBooking, setLinkedBooking] = useState<BookingOut | null>(null);
     const autoOpenedDeepLinkRef = useRef(false);
+    // Pago que se sigue al volver de Mercado Pago.
+    const [paymentReturn, setPaymentReturn] = useState<{
+        bookingId: string;
+        state: PaymentReturnState;
+    } | null>(null);
+
+    async function handlePaymentApproved(bookingId: string) {
+        setPaymentReturn(null);
+        addToast({
+            title: "Pago confirmado",
+            description: "Tu reserva está confirmada. Tu pago queda protegido hasta que termine el show.",
+            color: "success",
+        });
+        try {
+            const updated = await getBooking(bookingId);
+            setBookings((prev) => prev.map((b) => (b.id === updated.id ? updated : b)));
+            setLinkedBooking((prev) => (prev?.id === updated.id ? updated : prev));
+        } catch {
+            void loadBookings();
+        }
+    }
+
+    function setPaymentState(state: PaymentReturnState) {
+        setPaymentReturn((prev) => (prev ? { ...prev, state } : prev));
+    }
+
+    usePendingPaymentPolling({
+        bookingId: paymentReturn?.bookingId,
+        enabled: paymentReturn?.state === "pending",
+        onApproved: () => {
+            if (paymentReturn) void handlePaymentApproved(paymentReturn.bookingId);
+        },
+        onRejected: () => setPaymentState("rejected"),
+        onTimeout: () => setPaymentState("timeout"),
+    });
 
     useEffect(() => {
         if (
@@ -151,65 +130,29 @@ export default function ContractorBookingsView() {
             checkedMpRef.current = true;
             router.replace(`${pathname}?id=${targetBookingId}`);
 
-            if (mpStatus === "approved") {
-                checkMercadoPagoPaymentStatus(
-                    targetBookingId,
-                    paymentId || undefined,
-                    collectionId || undefined,
-                )
-                    .then(async (res) => {
-                        try {
-                            const updated = await getBooking(targetBookingId);
-                            setBookings((prev) =>
-                                prev.map((b) =>
-                                    b.id === updated.id ? updated : b,
-                                ),
-                            );
-                        } catch {
-                            // Ignore
-                        }
-                        if (res.is_approved || res.status === "approved") {
-                            addToast({
-                                title: "¡Pago completado con éxito!",
-                                description:
-                                    "Tu pago con Mercado Pago fue confirmado y protegido hasta tu evento.",
-                                color: "success",
-                            });
-                        } else {
-                            addToast({
-                                title: "Verificación de pago",
-                                description:
-                                    res.message || `Estado: ${res.status}`,
-                                color: "primary",
-                            });
-                        }
-                    })
-                    .catch((err) => {
-                        addToast({
-                            title: "Estado del pago",
-                            description:
-                                err instanceof Error
-                                    ? err.message
-                                    : "No se pudo verificar el pago.",
-                            color: "warning",
+            // Se confirma con Mercado Pago diga lo que diga la dirección de retorno.
+            const isFailure = ["failure", "rejected", "cancelled", "null"].includes(mpStatus);
+            void checkMercadoPagoPaymentStatus(
+                targetBookingId,
+                paymentId || undefined,
+                collectionId || undefined,
+            )
+                .then((res) => {
+                    if (res.is_approved || res.status === "approved") {
+                        void handlePaymentApproved(targetBookingId);
+                    } else {
+                        const isRejected = res.status === "rejected" || (isFailure && res.status !== "pending");
+                        setPaymentReturn({
+                            bookingId: targetBookingId,
+                            state: isRejected ? "rejected" : "pending",
                         });
-                    });
-            } else if (mpStatus === "pending" || mpStatus === "in_process") {
-                addToast({
-                    title: "Pago en proceso",
-                    description:
-                        "Tu pago está siendo procesado por Mercado Pago.",
-                    color: "warning",
+                    }
+                })
+                .catch(() => {
+                    setPaymentReturn({ bookingId: targetBookingId, state: "pending" });
                 });
-            } else if (mpStatus === "failure" || mpStatus === "rejected") {
-                addToast({
-                    title: "Pago no realizado",
-                    description:
-                        "La transacción no fue completada en Mercado Pago. Puedes intentar nuevamente.",
-                    color: "danger",
-                });
-            }
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams, pathname, router]);
 
     async function loadBookings() {
@@ -217,13 +160,7 @@ export default function ContractorBookingsView() {
         setLoadError(null);
         try {
             const data = await listBookings();
-            setBookings(
-                [...data].sort(
-                    (a, b) =>
-                        new Date(b.created_at).getTime() -
-                        new Date(a.created_at).getTime(),
-                ),
-            );
+            setBookings(data);
         } catch (error) {
             const msg =
                 error instanceof Error
@@ -244,6 +181,44 @@ export default function ContractorBookingsView() {
         void Promise.resolve().then(() => loadBookings());
     }, []);
 
+    // Enlace o notificación hacia una reserva que no está en esta lista.
+    useEffect(() => {
+        if (isLoading || loadError || !initialUrlBookingId) return;
+        if (bookings.some((b) => b.id === initialUrlBookingId)) return;
+        let cancelled = false;
+        void getBooking(initialUrlBookingId)
+            .then((booking) => {
+                if (cancelled) return;
+                setLinkedBooking(booking);
+                if (window.innerWidth < 1024) setIsMobileSheetOpen(true);
+            })
+            .catch(() => {
+                if (cancelled) return;
+                addToast({
+                    title: "No encontramos esa reserva",
+                    description: "Puede que el enlace ya no sirva o que sea de otra cuenta.",
+                    color: "warning",
+                });
+            });
+        return () => {
+            cancelled = true;
+        };
+        // Solo al terminar de cargar la lista o al cambiar el enlace.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isLoading, initialUrlBookingId]);
+
+    /** Una reserva abierta por enlace directo puede no estar en la lista. */
+    function replaceBooking(updated: BookingOut) {
+        setBookings((prev) => prev.map((b) => (b.id === updated.id ? mergeBookingUpdate(b, updated) : b)));
+        setLinkedBooking((prev) => (prev?.id === updated.id ? mergeBookingUpdate(prev, updated) : prev));
+    }
+
+    function applyUpdate(updated: BookingOut) {
+        replaceBooking(updated);
+        // Vuelve a leer la reserva: al confirmarse aparecen el teléfono y el estado del dinero.
+        getBooking(updated.id).then(replaceBooking, () => undefined);
+    }
+
     const stats = useMemo(() => {
         let action = 0;
         let active = 0;
@@ -252,7 +227,7 @@ export default function ContractorBookingsView() {
         let quoted = 0;
 
         for (const booking of bookings) {
-            const bucket = getContractorBookingBucket(booking);
+            const bucket = bookingBucket(booking, "contractor");
             if (bucket === "action") action += 1;
             else if (bucket === "active") active += 1;
             else if (bucket === "completed") completed += 1;
@@ -268,8 +243,8 @@ export default function ContractorBookingsView() {
 
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
-        return bookings.filter((booking) => {
-            const bucket = getContractorBookingBucket(booking);
+        const matches = bookings.filter((booking) => {
+            const bucket = bookingBucket(booking, "contractor");
             if (filter !== "all" && bucket !== filter) {
                 return false;
             }
@@ -286,6 +261,7 @@ export default function ContractorBookingsView() {
                 .toLowerCase();
             return haystack.includes(q);
         });
+        return sortBookings(matches, "contractor");
     }, [bookings, filter, query]);
 
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
@@ -295,11 +271,6 @@ export default function ContractorBookingsView() {
         const start = (currentPage - 1) * PAGE_SIZE;
         return filtered.slice(start, start + PAGE_SIZE);
     }, [filtered, currentPage]);
-
-    const dateGroups = useMemo(
-        () => groupBookingsByEventDate(pageItems),
-        [pageItems],
-    );
 
     function handleSelectBooking(id: string | null) {
         setSelectedBookingId(id);
@@ -317,9 +288,14 @@ export default function ContractorBookingsView() {
         return (
             filtered.find((b) => b.id === targetId) ??
             bookings.find((b) => b.id === targetId) ??
-            null
+            (linkedBooking?.id === targetId ? linkedBooking : null)
         );
-    }, [bookings, filtered, selectedBookingId, initialUrlBookingId]);
+    }, [bookings, filtered, linkedBooking, selectedBookingId, initialUrlBookingId]);
+
+    const isPaymentInReview =
+        paymentReturn != null &&
+        paymentReturn.state !== "rejected" &&
+        paymentReturn.bookingId === activeSelectedBooking?.id;
 
     if (isLoading) {
         return (
@@ -432,6 +408,17 @@ export default function ContractorBookingsView() {
                 </div>
             ) : null}
 
+            {paymentReturn ? (
+                <PaymentReturnNotice
+                    state={paymentReturn.state}
+                    onOpenBooking={() => {
+                        handleSelectBooking(paymentReturn.bookingId);
+                        if (window.innerWidth < 1024) setIsMobileSheetOpen(true);
+                    }}
+                    onDismiss={() => setPaymentReturn(null)}
+                />
+            ) : null}
+
             {/* 2. Barra única de filtros de estado y KPI financiero */}
             <div className="rounded-2xl border border-default-200/80 bg-content1 p-2.5 sm:px-4 sm:py-2.5 shadow-soft">
                 <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center sm:justify-between gap-2.5 sm:gap-4">
@@ -455,7 +442,7 @@ export default function ContractorBookingsView() {
                                         );
                                         setPage(1);
                                     }}
-                                    className={`inline-flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+                                    className={`inline-flex items-center gap-2 min-h-11 sm:min-h-9 rounded-xl border px-3 py-1.5 text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
                                         isSelected
                                             ? item.activeClass
                                             : "border-default-200/70 sm:border-transparent bg-default-100/60 sm:bg-transparent hover:bg-default-100 text-default-700"
@@ -537,7 +524,7 @@ export default function ContractorBookingsView() {
                                     No hay reservas en esta vista
                                 </p>
                                 <p className="text-xs text-default-500">
-                                    Explora músicos verificados y crea tu primera
+                                    Explora músicos y crea tu primera
                                     reserva.
                                 </p>
                                 <Button
@@ -555,64 +542,15 @@ export default function ContractorBookingsView() {
                         </Card>
                     ) : (
                         <div className="flex flex-col gap-3">
-                            {dateGroups.map((group) => (
-                                <div
-                                    key={group.eventDate}
-                                    className="flex flex-col gap-2"
-                                >
-                                    <div className="flex items-center justify-between px-1 pt-1 text-xs">
-                                        <span
-                                            className={`font-bold ${
-                                                group.isToday
-                                                    ? "text-primary-text"
-                                                    : "text-default-600"
-                                            }`}
-                                        >
-                                            {group.headerLabel}
-                                        </span>
-                                        <span className="text-default-500 font-medium">
-                                            {group.items.length}{" "}
-                                            {group.items.length === 1
-                                                ? "evento"
-                                                : "eventos"}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col gap-2">
-                                        {group.items.map((booking) => {
-                                            const urgent =
-                                                needsContractorAction(booking);
-                                            const isSelected =
-                                                activeSelectedBooking?.id ===
-                                                booking.id;
-
-                                            return (
-                                                <BookingAgendaListItem
-                                                    key={booking.id}
-                                                    booking={booking}
-                                                    role="contractor"
-                                                    urgent={urgent}
-                                                    isSelected={isSelected}
-                                                    onSelect={() => {
-                                                        handleSelectBooking(
-                                                            booking.id,
-                                                        );
-                                                        if (
-                                                            typeof window !==
-                                                                "undefined" &&
-                                                            window.innerWidth <
-                                                                1024
-                                                        ) {
-                                                            setIsMobileSheetOpen(
-                                                                true,
-                                                            );
-                                                        }
-                                                    }}
-                                                />
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            ))}
+                            <BookingSectionList
+                                bookings={pageItems}
+                                role="contractor"
+                                selectedId={activeSelectedBooking?.id ?? null}
+                                onSelect={(id) => {
+                                    handleSelectBooking(id);
+                                    if (window.innerWidth < 1024) setIsMobileSheetOpen(true);
+                                }}
+                            />
 
                             {filtered.length > PAGE_SIZE ? (
                                 <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2">
@@ -640,7 +578,7 @@ export default function ContractorBookingsView() {
                 </div>
 
                 {/* Columna Derecha (Desktop) */}
-                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]">
+                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)] max-h-[calc(100dvh-var(--app-navbar-height)-2rem)] overflow-y-auto overscroll-contain rounded-3xl">
                     {activeSelectedBooking ? (
                         <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
                             <CardBody className="p-6">
@@ -648,12 +586,8 @@ export default function ContractorBookingsView() {
                                     key={activeSelectedBooking.id}
                                     booking={activeSelectedBooking}
                                     role="contractor"
-                                    urgent={needsContractorAction(
-                                        activeSelectedBooking,
-                                    )}
-                                    primaryActionLabel={actionLabel(
-                                        activeSelectedBooking,
-                                    )}
+                                    urgent={needsAttention(activeSelectedBooking, "contractor")}
+                                    isPaymentInReview={isPaymentInReview}
                                     detailHref={`/contractor/bookings?id=${activeSelectedBooking.id}`}
                                     canCancel={isCancellableBookingStatus(
                                         activeSelectedBooking.status,
@@ -663,15 +597,7 @@ export default function ContractorBookingsView() {
                                             activeSelectedBooking.id,
                                         )
                                     }
-                                    onBookingUpdated={(updated) => {
-                                        setBookings((prev) =>
-                                            prev.map((b) =>
-                                                b.id === updated.id
-                                                    ? updated
-                                                    : b,
-                                            ),
-                                        );
-                                    }}
+                                    onBookingUpdated={applyUpdate}
                                 />
                             </CardBody>
                         </Card>
@@ -724,8 +650,8 @@ export default function ContractorBookingsView() {
                     onOpenChange={setIsMobileSheetOpen}
                     booking={activeSelectedBooking}
                     role="contractor"
-                    urgent={needsContractorAction(activeSelectedBooking)}
-                    primaryActionLabel={actionLabel(activeSelectedBooking)}
+                    urgent={needsAttention(activeSelectedBooking, "contractor")}
+                    isPaymentInReview={isPaymentInReview}
                     detailHref={`/contractor/bookings?id=${activeSelectedBooking.id}`}
                     canCancel={isCancellableBookingStatus(
                         activeSelectedBooking.status,
@@ -734,13 +660,7 @@ export default function ContractorBookingsView() {
                         setIsMobileSheetOpen(false);
                         setCancelTargetId(activeSelectedBooking.id);
                     }}
-                    onBookingUpdated={(updated) => {
-                        setBookings((prev) =>
-                            prev.map((b) =>
-                                b.id === updated.id ? updated : b,
-                            ),
-                        );
-                    }}
+                    onBookingUpdated={applyUpdate}
                 />
             ) : null}
         </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Card, CardBody } from "@heroui/react";
+import { Button, Card, CardBody } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import type { AssistantConversationOut } from "@/lib/assistant";
 
@@ -9,6 +9,7 @@ export type AssistantTabKey =
   | "home"
   | "flow"
   | "training"
+  | "zones"
   | "knowledge"
   | "voice"
   | "pending"
@@ -22,14 +23,17 @@ export function errorText(err: unknown, fallback: string): string {
   return fallback;
 }
 
-/** Conversaciones en las que el asistente se detuvo y espera al músico, del perfil seleccionado. */
+/** Conversaciones que esperan al músico (derivadas o con una respuesta que WhatsApp no entregó), del perfil seleccionado. */
 export function conversationsNeedingMusician(
   conversations: AssistantConversationOut[],
   profileId: string | null,
 ): AssistantConversationOut[] {
   return conversations.filter(
     (c) =>
-      c.status === "needs_musician" &&
+      (c.status === "needs_musician" ||
+        (c.unanswered === true &&
+          !c.is_blocked &&
+          c.messages[c.messages.length - 1]?.delivery === "failed")) &&
       (!profileId || !c.profile_id || c.profile_id === profileId),
   );
 }
@@ -53,7 +57,7 @@ export function formatShortDate(value?: string | null): string {
   });
 }
 
-/** Tarjeta de sección con el mismo aspecto que las de «Entrenamiento y Simulador». */
+/** Tarjeta de sección común a todas las pestañas del asistente. */
 export function SectionCard({
   title,
   subtitle,
@@ -92,6 +96,93 @@ export function SectionCard({
           {action}
         </div>
         {children}
+      </CardBody>
+    </Card>
+  );
+}
+
+/** Tarjeta plegada para los detalles avanzados: cerrada muestra un resumen de lo configurado. */
+export function FoldedCard({
+  title,
+  summary,
+  icon,
+  children,
+}: {
+  title: string;
+  summary?: ReactNode;
+  icon?: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group rounded-2xl border border-default-200 bg-content1 shadow-xs">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl px-5 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="flex items-center gap-2 text-base font-bold text-foreground">
+            {icon && (
+              <Icon
+                icon={icon}
+                className="shrink-0 text-primary"
+                width={18}
+                aria-hidden="true"
+              />
+            )}
+            {title}
+          </span>
+          {summary && (
+            <span className="mt-0.5 block text-xs text-default-500 sm:text-sm">
+              {summary}
+            </span>
+          )}
+        </span>
+        <Icon
+          icon="lucide:chevron-down"
+          width={18}
+          className="shrink-0 text-default-500 transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="flex flex-col gap-4 border-t border-default-200 p-5">
+        {children}
+      </div>
+    </details>
+  );
+}
+
+/** Error al cargar una parte de la pantalla: nunca se muestra vacía ni editable. */
+export function LoadErrorCard({
+  title,
+  message,
+  retrying = false,
+  onRetry,
+}: {
+  title: string;
+  message: string;
+  retrying?: boolean;
+  onRetry: () => void;
+}) {
+  return (
+    <Card className="border border-danger-200 shadow-xs">
+      <CardBody
+        role="alert"
+        className="flex flex-col items-center gap-3 px-5 py-10 text-center"
+      >
+        <Icon
+          icon="lucide:cloud-off"
+          width={28}
+          className="text-danger"
+          aria-hidden="true"
+        />
+        <h2 className="text-base font-bold text-foreground">{title}</h2>
+        <p className="max-w-md text-sm text-default-600">{message}</p>
+        <Button
+          color="primary"
+          radius="full"
+          className="min-h-11 font-semibold"
+          isLoading={retrying}
+          onPress={onRetry}
+        >
+          Reintentar
+        </Button>
       </CardBody>
     </Card>
   );

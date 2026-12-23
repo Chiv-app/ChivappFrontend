@@ -41,7 +41,7 @@ export default async function RefundPolicyPage() {
           Política de cancelación y reembolsos
         </h1>
         <p className="text-default-500 text-sm">
-          Última actualización: 5 de noviembre de 2026 · Legislación de la
+          Última actualización: 23 de diciembre de 2026 · Legislación de la
           República del Perú
         </p>
       </header>
@@ -151,6 +151,14 @@ export default async function RefundPolicyPage() {
             evaluado por el equipo de soporte.
           </li>
         </ul>
+        <p>
+          <strong className="text-foreground">Si la reserva se reprogramó:</strong>{" "}
+          el cliente y el músico pueden acordar otra fecha sin costo. Si después
+          el contratista cancela, los días de anticipación se cuentan con la{" "}
+          <strong className="text-foreground">fecha original</strong> de la
+          reserva, no con la nueva; pasada la fecha original ya no hay
+          reembolso.
+        </p>
       </Section>
 
       <Section title="3. Cancelación o inasistencia del músico">

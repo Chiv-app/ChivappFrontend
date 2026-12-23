@@ -55,12 +55,12 @@ export default function MusicianDashboardOverview({
                 title={
                     isVerified
                         ? "Resumen"
-                        : "Completa tu verificación"
+                        : "Publica tu perfil"
                 }
                 subtitle={
                     isVerified
                         ? "Atiende lo urgente, sigue tus presentaciones y controla el dinero que genera cada show."
-                        : "Termina y envía tu perfil a revisión para habilitar reservas, ingresos y notificaciones."
+                        : "Completa tus datos básicos para recibir reservas y cobrar por Chivapp."
                 }
                 actions={
                     isVerified ? (
@@ -133,11 +133,11 @@ export default function MusicianDashboardOverview({
                 <Card className="border border-warning/30 bg-warning/5 shadow-soft">
                     <CardBody className="gap-4 p-6">
                         <h2 className="text-lg font-bold text-foreground">
-                            Verificación requerida
+                            Falta publicar tu perfil
                         </h2>
                         <p className="text-sm text-default-500">
-                            Los módulos de reservas, ingresos y notificaciones se habilitarán
-                            cuando un administrador apruebe tu perfil.
+                            Las reservas, los ingresos y las notificaciones se habilitan apenas
+                            publiques tu perfil. No tienes que esperar ninguna revisión.
                         </p>
                         <Button
                             as={Link}

@@ -210,7 +210,7 @@ describe("MusicianGuidedOnboarding", () => {
         expect(await screen.findByRole("heading", { name: "¿Dónde trabajas y cuánto cobras?" })).toBeTruthy();
     });
 
-    it("con todo completo llega a la revisión y envía el perfil", async () => {
+    it("con todo completo llega a la revisión y publica el perfil", async () => {
         getProfile.mockResolvedValue(
             draftProfile({
                 stage_name: "Grupo Aurora",
@@ -228,16 +228,39 @@ describe("MusicianGuidedOnboarding", () => {
         const user = userEvent.setup();
         render(<MusicianGuidedOnboarding />);
 
-        expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeTruthy();
-        await user.click(screen.getByRole("button", { name: "Enviar a revisión" }));
+        expect(await screen.findByRole("heading", { name: "Revisa y publica" })).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Publicar mi perfil" }));
 
         await waitFor(() => expect(submitProfile).toHaveBeenCalledTimes(1));
-        expect(await screen.findByRole("heading", { name: "Perfil enviado a revisión" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "¡Tu perfil está publicado!" })).toBeTruthy();
         expect(refreshMock).toHaveBeenCalled();
     });
 
-    it("manda al panel a quien ya envió su perfil", async () => {
-        getProfile.mockResolvedValue(draftProfile({ status: "pending_review" }));
+    it("quien ya publicó solo completa foto, biografía y documento, y puede omitir el documento", async () => {
+        getProfile.mockResolvedValue(
+            draftProfile({
+                status: "published",
+                stage_name: "Grupo Aurora",
+                genres: ["Salsa"],
+                location_city: "Lima",
+                price_per_event: 300,
+                profile_image_url: "/uploads/foto.jpg",
+                bio: "Soy un grupo de Lima que anima celebraciones con música para toda la familia.",
+            }),
+        );
+        submitProfile.mockClear();
+        const user = userEvent.setup();
+        render(<MusicianGuidedOnboarding proMode initialStep="dni" />);
+
+        expect(await screen.findByRole("heading", { name: "Consigue la etiqueta «Verificado»" })).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Omitir por ahora" }));
+        expect(await screen.findByRole("heading", { name: "Tu perfil quedó actualizado" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Repertorio" }).getAttribute("href")).toBe("/musician/profile?section=repertoire");
+        expect(submitProfile).not.toHaveBeenCalled();
+    });
+
+    it("manda al panel a quien ya publicó su perfil", async () => {
+        getProfile.mockResolvedValue(draftProfile({ status: "published" }));
         render(<MusicianGuidedOnboarding />);
 
         await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/musician"));
@@ -296,10 +319,10 @@ describe("MusicianGuidedOnboarding", () => {
         const user = userEvent.setup();
         render(<MusicianGuidedOnboarding />);
 
-        expect(await screen.findByRole("heading", { name: "Revisa y envía" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { name: "Revisa y publica" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: /documento|firma/i })).toBeNull();
-        await user.click(screen.getByRole("button", { name: "Enviar a revisión" }));
-        expect(await screen.findByRole("heading", { name: "Perfil enviado a revisión" })).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Publicar mi perfil" }));
+        expect(await screen.findByRole("heading", { name: "¡Tu perfil está publicado!" })).toBeTruthy();
 
         await user.click(screen.getByRole("button", { name: "Ir a mi panel" }));
         expect(window.localStorage.getItem("chivapp:active-musician-profile")).toBeNull();

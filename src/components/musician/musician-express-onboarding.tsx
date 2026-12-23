@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Button, Card, CardBody, Chip, Input, Spinner, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
+import { GENRES } from "@/lib/genres";
 import AppLogo from "@/components/layout/app-logo";
 import MusicianGuidedOnboarding from "@/components/musician/musician-guided-onboarding";
 import ProfilePreview from "@/components/musician/onboarding-preview/profile-preview";
@@ -26,20 +27,6 @@ import { resolveUploadUrl, uploadFile } from "@/lib/uploads";
 import { UI } from "@/lib/ui-classes";
 import type { MusicianProfileOut } from "@/types/api";
 
-const QUICK_GENRES = [
-    "Mariachi",
-    "Salsa",
-    "Cumbia",
-    "Orquesta",
-    "DJ",
-    "Rock",
-    "Jazz",
-    "Acústico",
-    "Folclore",
-    "Criolla",
-    "Pop",
-    "Boleros",
-] as const;
 
 export default function MusicianExpressOnboarding({
     embedded = false,
@@ -499,7 +486,7 @@ export default function MusicianExpressOnboarding({
                                     </span>
                                 </div>
                                 <div className="flex flex-wrap gap-2">
-                                    {QUICK_GENRES.map((genre) => {
+                                    {GENRES.map((genre) => {
                                         const active = selectedGenres.includes(genre);
                                         return (
                                             <button

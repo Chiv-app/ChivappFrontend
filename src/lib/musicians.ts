@@ -1,4 +1,4 @@
-import { apiFetch, ApiError } from "@/lib/api";
+import { apiFetch } from "@/lib/api";
 import {
     toMusicianCardFromList,
     toMusicianCardFromSearch,
@@ -18,10 +18,6 @@ type ListMusiciansParams = {
     limit?: number;
 };
 
-function filterVerifiedMusicians(musicians: MusicianCard[]): MusicianCard[] {
-    return musicians.filter((musician) => musician.verified);
-}
-
 export async function getMusicians(
     params: ListMusiciansParams = {},
 ): Promise<MusicianCard[]> {
@@ -32,7 +28,7 @@ export async function getMusicians(
         `/profiles/musicians?skip=${skip}&limit=${limit}`,
     );
 
-    return filterVerifiedMusicians(data.map(toMusicianCardFromList));
+    return data.map(toMusicianCardFromList);
 }
 
 export async function getMusicianById(id: string): Promise<MusicianDetail> {
@@ -40,12 +36,7 @@ export async function getMusicianById(id: string): Promise<MusicianDetail> {
         `/profiles/musicians/${id}`,
     );
 
-    const musician = toMusicianDetail(data);
-    if (!musician.verified) {
-        throw new ApiError(`/profiles/musicians/${id}`, 404, "Perfil no encontrado");
-    }
-
-    return musician;
+    return toMusicianDetail(data);
 }
 
 /** Cifras reales para la landing. Nunca rompe el render del home si falla. */
@@ -82,5 +73,5 @@ export async function searchMusicians(
         body: JSON.stringify(filters),
     });
 
-    return filterVerifiedMusicians(data.map(toMusicianCardFromSearch));
+    return data.map(toMusicianCardFromSearch);
 }

@@ -36,6 +36,11 @@ import {
 import { formatDateTime, getRemainingCountdown } from "@/lib/date-utils";
 import { listMyMemberIncome } from "@/lib/ensemble-members";
 import { getMusicianEarnings, requestPayout } from "@/lib/payments";
+import {
+    MusicianPayoutHistory,
+    PAYOUT_ACCOUNT_HREF,
+    PayoutConfirmModal,
+} from "@/components/dashboard/musician-payout-request";
 import type {
     BookingStatus,
     MusicianDebtItem,
@@ -45,7 +50,7 @@ import type {
     MyMemberIncomeSummary,
 } from "@/types/api";
 
-type DebtFilter = "all" | "payable" | "custody" | "disputed" | "settled";
+type DebtFilter = "all" | "payable" | "custody" | "disputed" | "refund" | "settled";
 type PaymentFilter = "all" | "retained" | "released" | "initiated";
 type MainTab = "debts" | "payments" | "member";
 
@@ -113,6 +118,7 @@ export function isDirectDebtItem(item: MusicianDebtItem): boolean {
         item.retained_total <= 0 &&
         item.released_total <= 0 &&
         item.admin_musician_amount == null &&
+        item.debt_state !== "refund_review" &&
         !item.complaint_status &&
         (item.price_agreed ?? 0) > 0
     );
@@ -121,6 +127,10 @@ export function isDirectDebtItem(item: MusicianDebtItem): boolean {
 export function resolveDebtDisplayAmount(item: MusicianDebtItem): number {
     if (isDirectDebtItem(item)) {
         return Number(item.price_agreed ?? 0);
+    }
+    if (item.debt_state === "refund_review") {
+        // Solo lo que le quedará; lo que vuelve al cliente se muestra aparte.
+        return Number(item.retained_total);
     }
     if (item.debt_state === "settled") {
         return Number(
@@ -159,7 +169,13 @@ function getDebtStateMeta(item: MusicianDebtItem): {
             };
         case "awaiting_reviews":
             return {
-                label: "En desbloqueo (24h)",
+                label: "En plazo de reclamo (24 h)",
+                color: "warning",
+                badgeClass: "bg-warning/20 text-warning-text border-warning/35",
+            };
+        case "refund_review":
+            return {
+                label: "Reembolso en revisión",
                 color: "warning",
                 badgeClass: "bg-warning/20 text-warning-text border-warning/35",
             };
@@ -171,7 +187,7 @@ function getDebtStateMeta(item: MusicianDebtItem): {
             };
         case "awaiting_admin":
             return {
-                label: "En liquidación admin",
+                label: "En revisión de Chivapp",
                 color: "warning",
                 badgeClass: "bg-warning/20 text-warning-text border-warning/35",
             };
@@ -213,7 +229,7 @@ function getDebtStateMeta(item: MusicianDebtItem): {
             };
         default:
             return {
-                label: item.debt_state,
+                label: "En revisión",
                 color: "default",
                 badgeClass: "bg-default-100 text-default-700 border-default-200",
             };
@@ -257,7 +273,7 @@ function getTransactionStatusMeta(status: string): {
                 shortLabel: "Sin acreditar",
                 detailLabel: "Pago sin acreditar",
                 explanation:
-                    "El cliente inició el checkout en Mercado Pago pero el pago aún no se completó ni acreditó. No representa un saldo pendiente de retiro.",
+                    "El cliente empezó a pagar en Mercado Pago, pero el pago aún no se completa. Todavía no es dinero tuyo.",
                 color: "default",
                 badgeClass: "bg-default-100 text-default-600 border-default-300/80",
                 icon: "material-symbols:hourglass-empty",
@@ -417,6 +433,9 @@ export default function MusicianEarningsView() {
         if (isVerified) setTimeout(() => setMainTab("debts"), 0);
     }, [isVerified, isEnsembleMember]);
 
+    const [isConfirmingPayout, setIsConfirmingPayout] = useState(false);
+    const payoutDestination = summary.payout_destination ?? null;
+
     const handleRequestPayout = async () => {
         try {
             setIsRequestingPayout(true);
@@ -425,9 +444,10 @@ export default function MusicianEarningsView() {
                 ...prev,
                 pending_payout_request: created,
             }));
+            setIsConfirmingPayout(false);
             addToast({
-                title: "Solicitud enviada",
-                description: `Se registró tu solicitud de retiro por ${formatCurrency(created.amount)}. El equipo administrativo procesará el pago.`,
+                title: "Retiro pedido",
+                description: `Te transferiremos ${formatCurrency(created.amount)}${created.destination ? ` a ${created.destination}` : ""} y te avisaremos.`,
                 color: "success",
             });
             try {
@@ -438,7 +458,7 @@ export default function MusicianEarningsView() {
             }
         } catch (error) {
             addToast({
-                title: "No se pudo solicitar el retiro",
+                title: "No se pudo pedir el retiro",
                 description:
                     error instanceof Error ? error.message : "Error desconocido",
                 color: "danger",
@@ -461,6 +481,7 @@ export default function MusicianEarningsView() {
         let payableCount = 0;
         let custodyCount = 0;
         let disputedCount = 0;
+        let refundCount = 0;
         let settledCount = 0;
         let directTotalAmount = 0;
         let custodyAmount = 0;
@@ -486,6 +507,8 @@ export default function MusicianEarningsView() {
                 item.debt_state === "awaiting_admin"
             ) {
                 disputedCount += 1;
+            } else if (item.debt_state === "refund_review") {
+                refundCount += 1;
             } else if (item.debt_state === "settled") {
                 settledCount += 1;
             }
@@ -496,6 +519,7 @@ export default function MusicianEarningsView() {
             payableCount,
             custodyCount,
             disputedCount,
+            refundCount,
             settledCount,
             directTotalAmount,
             custodyAmount:
@@ -521,6 +545,9 @@ export default function MusicianEarningsView() {
                 item.debt_state !== "disputed" &&
                 item.debt_state !== "awaiting_admin"
             ) {
+                return false;
+            }
+            if (debtFilter === "refund" && item.debt_state !== "refund_review") {
                 return false;
             }
             if (debtFilter === "settled" && item.debt_state !== "settled") {
@@ -750,6 +777,18 @@ export default function MusicianEarningsView() {
             activeClass:
                 "bg-danger/15 border-danger/40 text-foreground shadow-xs",
         },
+        ...(debtStats.refundCount > 0
+            ? [
+                  {
+                      key: "refund" as DebtFilter,
+                      label: "Reembolso en revisión",
+                      badgeText: String(debtStats.refundCount),
+                      dotClass: "bg-warning",
+                      activeClass:
+                          "bg-warning/15 border-warning/40 text-foreground shadow-xs",
+                  },
+              ]
+            : []),
         {
             key: "settled",
             label: "Cobrados",
@@ -826,19 +865,35 @@ export default function MusicianEarningsView() {
                                     }
                                     className="px-3 font-semibold"
                                 >
-                                    Retiro solicitado (
+                                    Retiro en proceso (
                                     {formatCurrency(
                                         summary.pending_payout_request.amount,
                                     )}
                                     )
                                 </Chip>
+                            ) : payoutDestination == null ? (
+                                <Button
+                                    as={Link}
+                                    href={PAYOUT_ACCOUNT_HREF}
+                                    color="primary"
+                                    radius="full"
+                                    className="min-h-11 font-bold shadow-soft"
+                                    startContent={
+                                        <Icon
+                                            icon="material-symbols:add-card-outline"
+                                            width={18}
+                                        />
+                                    }
+                                >
+                                    Agregar cuenta de cobro
+                                </Button>
                             ) : (
                                 <Button
                                     color="primary"
                                     radius="full"
-                                    className="font-bold shadow-soft"
+                                    className="min-h-11 font-bold shadow-soft"
                                     isLoading={isRequestingPayout}
-                                    onPress={handleRequestPayout}
+                                    onPress={() => setIsConfirmingPayout(true)}
                                     startContent={
                                         !isRequestingPayout ? (
                                             <Icon
@@ -848,7 +903,7 @@ export default function MusicianEarningsView() {
                                         ) : undefined
                                     }
                                 >
-                                    Solicitar retiro (
+                                    Pedir retiro (
                                     {formatCurrency(
                                         summary.total_app_debt ?? 0,
                                     )}
@@ -894,6 +949,33 @@ export default function MusicianEarningsView() {
                 </div>
             ) : null}
 
+            {showPlatform &&
+            !loadError &&
+            payoutDestination == null &&
+            (summary.total_app_debt ?? 0) > 0 ? (
+                <div className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4">
+                    <Icon
+                        icon="material-symbols:account-balance-wallet-outline"
+                        width={20}
+                        className="mt-0.5 shrink-0 text-warning-text"
+                        aria-hidden="true"
+                    />
+                    <p className="text-sm text-default-700">
+                        <strong>
+                            Tienes {formatCurrency(summary.total_app_debt ?? 0)} listos.
+                        </strong>{" "}
+                        Para pedir tu retiro, primero{" "}
+                        <Link
+                            href={PAYOUT_ACCOUNT_HREF}
+                            className="font-semibold text-primary-text underline"
+                        >
+                            agrega tu Yape, Plin o cuenta bancaria
+                        </Link>
+                        .
+                    </p>
+                </div>
+            ) : null}
+
             {showPlatform && (summary.total_chargeback_debt ?? 0) > 0 ? (
                 <div className="rounded-2xl border border-warning/40 bg-warning/10 p-4 flex items-start gap-3">
                     <Icon
@@ -903,13 +985,13 @@ export default function MusicianEarningsView() {
                     />
                     <div className="text-sm text-default-700">
                         <p className="font-semibold text-warning-text">
-                            Saldo por descontar de contracargo:{" "}
+                            Saldo por descontar:{" "}
                             {formatCurrency(summary.total_chargeback_debt ?? 0)}
                         </p>
                         <p className="text-xs text-default-600 mt-0.5">
-                            Este monto corresponde a un contracargo recibido en la
-                            pasarela después de haberse pagado la reserva y se
-                            descontará automáticamente de tu próximo retiro.
+                            Mercado Pago revirtió un cobro después de que te
+                            pagamos ese show. Se descuenta solo de tu próximo
+                            retiro.
                         </p>
                     </div>
                 </div>
@@ -993,6 +1075,10 @@ export default function MusicianEarningsView() {
                         </div>
                     </div>
                 </div>
+            ) : null}
+
+            {showPlatform && mainTab === "debts" ? (
+                <MusicianPayoutHistory items={summary.payout_history ?? []} />
             ) : null}
 
             {showPlatform && mainTab === "payments" ? (
@@ -1106,7 +1192,7 @@ export default function MusicianEarningsView() {
                     <CardBody className="gap-3 p-10 text-center">
                         <p className="font-semibold">Sin datos de ingresos</p>
                         <p className="text-sm text-default-500">
-                            Completa tu verificación o participa como integrante
+                            Publica tu perfil o participa como integrante
                             para ver ingresos aquí.
                         </p>
                     </CardBody>
@@ -1147,7 +1233,7 @@ export default function MusicianEarningsView() {
                                             <span className="truncate">
                                                 {tab.label}
                                             </span>
-                                            <span className="tabular-nums opacity-80">
+                                            <span className="tabular-nums">
                                                 ({tab.count})
                                             </span>
                                         </button>
@@ -1325,7 +1411,7 @@ export default function MusicianEarningsView() {
                     </div>
 
                     {/* Columna Derecha (Desktop): Panel de Detalle Financiero Persistente */}
-                    <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]">
+                    <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)] max-h-[calc(100dvh-var(--app-navbar-height)-2rem)] overflow-y-auto overscroll-contain rounded-3xl">
                         <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
                             <CardBody className="p-6">
                                 {mainTab === "debts" && activeSelectedDebt ? (
@@ -1333,7 +1419,7 @@ export default function MusicianEarningsView() {
                                         item={activeSelectedDebt}
                                         summary={summary}
                                         isRequestingPayout={isRequestingPayout}
-                                        onRequestPayout={handleRequestPayout}
+                                        onRequestPayout={() => setIsConfirmingPayout(true)}
                                     />
                                 ) : mainTab === "payments" &&
                                   activeSelectedPayment ? (
@@ -1397,7 +1483,7 @@ export default function MusicianEarningsView() {
                                 item={activeSelectedDebt}
                                 summary={summary}
                                 isRequestingPayout={isRequestingPayout}
-                                onRequestPayout={handleRequestPayout}
+                                onRequestPayout={() => setIsConfirmingPayout(true)}
                             />
                         ) : mainTab === "payments" && activeSelectedPayment ? (
                             <PaymentFinancialDetailContent
@@ -1411,6 +1497,17 @@ export default function MusicianEarningsView() {
                     </ModalBody>
                 </ModalContent>
             </Modal>
+            {payoutDestination ? (
+                <PayoutConfirmModal
+                    isOpen={isConfirmingPayout}
+                    amount={summary.total_app_debt ?? 0}
+                    destination={payoutDestination}
+                    chargebackDebt={summary.total_chargeback_debt ?? 0}
+                    isLoading={isRequestingPayout}
+                    onClose={() => setIsConfirmingPayout(false)}
+                    onConfirm={handleRequestPayout}
+                />
+            ) : null}
         </div>
     );
 }
@@ -1437,6 +1534,7 @@ function DebtCompactListItem({
           : item.debt_state === "payable"
             ? "bg-primary/15 text-primary-text"
             : item.debt_state === "awaiting_reviews" ||
+                item.debt_state === "refund_review" ||
                 item.debt_state === "in_progress"
               ? "bg-warning/20 text-warning-text"
               : "bg-success/15 text-success-text";
@@ -1687,6 +1785,14 @@ function DebtFinancialDetailContent({
                 { id: "paid", title: "Cobro 100 %", state: "done" },
             ];
         }
+        if (item.debt_state === "refund_review") {
+            return [
+                { id: "cancelled", title: "Reserva cancelada", state: "done" },
+                { id: "refund", title: "Reembolso al cliente", state: "current" },
+                { id: "payable", title: "Disponible retiro", state: "upcoming" },
+                { id: "released", title: "Transferido", state: "upcoming" },
+            ];
+        }
         const isSettled = item.debt_state === "settled";
         const isPayable = item.debt_state === "payable";
         const isAwaiting =
@@ -1702,7 +1808,7 @@ function DebtFinancialDetailContent({
             },
             {
                 id: "reviews",
-                title: "Show y reseñas",
+                title: "Show y plazo de reclamo",
                 state: isSettled || isPayable
                     ? "done"
                     : isAwaiting
@@ -1772,7 +1878,7 @@ function DebtFinancialDetailContent({
                                     />
                                 }
                             >
-                                Desbloqueo en {countdown.clock}
+                                Se libera en {countdown.clock}
                             </Chip>
                         ) : null}
                     </div>
@@ -1810,8 +1916,10 @@ function DebtFinancialDetailContent({
                             : item.debt_state === "settled"
                               ? "Liquidado a tu cuenta"
                               : item.debt_state === "payable"
-                                ? "Listo para solicitar retiro"
-                                : "Protegido en custodia"}
+                                ? "Listo para pedir tu retiro"
+                                : item.debt_state === "refund_review"
+                                  ? "Lo que te quedará tras el reembolso"
+                                  : "Protegido en custodia"}
                     </p>
                 </div>
             </header>
@@ -1872,7 +1980,7 @@ function DebtFinancialDetailContent({
                                 />
                             }
                         >
-                            Reseña contratista:{" "}
+                            Reseña del cliente:{" "}
                             {item.has_contractor_review
                                 ? "Completada"
                                 : "Pendiente"}
@@ -1902,9 +2010,8 @@ function DebtFinancialDetailContent({
                     </div>
                     {item.debt_state === "awaiting_reviews" ? (
                         <p className="text-xs text-warning-text leading-snug">
-                            {!item.has_musician_review
-                                ? "Deja tu recomendación al cliente en la reserva para acelerar el desbloqueo, o se liberará automáticamente tras cumplirse las 24 h del fin del show."
-                                : "Esperando la reseña final del cliente (se desbloquea automáticamente a las 24 h de finalizado el show)."}
+                            Se libera cuando el cliente califica conforme o, si no
+                            reclama, 24 h después del fin del show.
                         </p>
                     ) : null}
                 </div>
@@ -1984,12 +2091,18 @@ function DebtFinancialDetailContent({
                     </div>
                 )}
 
+                {(item.refund_in_review ?? 0) > 0 ? (
+                    <p className="border-t border-default-200/70 pt-2.5 text-xs font-medium text-warning-text">
+                        {formatCurrency(item.refund_in_review ?? 0)} se devolverán al
+                        cliente por la cancelación. No forman parte de tu ingreso.
+                    </p>
+                ) : null}
                 {item.debt_state === "settled" && item.released_at ? (
                     <p className="text-xs text-success-text font-medium border-t border-default-200/70 pt-2.5">
                         Transferencia emitida el{" "}
                         {formatDateTime(item.released_at)}
                         {item.payout_reference
-                            ? ` · Ref. operación: ${item.payout_reference}`
+                            ? ` · Operación ${item.payout_reference}`
                             : ""}
                     </p>
                 ) : null}
@@ -2060,14 +2173,17 @@ function DebtFinancialDetailContent({
                 <div className="text-xs text-default-500">
                     {item.debt_state === "payable"
                         ? "Este monto ya está incluido en tu saldo disponible para retiro."
-                        : isDirect
+                        : item.debt_state === "refund_review"
+                          ? "Podrás retirar lo que te corresponda cuando se resuelva el reembolso."
+                          : isDirect
                           ? "Expediente respaldado con ubicación y registro en tu agenda."
                           : "Puedes revisar el contrato firmado y el chat desde el expediente."}
                 </div>
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
                     {item.debt_state === "payable" &&
                     (summary.total_app_debt ?? 0) > 0 &&
-                    !summary.pending_payout_request ? (
+                    !summary.pending_payout_request &&
+                    summary.payout_destination ? (
                         <Button
                             color="primary"
                             radius="full"
@@ -2084,7 +2200,7 @@ function DebtFinancialDetailContent({
                                 ) : undefined
                             }
                         >
-                            Solicitar retiro
+                            Pedir retiro
                         </Button>
                     ) : null}
 

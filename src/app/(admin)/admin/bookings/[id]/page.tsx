@@ -75,7 +75,7 @@ const REFUND_STATUS_META: Record<
     pending_approval: { label: "Por aprobar", color: "warning" },
     processing: { label: "Por transferir", color: "primary" },
     completed: { label: "Reembolsado", color: "success" },
-    failed: { label: "Con error (anterior)", color: "danger" },
+    failed: { label: "Por transferir", color: "warning" },
     rejected: { label: "Rechazado", color: "default" },
 };
 
@@ -83,10 +83,17 @@ function formatAmountInput(value: number): string {
     return value.toFixed(2);
 }
 
+const COMPLAINT_STATUS_LABELS: Record<string, string> = {
+    open: "Abierta, el músico aún no responde",
+    musician_accepted: "El músico la aceptó",
+    musician_responded: "El músico respondió",
+    settled: "Resuelta",
+};
+
 const CANCELLED_BY_LABELS: Record<string, string> = {
     musician: "el músico",
-    contractor: "el contratista",
-    admin: "admin",
+    contractor: "el cliente",
+    admin: "Chivapp",
 };
 
 export default function AdminBookingDetailPage({ params }: Props) {
@@ -161,7 +168,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                 description:
                     status === "rejected"
                         ? undefined
-                        : "Transfiere el monto al contratante y registra la transferencia aquí. Le avisamos al registrarla.",
+                        : "Transfiere el monto al cliente y registra la transferencia aquí. Le avisamos al registrarla.",
                 color: status === "rejected" ? "warning" : "success",
             });
             setIsRejectRefundOpen(false);
@@ -244,7 +251,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
     async function handleDisableShare() {
         try {
             await disableAdminBookingShare(id);
-            addToast({ title: "Share deshabilitado", color: "success" });
+            addToast({ title: "Enlace público desactivado", color: "success" });
             await load();
         } catch (error) {
             addToast({
@@ -329,6 +336,10 @@ export default function AdminBookingDetailPage({ params }: Props) {
                 title={booking.event_type}
                 description={`${formatBookingDate(booking.event_date)} · ${formatBookingTime(booking.start_time)} · ${
                     booking.location_city || booking.location_address
+                }${
+                    booking.original_event_date
+                        ? ` · Reprogramada: el reembolso se cuenta con la fecha original, ${formatBookingDate(booking.original_event_date)}`
+                        : ""
                 }`}
                 actions={
                     <Button
@@ -355,7 +366,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                             </Chip>
                             {booking.share_enabled ? (
                                 <Chip size="sm" color="success" variant="flat">
-                                    Share activo
+                                    Enlace público activo
                                 </Chip>
                             ) : null}
                             {booking.change_requested_by ? (
@@ -377,7 +388,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                                 </p>
                             </div>
                             <div className="rounded-xl border border-default-200 p-3">
-                                <p className="text-xs text-default-500">Contratista</p>
+                                <p className="text-xs text-default-500">Cliente</p>
                                 <p className="font-medium text-foreground">
                                     {booking.contractor_name || "—"}
                                 </p>
@@ -526,7 +537,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                                                     toAmount(booking.cancellation_refund_amount),
                                                 )}
                                             </b>{" "}
-                                            al contratista por tu cuenta (Yape, transferencia u
+                                            al cliente por tu cuenta (Yape, transferencia u
                                             otro). Luego registra la referencia de la operación:
                                             le avisamos por la app y por correo.
                                         </p>
@@ -578,7 +589,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                         <div className="flex flex-wrap gap-2">
                             {booking.share_enabled ? (
                                 <Button size="sm" variant="flat" onPress={handleDisableShare}>
-                                    Cortar share
+                                    Desactivar enlace público
                                 </Button>
                             ) : null}
                             {(booking.status === "payment_retained" ||
@@ -709,7 +720,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                         <h3 className="text-lg font-bold text-danger">Queja</h3>
                         <p className="text-sm">
                             <span className="text-default-500">Estado: </span>
-                            {booking.complaint.status}
+                            {COMPLAINT_STATUS_LABELS[booking.complaint.status] ?? "En revisión"}
                         </p>
                         <p className="text-sm">{booking.complaint.reason}</p>
                         {booking.complaint.musician_response ? (
@@ -747,8 +758,8 @@ export default function AdminBookingDetailPage({ params }: Props) {
                             <ModalHeader>¿Rechazar el reembolso?</ModalHeader>
                             <ModalBody>
                                 <p className="text-sm text-default-600">
-                                    El contratista no recibirá devolución por esta
-                                    cancelación. Todo lo retenido quedará para liquidar al
+                                    El cliente no recibirá devolución por esta
+                                    cancelación. Todo lo retenido quedará por pagar al
                                     músico. Esta acción no se puede deshacer.
                                 </p>
                             </ModalBody>

@@ -2,6 +2,8 @@ import { apiFetch } from "@/lib/api";
 import type {
     BookingBatchCreate,
     BookingChangeDecision,
+    BookingRescheduleCheckOut,
+    BookingRescheduleRequest,
     BookingCreate,
     BookingEventChangeRequest,
     BookingMessageCreate,
@@ -17,6 +19,8 @@ import type {
     CancellationQuoteOut,
     ContractorRecommendationOut,
     MusicianBookingCreate,
+    OtherProfilePending,
+    ShowProblemKind,
 } from "@/types/api";
 
 export function listBookings() {
@@ -143,6 +147,20 @@ export function decideBookingChange(id: string, payload: BookingChangeDecision) 
 export function cancelBookingChange(id: string) {
     return apiFetch<BookingOut>(`/bookings/${id}/cancel-change`, {
         method: "POST",
+    });
+}
+
+/** Si esa fecha está libre, antes de proponerla o aceptarla. */
+export function checkBookingReschedule(id: string, slot: Omit<BookingRescheduleRequest, "notes">) {
+    const params = new URLSearchParams({ event_date: slot.event_date, start_time: slot.start_time });
+    if (slot.end_time) params.set("end_time", slot.end_time);
+    return apiFetch<BookingRescheduleCheckOut>(`/bookings/${id}/reschedule-check?${params}`);
+}
+
+export function proposeBookingReschedule(id: string, payload: BookingRescheduleRequest) {
+    return apiFetch<BookingOut>(`/bookings/${id}/reschedule`, {
+        method: "POST",
+        body: JSON.stringify(payload),
     });
 }
 
@@ -288,6 +306,32 @@ export function recommendContractor(
             body: JSON.stringify(payload),
         },
     );
+}
+
+/** «Cerrar y calificar» del músico: inicia, finaliza y recomienda en una sola operación. */
+export function closeShow(id: string, payload: { rating: number; comment?: string }) {
+    return apiFetch<BookingOut>(`/bookings/${id}/close-show`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+/** «Tuve un problema» del músico: cierra el show y deja el dinero en revisión. */
+export function reportShowProblem(id: string, payload: { kind: ShowProblemKind; details: string }) {
+    return apiFetch<BookingOut>(`/bookings/${id}/report-problem`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+    });
+}
+
+/** Reabre una cotización que venció para que el músico vuelva a cotizar. */
+export function requoteBooking(id: string) {
+    return apiFetch<BookingOut>(`/bookings/${id}/requote`, { method: "POST" });
+}
+
+/** Reservas por atender en los otros perfiles de la misma persona. */
+export function listOtherProfilesPending() {
+    return apiFetch<OtherProfilePending[]>("/bookings/other-profiles-pending");
 }
 
 export function completeBooking(id: string) {

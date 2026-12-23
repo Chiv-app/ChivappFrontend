@@ -1,4 +1,4 @@
-import { apiFetch, ApiError } from "@/lib/api";
+import { PAYMENT_TIMEOUT_MS, apiFetch, ApiError } from "@/lib/api";
 import type {
     ContractorExpensesSummary,
     ContractorOperationItem,
@@ -49,7 +49,7 @@ function expensesToOperations(
                   : item.status === "failed"
                     ? "rejected"
                     : "done",
-        direction: "out",
+        direction: ["retained", "released", "refunded"].includes(item.status) ? "out" : "none",
         title: isFullPaymentType(item.payment_type) ? "Pago total" : "Pago",
         subtitle: null,
         cta_label: "Ver reserva",
@@ -67,11 +67,16 @@ function expensesToOperations(
         source: "payment",
     }));
 
+    // Solo es gasto lo retenido o ya entregado: un intento sin cobrar no suma.
+    const charged = summary.items
+        .filter((item) => item.status === "retained" || item.status === "released")
+        .reduce((acc, item) => acc + item.amount, 0);
+
     return {
         currency: summary.currency,
-        total_out: summary.items.reduce((acc, item) => acc + item.amount, 0),
+        total_out: charged,
         total_in: 0,
-        net_out: summary.items.reduce((acc, item) => acc + item.amount, 0),
+        net_out: charged,
         total_quoted: summary.total_quoted,
         total_released: summary.total_released,
         total_retained: summary.total_retained,
@@ -105,6 +110,7 @@ export function createMercadoPagoPreference(payload: MercadoPagoPreferenceReques
     return apiFetch<MercadoPagoPreferenceResponse>("/payments/mercadopago/preference", {
         method: "POST",
         body: JSON.stringify(payload),
+        timeoutMs: PAYMENT_TIMEOUT_MS,
     });
 }
 
@@ -119,6 +125,7 @@ export function checkMercadoPagoPaymentStatus(
     const query = params.toString() ? `?${params.toString()}` : "";
     return apiFetch<MercadoPagoPaymentCheckResponse>(
         `/payments/mercadopago/check-status/${bookingId}${query}`,
+        { timeoutMs: PAYMENT_TIMEOUT_MS },
     );
 }
 
@@ -126,6 +133,7 @@ export function processMercadoPagoPayment(payload: MercadoPagoProcessPaymentRequ
     return apiFetch<MercadoPagoProcessPaymentResponse>("/payments/mercadopago/process", {
         method: "POST",
         body: JSON.stringify(payload),
+        timeoutMs: PAYMENT_TIMEOUT_MS,
     });
 }
 

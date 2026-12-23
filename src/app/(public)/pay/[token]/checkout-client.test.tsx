@@ -9,11 +9,15 @@ const {
     checkIdentityMock,
     useIsClientMock,
     addToastMock,
+    preparedMock,
+    sendOtpMock,
 } = vi.hoisted(() => ({
     checkoutBookingLinkMock: vi.fn(),
     checkIdentityMock: vi.fn(),
     useIsClientMock: vi.fn(() => true),
     addToastMock: vi.fn(),
+    preparedMock: vi.fn(),
+    sendOtpMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -43,7 +47,7 @@ vi.mock("@/lib/booking-links", () => ({
         normal_fee_amount: 10,
         first_booking_promo_eligible: false,
     }),
-    sendOtpBookingLink: vi.fn(),
+    sendOtpBookingLink: (...args: unknown[]) => sendOtpMock(...args),
     saveBookingLinkProgress: vi.fn().mockResolvedValue({
         open_count: 1,
         current_step: 1,
@@ -99,20 +103,20 @@ vi.mock("@/components/ui/signature-pad", () => ({
 }));
 
 vi.mock("@/components/booking/booking-mercadopago-modal", () => ({
-    default: ({
-        isOpen,
-        onClose,
-    }: {
-        isOpen: boolean;
-        onClose: () => void;
-    }) =>
-        isOpen ? (
-            <div data-testid="mp-modal">
-                <button type="button" onClick={onClose}>
-                    Cerrar modal de pago
-                </button>
-            </div>
-        ) : null,
+    default: ({ prepare, initialPhone, initialDocument }: {
+        prepare: () => Promise<unknown>;
+        initialPhone: string;
+        initialDocument: string;
+    }) => (
+        <button
+            type="button"
+            data-phone={initialPhone}
+            data-doc={initialDocument}
+            onClick={() => void prepare().then(preparedMock, preparedMock)}
+        >
+            Pagar
+        </button>
+    ),
 }));
 
 vi.mock("@heroui/react", async (importOriginal) => {
@@ -293,27 +297,24 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
         // Accept terms via clickwrap -> First checkout
         await user.click(screen.getByRole("checkbox"));
         await user.click(
-            screen.getByRole("button", { name: /Pagar y confirmar/i }),
+            screen.getByRole("button", { name: "Pagar" }),
         );
 
         await waitFor(() => {
             expect(checkoutBookingLinkMock).toHaveBeenCalledTimes(1);
         });
-        expect(screen.getByTestId("mp-modal")).toBeInTheDocument();
+        await waitFor(() => expect(preparedMock).toHaveBeenLastCalledWith(
+            expect.objectContaining({ contractBodySha256: "hash-1" }),
+        ));
+        expect(screen.getByRole("button", { name: "Pagar" })).toHaveAttribute("data-phone", "999888777");
 
-        // Close modal without paying, click "Pagar y confirmar" without changes -> does NOT call checkout again
+        // Volver a pagar sin cambios no crea otra reserva
         await user.click(
-            screen.getByRole("button", { name: /Cerrar modal de pago/i }),
-        );
-        await user.click(
-            screen.getByRole("button", { name: /Pagar y confirmar/i }),
+            screen.getByRole("button", { name: "Pagar" }),
         );
         expect(checkoutBookingLinkMock).toHaveBeenCalledTimes(1);
 
-        // Close modal, go back to Step 1, change eventType, return to Step 2 -> MUST call checkout a 2nd time
-        await user.click(
-            screen.getByRole("button", { name: /Cerrar modal de pago/i }),
-        );
+        // Go back to Step 1, change eventType, return to Step 2 -> MUST call checkout a 2nd time
         await user.click(
             screen.getByRole("button", { name: /1\. Datos del evento/i }),
         );
@@ -323,7 +324,7 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
             screen.getByRole("button", { name: /2\. Tus datos y pago/i }),
         );
         await user.click(
-            screen.getByRole("button", { name: /Pagar y confirmar/i }),
+            screen.getByRole("button", { name: "Pagar" }),
         );
 
         await waitFor(() => {
@@ -347,7 +348,7 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
         await user.click(screen.getByRole("button", { name: /Continuar al paso 2/i }));
 
         // Attempt to pay/confirm with empty Step 2 fields
-        await user.click(screen.getByRole("button", { name: /Pagar y confirmar/i }));
+        await user.click(screen.getByRole("button", { name: "Pagar" }));
 
         const nameInput = screen.getByLabelText(/Nombre y apellidos completos/i);
         expect(nameInput).toHaveAttribute("aria-invalid", "true");
@@ -363,5 +364,27 @@ describe("CheckoutClient (FE4-08, FE5-06, FE6-07)", () => {
                 screen.getByText(/Crearás tu reserva con este correo\. Al confirmar el pago te enviaremos un enlace para activar tu cuenta/i),
             ).toBeInTheDocument();
         });
+    });
+
+    it.each([
+        ["enviado", null, /Enviamos un código a cliente@example\.com/i, "Reenviar código"],
+        ["fallido", new Error("No pudimos enviar el código a tu correo."), /No pudimos enviar el código/i, "Intentar otra vez"],
+    ])("con cuenta existente envía el código solo y dice la verdad si queda %s (C1)", async (_, failure, text, button) => {
+        checkIdentityMock.mockResolvedValue({ status: "exists_verified", message: "Este correo ya existe." });
+        if (failure) sendOtpMock.mockRejectedValue(failure);
+        else sendOtpMock.mockResolvedValue({ message: "OTP enviado" });
+        const user = userEvent.setup();
+        render(<CheckoutClient linkData={{ ...makeLinkData(), event_type: "Boda" }} />);
+        const emailInput = screen.getByLabelText(/Correo electrónico/i);
+        await user.type(emailInput, "cliente@example.com");
+        await user.tab();
+        expect(await screen.findByText(text)).toBeInTheDocument();
+        expect(screen.getByLabelText("Código de 6 dígitos")).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: button })).toBeInTheDocument();
+        // Salir otra vez del mismo correo no gasta otro envío.
+        await user.click(emailInput);
+        await user.tab();
+        await waitFor(() => expect(checkIdentityMock).toHaveBeenCalledTimes(2));
+        expect(sendOtpMock).toHaveBeenCalledTimes(1);
     });
 });

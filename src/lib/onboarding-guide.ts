@@ -1,4 +1,5 @@
 import { GROUP_SIZE_OPTIONS, type GroupSize, type ProfileDetails, type ProfileKind, parseDetails } from "@/lib/profile-details";
+import { GENRES } from "@/lib/genres";
 import type { MusicianProfileOut } from "@/types/api";
 
 /** Pasos de la guía de alta del músico, en orden. */
@@ -45,17 +46,26 @@ export const ADDITIONAL_FLOW: GuideStepId[] = FLOW_STEPS.filter((s) => s !== "dn
  */
 export const MEMBER_FLOW: GuideStepId[] = ["tipo", "nombre", "toca", "revision"];
 
-export function flowFor(additional: boolean, memberOnly = false): GuideStepId[] {
+/**
+ * «Mejorar perfil» de quien ya publicó: solo lo que el alta rápida no pidió. Lo demás (tipo, eventos, detalles del
+ * show, cobertura, videos, repertorio…) se edita en «Mi perfil», sin volver a preguntar lo que ya respondió.
+ */
+export const IMPROVE_FLOW: GuideStepId[] = ["foto", "bio", "dni"];
+const IMPROVE_ADDITIONAL_FLOW: GuideStepId[] = ["foto", "bio"];
+
+export function flowFor(additional: boolean, memberOnly = false, improving = false): GuideStepId[] {
     if (memberOnly) return MEMBER_FLOW;
+    if (improving) return additional ? IMPROVE_ADDITIONAL_FLOW : IMPROVE_FLOW;
     return additional ? ADDITIONAL_FLOW : FLOW_STEPS;
 }
 
-export function guideStepsFor(additional: boolean, memberOnly = false): GuideStepId[] {
-    return ["welcome", ...flowFor(additional, memberOnly), "enviado"];
+export function guideStepsFor(additional: boolean, memberOnly = false, improving = false): GuideStepId[] {
+    const flow = flowFor(additional, memberOnly, improving);
+    return improving && !memberOnly ? [...flow, "enviado"] : ["welcome", ...flow, "enviado"];
 }
 
 /** Pasos que no bloquean: se pueden omitir y completar después desde «Mi perfil». */
-export const OPTIONAL_STEPS: GuideStepId[] = ["eventos", "show", "reservas"];
+export const OPTIONAL_STEPS: GuideStepId[] = ["eventos", "show", "reservas", "dni"];
 
 export type ChapterId = "tu" | "musica" | "show" | "imagen" | "verificacion";
 
@@ -123,23 +133,10 @@ export const STEP_LABELS: Record<GuideStepId, string> = {
     dni: "Identidad",
     firma: "Firma",
     revision: "Revisión",
-    enviado: "Enviado",
+    enviado: "Listo",
 };
 
-export const GENRE_OPTIONS = [
-    "Salsa",
-    "Cumbia",
-    "Rock",
-    "Pop",
-    "Balada",
-    "Música criolla",
-    "Huayno",
-    "Jazz",
-    "Reggaetón",
-    "Bachata",
-    "Boleros",
-    "Folclore",
-];
+export const GENRE_OPTIONS = GENRES;
 
 export const INSTRUMENT_OPTIONS = [
     "Voz",
@@ -258,7 +255,7 @@ export function dataFromProfile(profile: MusicianProfileOut, fallbackFullname?: 
 }
 
 /** Valida un paso. Devuelve el primer problema (con el campo al que enfocar) o null. */
-export function validateStep(step: GuideStepId, d: GuideData, additional = false): GuideError | null {
+export function validateStep(step: GuideStepId, d: GuideData): GuideError | null {
     switch (step) {
         case "tipo":
             if (d.isEnsembleOnly) return null;
@@ -307,7 +304,7 @@ export function validateStep(step: GuideStepId, d: GuideData, additional = false
             // Los contratos usan aceptación electrónica clickwrap (SHA-256 + timestamp + IP).
             return null;
         case "revision": {
-            const missing = incompleteSteps(d, additional);
+            const missing = incompleteSteps(d);
             return missing.length === 0
                 ? null
                 : {
@@ -320,15 +317,16 @@ export function validateStep(step: GuideStepId, d: GuideData, additional = false
     }
 }
 
-const DATA_STEPS: GuideStepId[] = ["tipo", "nombre", "toca", "donde", "foto", "bio", "dni", "firma"];
+// El documento no está: es opcional y solo da la etiqueta «Verificado».
+const DATA_STEPS: GuideStepId[] = ["tipo", "nombre", "toca", "donde", "foto", "bio"];
 const MEMBER_DATA_STEPS: GuideStepId[] = ["tipo", "nombre", "toca"];
 
 /** Pasos con datos que aún faltan, en orden. */
-export function incompleteSteps(d: GuideData, additional = false): GuideStepId[] {
+export function incompleteSteps(d: GuideData): GuideStepId[] {
     if (d.isEnsembleOnly) {
         return MEMBER_DATA_STEPS.filter((s) => validateStep(s, d) !== null);
     }
-    return DATA_STEPS.filter((s) => !(additional && (s === "dni" || s === "firma"))).filter((s) => validateStep(s, d) !== null);
+    return DATA_STEPS.filter((s) => validateStep(s, d) !== null);
 }
 
 /**
@@ -340,12 +338,18 @@ function hasAnyProgress(d: GuideData): boolean {
 }
 
 /** Paso en el que retomar: la bienvenida si no hay avance, o el primer paso incompleto. */
-export function resumeStep(d: GuideData, additional = false): GuideStepId {
+export function resumeStep(d: GuideData): GuideStepId {
     if (d.isEnsembleOnly) {
-        return incompleteSteps(d, additional)[0] ?? "revision";
+        return incompleteSteps(d)[0] ?? "revision";
     }
     if (!hasAnyProgress(d)) return "welcome";
-    return incompleteSteps(d, additional)[0] ?? "revision";
+    return incompleteSteps(d)[0] ?? "revision";
+}
+
+/** Paso por el que empezar «Mejorar perfil»: lo primero que falte o, si todo está, lo primero de la lista. */
+export function improveStep(d: GuideData, additional = false): GuideStepId {
+    const flow = flowFor(additional, false, true);
+    return flow.find((s) => validateStep(s, d) !== null) ?? flow[0];
 }
 
 /** Borrador de biografía con los datos ya dados (sin IA: es una plantilla). */

@@ -4,6 +4,8 @@ import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import {
     type CSSProperties,
     type PointerEvent as ReactPointerEvent,
+    useEffect,
+    useEffectEvent,
     useRef,
     useState,
 } from "react";
@@ -47,6 +49,9 @@ interface EdgeSnapPosition {
     edge: SnapEdge;
     offsetPercent: number;
 }
+
+/** Lo emite el menú de la cuenta para abrir la ayuda. */
+export const OPEN_HELP_EVENT = "chivapp:open-help";
 
 const STORAGE_KEY = "chivapp_help_widget_edge_v1";
 const BUTTON_SIZE = 48;
@@ -261,6 +266,18 @@ export default function HelpWidget() {
         }
     }
 
+    // En los paneles, en pantallas chicas, el botón flotante taparía montos y estados: se abre desde el menú de la cuenta.
+    const isPanel = /^\/(musician|contractor|admin)(\/|$)/.test(pathname) && !pathname.includes("/onboarding");
+
+    const openHelp = useEffectEvent(() => {
+        onOpen();
+        void loadMyTickets();
+    });
+    useEffect(() => {
+        window.addEventListener(OPEN_HELP_EVENT, openHelp);
+        return () => window.removeEventListener(OPEN_HELP_EVENT, openHelp);
+    }, []);
+
     const canSubmit =
         message.trim().length >= 5 &&
         (!!user || (guestName.trim() && guestEmail.trim()));
@@ -272,6 +289,7 @@ export default function HelpWidget() {
         pathname.startsWith("/musician/profile") ||
         pathname.startsWith("/contractor/profile") ||
         pathname.startsWith("/musician/earnings") ||
+        pathname.startsWith("/musician/assistant") ||
         pathname.startsWith("/musician/reports") ||
         pathname.startsWith("/p/") ||
         pathname.startsWith("/pay/");
@@ -319,7 +337,7 @@ export default function HelpWidget() {
                     void loadMyTickets();
                 }}
                 aria-label="Ayuda y comentarios"
-                className={`fixed z-40 flex items-center justify-center size-12 rounded-full border border-default-200/70 bg-content1/90 backdrop-blur-md shadow-elevated text-default-600 hover:text-primary-text hover:border-primary/40 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${positionClass}`}
+                className={`fixed z-40 ${isPanel ? "hidden lg:flex" : "flex"} items-center justify-center size-12 rounded-full border border-default-200/70 bg-content1/90 backdrop-blur-md shadow-elevated text-default-600 hover:text-primary-text hover:border-primary/40 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${positionClass}`}
             >
                 <Icon
                     icon="material-symbols:support-agent"

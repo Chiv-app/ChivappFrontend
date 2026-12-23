@@ -19,7 +19,12 @@ import {
     useDisclosure,
 } from "@heroui/react";
 import AdminPageHeader from "@/components/admin/admin-page-header";
-import { getAdminSupportTickets, respondAdminSupportTicket } from "@/lib/admin";
+import {
+    getAdminSupportTicket,
+    getAdminSupportTickets,
+    respondAdminSupportTicket,
+} from "@/lib/admin";
+import { SELECT_IN_MODAL } from "@/lib/select-in-modal";
 import { formatRelativeTime } from "@/lib/format-time";
 import type { AdminSupportTicketOut, SupportTicketStatus } from "@/types/api";
 
@@ -44,6 +49,30 @@ const STATUS_LABEL: Record<SupportTicketStatus, string> = {
 
 const PAGE_SIZE = 100;
 
+/** Dice lo que de verdad pasó con la respuesta: correo, aviso en la app, o ninguno. */
+function describeDelivery(ticket: AdminSupportTicketOut): { reached: boolean; text: string } {
+    const inApp = Boolean(ticket.notified_in_app);
+    if (ticket.email_status === "sent") {
+        return {
+            reached: true,
+            text: inApp ? "Le llegó por correo y como aviso en la app." : "Le llegó por correo.",
+        };
+    }
+    const reason = !ticket.submitter_email
+        ? "No dejó un correo."
+        : ticket.email_status === "failed"
+          ? "El correo no salió."
+          : "No se envió por correo.";
+    return inApp
+        ? { reached: true, text: `${reason} La verá como aviso en la app.` }
+        : {
+              reached: false,
+              text: ticket.submitter_email
+                  ? `${reason} Escríbele a ${ticket.submitter_email}.`
+                  : reason,
+          };
+}
+
 export default function AdminSupportPage() {
     const [tickets, setTickets] = useState<AdminSupportTicketOut[]>([]);
     const [status, setStatus] = useState<"all" | SupportTicketStatus>("open");
@@ -56,6 +85,36 @@ export default function AdminSupportPage() {
     const [nextStatus, setNextStatus] = useState<SupportTicketStatus>("resolved");
     const [isSaving, setIsSaving] = useState(false);
     const detailModal = useDisclosure();
+    const openDetail = detailModal.onOpen;
+
+    const openTicket = useCallback(
+        (ticket: AdminSupportTicketOut) => {
+            setSelected(ticket);
+            setResponse(ticket.admin_response ?? "");
+            setNextStatus("resolved");
+            openDetail();
+        },
+        [openDetail],
+    );
+
+    // «Por hacer» y los avisos enlazan con ?ticket=: se abre directo, sin importar el filtro.
+    useEffect(() => {
+        const ticketId = new URLSearchParams(window.location.search).get("ticket");
+        if (!ticketId) return;
+        let cancelled = false;
+        getAdminSupportTicket(ticketId)
+            .then((ticket) => {
+                if (!cancelled) openTicket(ticket);
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    addToast({ title: "No se encontró ese mensaje", color: "warning" });
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [openTicket]);
 
     const load = useCallback(async () => {
         setLoading(true);
@@ -74,7 +133,7 @@ export default function AdminSupportPage() {
             setLoadError(
                 err instanceof Error
                     ? err.message
-                    : "No se pudieron cargar los tickets de soporte.",
+                    : "No se pudieron cargar los mensajes de soporte.",
             );
         } finally {
             setLoading(false);
@@ -93,7 +152,7 @@ export default function AdminSupportPage() {
             setHasMore(data.length === PAGE_SIZE);
         } catch (err) {
             addToast({
-                title: "No se pudieron cargar más tickets",
+                title: "No se pudieron cargar más mensajes",
                 description: err instanceof Error ? err.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -109,27 +168,34 @@ export default function AdminSupportPage() {
         return () => window.clearTimeout(t);
     }, [load]);
 
-    function openTicket(ticket: AdminSupportTicketOut) {
-        setSelected(ticket);
-        setResponse(ticket.admin_response ?? "");
-        setNextStatus(ticket.status === "open" ? "in_progress" : "resolved");
-        detailModal.onOpen();
-    }
-
     async function handleRespond() {
         if (!selected || !response.trim()) return;
         setIsSaving(true);
         try {
-            await respondAdminSupportTicket(selected.id, {
+            const updated = await respondAdminSupportTicket(selected.id, {
                 response: response.trim(),
                 status: nextStatus,
             });
-            addToast({ title: "Respuesta enviada", color: "success" });
+            const delivery = describeDelivery(updated);
+            addToast({
+                title: delivery.reached ? "Respuesta enviada" : "Respuesta guardada, pero no enviada",
+                description: delivery.text,
+                color:
+                    updated.email_status === "sent"
+                        ? "success"
+                        : delivery.reached
+                          ? "warning"
+                          : "danger",
+            });
             detailModal.onClose();
             setSelected(null);
             await load();
-        } catch {
-            addToast({ title: "No se pudo guardar la respuesta", color: "danger" });
+        } catch (err) {
+            addToast({
+                title: "No se pudo guardar la respuesta",
+                description: err instanceof Error ? err.message : "Intenta de nuevo.",
+                color: "danger",
+            });
         } finally {
             setIsSaving(false);
         }
@@ -228,13 +294,24 @@ export default function AdminSupportPage() {
                                 <p className="text-sm text-default-600 line-clamp-3">
                                     {ticket.message}
                                 </p>
+                                {ticket.admin_response && ticket.email_status ? (
+                                    <p
+                                        className={`text-xs ${
+                                            describeDelivery(ticket).reached
+                                                ? "text-default-500"
+                                                : "text-danger-text"
+                                        }`}
+                                    >
+                                        {describeDelivery(ticket).text}
+                                    </p>
+                                ) : null}
                                 <div className="flex flex-wrap gap-2">
                                     <Button
-                                        size="sm"
+                                        className="min-h-11"
                                         variant="flat"
                                         onPress={() => openTicket(ticket)}
                                     >
-                                        Ver y responder
+                                        {ticket.admin_response ? "Ver respuesta" : "Ver y responder"}
                                     </Button>
                                 </div>
                             </CardBody>
@@ -289,7 +366,7 @@ export default function AdminSupportPage() {
                                         <p className="text-base text-foreground whitespace-pre-wrap rounded-2xl border border-default-200/70 p-4">
                                             {selected.message}
                                         </p>
-                                        <Select
+                                        <Select popoverProps={SELECT_IN_MODAL}
                                             label="Nuevo estado"
                                             selectedKeys={new Set([nextStatus])}
                                             onSelectionChange={(keys) => {
@@ -308,6 +385,14 @@ export default function AdminSupportPage() {
                                             onValueChange={setResponse}
                                             variant="bordered"
                                             minRows={4}
+                                            maxLength={2000}
+                                            description={
+                                                selected.submitter_email
+                                                    ? `Se enviará a ${selected.submitter_email}${selected.user_id ? " y como aviso en la app" : ""}.`
+                                                    : selected.user_id
+                                                      ? "Le llegará como aviso en la app."
+                                                      : "No dejó un correo: solo quedará guardada aquí."
+                                            }
                                         />
                                     </div>
                                 ) : null}

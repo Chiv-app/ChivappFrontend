@@ -81,11 +81,12 @@ export function SelectableCard({
 
 type BarProps = {
     selected: Array<{ id: string; name: string }>;
+    eventDate?: string;
     onClear: () => void;
 };
 
 /** Barra fija con el resumen de la selección y el botón para continuar. */
-export function MultiQuoteBar({ selected, onClear }: BarProps) {
+export function MultiQuoteBar({ selected, eventDate, onClear }: BarProps) {
     const count = selected.length;
     const ready = count >= MULTI_QUOTE_MIN;
     return (
@@ -115,7 +116,7 @@ export function MultiQuoteBar({ selected, onClear }: BarProps) {
                 {ready ? (
                     <Button
                         as={Link}
-                        href={buildMultiQuoteHref(selected.map((item) => item.id))}
+                        href={buildMultiQuoteHref(selected.map((item) => item.id), eventDate)}
                         color="primary"
                         radius="lg"
                         className="font-semibold"

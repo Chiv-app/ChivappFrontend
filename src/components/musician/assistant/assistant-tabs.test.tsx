@@ -1,9 +1,11 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   AssistantConversationOut,
   AssistantMessageItem,
+  AssistantKnowledgeEntry,
   MusicianAssistantConfigOut,
   MusicianWhatsAppChannelOut,
 } from "@/lib/assistant";
@@ -12,6 +14,15 @@ import AssistantPendingTab from "./pending-tab";
 import AssistantVersionsTab from "./versions-tab";
 import AssistantFlowTab from "./flow-tab";
 import AssistantKnowledgeTab from "./knowledge-tab";
+import BlockedList, { type BlockedContacts } from "./blocked-list";
+import { ConversationDetail } from "./conversations-tab";
+import { conversationAiState } from "./conversation-status";
+import {
+  EMPTY_KNOWLEDGE,
+  draftFromConfig,
+  type KnowledgeDraft,
+  type TrainingDraft,
+} from "./training-draft";
 
 const api = vi.hoisted(() => ({
   createAssistantKnowledge: vi.fn(),
@@ -22,7 +33,6 @@ const api = vi.hoisted(() => ({
   dismissAssistantPending: vi.fn(),
   listAssistantVersions: vi.fn(),
   restoreAssistantVersion: vi.fn(),
-  saveAssistantConfigChange: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -212,12 +222,69 @@ describe("Pendientes", () => {
 
     expect(screen.getByText("Preguntaron 3 veces")).toBeInTheDocument();
     await user.type(screen.getByLabelText("Tu respuesta"), "Sí, con sonido propio.");
-    await user.click(screen.getByRole("button", { name: "Guardar y enseñar" }));
+    await user.click(screen.getByRole("button", { name: "Solo enseñar" }));
 
     await waitFor(() =>
-      expect(api.answerAssistantPending).toHaveBeenCalledWith("q-1", "Sí, con sonido propio.", PROFILE),
+      expect(api.answerAssistantPending).toHaveBeenCalledWith("q-1", "Sí, con sonido propio.", PROFILE, {
+        replyToClient: false,
+      }),
     );
     expect(onResolved).toHaveBeenCalledWith("q-1");
+  });
+
+  it("responde al cliente y enseña en un solo paso, con acceso al chat", async () => {
+    const user = userEvent.setup();
+    const onResolved = vi.fn();
+    const onOpen = vi.fn();
+    api.answerAssistantPending.mockResolvedValue({ id: "k-1", clients_sent: 1, clients_failed: 0 });
+    render(
+      <AssistantPendingTab
+        profileId={PROFILE}
+        conversations={[]}
+        pending={[
+          {
+            ...pending,
+            clients: [{ conversation_id: "c-9", client_name: "Rosa", channel: "whatsapp", can_reply: true }],
+          },
+        ]}
+        onPendingResolved={onResolved}
+        onOpenConversation={onOpen}
+      />,
+    );
+
+    await user.click(screen.getByRole("button", { name: "Ver chat de Rosa" }));
+    expect(onOpen).toHaveBeenCalledWith("c-9");
+    await user.type(screen.getByLabelText("Tu respuesta"), "Sí, con sonido propio.");
+    await user.click(screen.getByRole("button", { name: "Responder al cliente y enseñar" }));
+
+    await waitFor(() =>
+      expect(api.answerAssistantPending).toHaveBeenCalledWith("q-1", "Sí, con sonido propio.", PROFILE, {
+        replyToClient: true,
+      }),
+    );
+    expect(onResolved).toHaveBeenCalledWith("q-1");
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Respuesta enviada y aprendida" }));
+  });
+
+  it("con las 24 horas vencidas lo explica y solo deja enseñar", () => {
+    render(
+      <AssistantPendingTab
+        profileId={PROFILE}
+        conversations={[]}
+        pending={[
+          {
+            ...pending,
+            clients: [{ conversation_id: "c-9", client_name: "Rosa", channel: "whatsapp", can_reply: false }],
+          },
+        ]}
+        onPendingResolved={vi.fn()}
+        onOpenConversation={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/hasta 24 horas después/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Responder al cliente y enseñar" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solo enseñar" })).toBeInTheDocument();
   });
 
   it("muestra el motivo del 422 y no quita la duda", async () => {
@@ -235,7 +302,7 @@ describe("Pendientes", () => {
     );
 
     await user.type(screen.getByLabelText("Tu respuesta"), "La mitad por adelantado.");
-    await user.click(screen.getByRole("button", { name: "Guardar y enseñar" }));
+    await user.click(screen.getByRole("button", { name: "Solo enseñar" }));
 
     expect(await screen.findByText(CONTRACT_DETAIL)).toBeInTheDocument();
     expect(onResolved).not.toHaveBeenCalled();
@@ -307,129 +374,280 @@ describe("Cómo atiende", () => {
   } as MusicianAssistantConfigOut;
   const channel = {
     is_active: true,
-    ignore_ensemble_members: true,
-    ignore_personal_chats: true,
+    ignore_ensemble_members: false,
     auto_pause_on_human_reply: true,
-  } as MusicianWhatsAppChannelOut;
+    ignored_phones: ["999000111"],
+  } as unknown as MusicianWhatsAppChannelOut;
 
-  function renderFlow(overrides: { onChannelChange?: () => Promise<void>; onConfigSaved?: () => void } = {}) {
-    return render(
+  function Harness({ onChannelChange = vi.fn().mockResolvedValue(undefined), onDraft = vi.fn() }) {
+    const [draft, setDraft] = useState<TrainingDraft>(() => draftFromConfig(config));
+    return (
       <AssistantFlowTab
-        config={config}
-        profileId={PROFILE}
+        draft={draft}
+        onChange={(patch) => {
+          onDraft(patch);
+          setDraft((d) => ({ ...d, ...patch }));
+        }}
         channel={channel}
-        onChannelChange={overrides.onChannelChange ?? vi.fn().mockResolvedValue(undefined)}
-        onConfigSaved={overrides.onConfigSaved ?? vi.fn()}
+        onChannelChange={onChannelChange}
         onGoTo={vi.fn()}
-      />,
+      />
     );
   }
 
   it("un interruptor de protección usa el mismo cliente del canal de WhatsApp", async () => {
     const user = userEvent.setup();
     const onChannelChange = vi.fn().mockResolvedValue(undefined);
-    renderFlow({ onChannelChange });
+    render(<Harness onChannelChange={onChannelChange} />);
 
-    await user.click(screen.getByRole("switch", { name: /Filtro de chats personales o familiares/ }));
+    await user.click(screen.getByRole("switch", { name: /Pausar cuando yo escribo/ }));
 
-    expect(onChannelChange).toHaveBeenCalledWith({ ignore_personal_chats: false });
+    expect(onChannelChange).toHaveBeenCalledWith({ auto_pause_on_human_reply: false });
+  });
+
+  it("ya no existe el filtro de chats personales", () => {
+    render(<Harness />);
+    expect(screen.queryByText(/personales|familia/i)).not.toBeInTheDocument();
   });
 
   it("«fuera de cobertura» está siempre activo y bloqueado", () => {
-    renderFlow();
+    render(<Harness />);
     const locked = screen.getByRole("switch", { name: /fuera de tus zonas de cobertura/ });
     expect(locked).toBeChecked();
     expect(locked).toBeDisabled();
   });
 
-  it("guarda las reglas con la configuración completa", async () => {
+  it("los avisos van al borrador común y avisan si los invitados están fuera de rango", async () => {
     const user = userEvent.setup();
-    const onConfigSaved = vi.fn();
-    api.saveAssistantConfigChange.mockResolvedValue({
-      ...config,
-      escalation_rules: { big_event_on: true, big_event_guests: 100, special_date_on: false, unknown_question_on: true },
+    const onDraft = vi.fn();
+    render(<Harness onDraft={onDraft} />);
+
+    await user.click(screen.getByRole("switch", { name: /Evento grande/ }));
+    expect(onDraft).toHaveBeenCalledWith({
+      escalation_rules: expect.objectContaining({ big_event_on: true }),
     });
-    renderFlow({ onConfigSaved });
-
-    expect(screen.getByRole("button", { name: "Guardar avisos" })).toBeDisabled();
-    await user.click(screen.getByRole("switch", { name: /Evento grande/ }));
-    await user.click(screen.getByRole("button", { name: "Guardar avisos" }));
-
-    await waitFor(() =>
-      expect(api.saveAssistantConfigChange).toHaveBeenCalledWith(
-        config,
-        {
-          escalation_rules: { big_event_on: true, big_event_guests: 100, special_date_on: false, unknown_question_on: true },
-        },
-        PROFILE,
-      ),
-    );
-    expect(onConfigSaved).toHaveBeenCalled();
-  });
-
-  it("no deja guardar un número de invitados fuera de rango", async () => {
-    const user = userEvent.setup();
-    renderFlow();
-
-    await user.click(screen.getByRole("switch", { name: /Evento grande/ }));
     const guests = screen.getByLabelText("Número de invitados que activa el aviso");
     await user.clear(guests);
     await user.type(guests, "5");
-
-    expect(screen.getByRole("button", { name: "Guardar avisos" })).toBeDisabled();
+    expect(screen.getByText("Entre 10 y 5000")).toBeInTheDocument();
   });
 });
 
 describe("Lo que sabe", () => {
-  it("muestra el detalle del 422 al agregar una respuesta sobre pago", async () => {
-    const user = userEvent.setup();
-    api.listAssistantKnowledge.mockResolvedValue([]);
-    api.createAssistantKnowledge.mockRejectedValue(new Error(CONTRACT_DETAIL));
-    render(<AssistantKnowledgeTab profileId={PROFILE} />);
-
-    await screen.findByText("Todavía no le enseñaste ninguna respuesta", { exact: false });
-    const [questionBox] = screen.getAllByLabelText("Pregunta del cliente");
-    await user.type(questionBox, "¿Piden anticipo?");
-    const [answerBox] = screen.getAllByLabelText("Tu respuesta");
-    await user.type(answerBox, "Sí, la mitad.");
-    await user.click(screen.getByRole("button", { name: "Agregar" }));
-
-    expect(await screen.findByText(CONTRACT_DETAIL)).toBeInTheDocument();
-  });
-
-  it("la entrevista guarda con origen «entrevista» y avanza a la siguiente pregunta", async () => {
-    const user = userEvent.setup();
-    api.listAssistantKnowledge.mockResolvedValue([]);
-    api.createAssistantKnowledge.mockResolvedValue({
-      id: "k-1",
-      question: "¿Pueden pedir canciones especiales?",
-      answer: "Sí, hasta 3.",
-      source: "entrevista",
-    });
-    render(<AssistantKnowledgeTab profileId={PROFILE} />);
-
-    expect(await screen.findByText("Pregunta 1 de 4")).toBeInTheDocument();
-    await user.type(screen.getByLabelText("¿Pueden pedir canciones especiales?"), "Sí, hasta 3.");
-    await user.click(screen.getByRole("button", { name: "Guardar y seguir" }));
-
-    await waitFor(() =>
-      expect(api.createAssistantKnowledge).toHaveBeenCalledWith(
-        { question: "¿Pueden pedir canciones especiales?", answer: "Sí, hasta 3.", source: "entrevista" },
-        PROFILE,
-      ),
+  function Harness({
+    entries = [],
+    errors = {},
+    onDraft = () => undefined,
+  }: {
+    entries?: AssistantKnowledgeEntry[];
+    errors?: Record<string, string>;
+    onDraft?: (draft: KnowledgeDraft) => void;
+  }) {
+    const [knowledge, setKnowledge] = useState<KnowledgeDraft>(EMPTY_KNOWLEDGE);
+    return (
+      <AssistantKnowledgeTab
+        training={{
+          profileId: PROFILE,
+          knowledge,
+          setKnowledge: (update) =>
+            setKnowledge((k) => {
+              const next = update(k);
+              onDraft(next);
+              return next;
+            }),
+          entries,
+          entriesError: null,
+          opErrors: errors,
+          removeEntry: vi.fn(),
+          reloadEntries: vi.fn(),
+        }}
+      />
     );
-    expect(await screen.findByText("Pregunta 2 de 4")).toBeInTheDocument();
+  }
+
+  it("muestra junto al formulario el motivo por el que no se guardó", () => {
+    render(<Harness errors={{ form: CONTRACT_DETAIL }} />);
+    expect(screen.getByText(CONTRACT_DETAIL)).toBeInTheDocument();
   });
 
-  it("«Saltar» pasa a la siguiente pregunta sin guardar nada", async () => {
+  it("la entrevista conserva lo escrito al avanzar y no guarda por su cuenta", async () => {
     const user = userEvent.setup();
-    api.listAssistantKnowledge.mockResolvedValue([]);
-    render(<AssistantKnowledgeTab profileId={PROFILE} />);
+    const onDraft = vi.fn();
+    render(<Harness onDraft={onDraft} />);
 
-    await screen.findByText("Pregunta 1 de 4");
-    await user.click(screen.getByRole("button", { name: "Saltar" }));
-
+    expect(screen.getByText("Pregunta 1 de 4")).toBeInTheDocument();
+    await user.type(screen.getByLabelText("¿Pueden pedir canciones especiales?"), "Sí, hasta 3.");
+    await user.click(screen.getByRole("button", { name: "Siguiente pregunta" }));
     expect(screen.getByText("Pregunta 2 de 4")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pregunta anterior" }));
+
+    expect(screen.getByLabelText("¿Pueden pedir canciones especiales?")).toHaveValue("Sí, hasta 3.");
     expect(api.createAssistantKnowledge).not.toHaveBeenCalled();
+    expect(onDraft).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        interview: { "¿Pueden pedir canciones especiales?": "Sí, hasta 3." },
+      }),
+    );
+  });
+
+  it("«Saltar» pasa a la siguiente pregunta", async () => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.click(screen.getByRole("button", { name: "Saltar" }));
+    expect(screen.getByText("Pregunta 2 de 4")).toBeInTheDocument();
+  });
+
+  it("una plantilla propone respuestas que se pueden desmarcar y no se repiten", async () => {
+    const user = userEvent.setup();
+    const onDraft = vi.fn();
+    render(<Harness onDraft={onDraft} />);
+
+    await user.click(screen.getByRole("button", { name: "DJ" }));
+    await user.click(screen.getByRole("button", { name: "DJ" }));
+
+    expect(screen.getByText("4 por guardar")).toBeInTheDocument();
+    await user.click(screen.getAllByRole("checkbox")[0]);
+    expect(screen.getByText("3 por guardar")).toBeInTheDocument();
+  });
+});
+
+describe("Números bloqueados", () => {
+  function Harness({ initial, onSave }: { initial: BlockedContacts; onSave: (b: BlockedContacts) => void }) {
+    const [blocked, setBlocked] = useState(initial);
+    return (
+      <BlockedList
+        blocked={blocked}
+        onSave={async (next) => {
+          onSave(next);
+          setBlocked(next);
+          return true;
+        }}
+      />
+    );
+  }
+
+  it("agrega un número con nombre, sin el 51, y lo quita", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<Harness initial={{ phones: [], labels: {} }} onSave={onSave} />);
+    expect(screen.getByText(/tu asistente responde a todos/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Número"), "+51 999 000 111");
+    await user.type(screen.getByLabelText("Nombre (opcional)"), "Mamá");
+    await user.click(screen.getByRole("button", { name: "Bloquear número" }));
+
+    expect(onSave).toHaveBeenLastCalledWith({ phones: ["999000111"], labels: { "999000111": "Mamá" } });
+    const list = await screen.findByRole("list", { name: "Números bloqueados" });
+    expect(within(list).getByText("Mamá")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Quitar de bloqueados a Mamá" }));
+    expect(onSave).toHaveBeenLastCalledWith({ phones: [], labels: {} });
+  });
+
+  it("no guarda un número inválido", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(<Harness initial={{ phones: [], labels: {} }} onSave={onSave} />);
+    await user.type(screen.getByLabelText("Número"), "123");
+    await user.click(screen.getByRole("button", { name: "Bloquear número" }));
+    expect(screen.getByText(/Escribe un número válido/)).toBeInTheDocument();
+    expect(onSave).not.toHaveBeenCalled();
+  });
+});
+
+describe("Estado de la IA en cada chat", () => {
+  const chat = (overrides: Partial<AssistantConversationOut> = {}) =>
+    ({
+      id: "c-1",
+      channel: "whatsapp",
+      status: "bot_active",
+      client_name: "Rosa",
+      client_phone: "999000111",
+      extracted_data: {},
+      messages: [],
+      can_reply: true,
+      last_message_at: "2026-12-23T10:00:00Z",
+      created_at: "2026-12-23T10:00:00Z",
+      ...overrides,
+    }) as AssistantConversationOut;
+  const now = Date.parse("2026-12-23T10:00:00Z");
+  const detail = (conv: AssistantConversationOut) => {
+    const actions = {
+      busyId: null,
+      onToggleAi: vi.fn().mockResolvedValue(undefined),
+      onBlock: vi.fn().mockResolvedValue(undefined),
+      onUnblock: vi.fn().mockResolvedValue(undefined),
+      onReply: vi.fn().mockResolvedValue(false),
+    };
+    render(<ConversationDetail conv={conv} aiOff={false} fallbackProfileName="Los Test" actions={actions} />);
+    return actions;
+  };
+
+  it.each([
+    [{ status: "bot_active" }, "IA activa", true],
+    [{ status: "link_sent" }, "IA activa · enlace enviado", true],
+    [{ status: "needs_musician" }, "Te necesita", false],
+    [{ status: "paused_by_musician" }, "IA en pausa", false],
+    [{ status: "paused_by_musician", paused_until: "2026-12-23T09:59:00Z" }, "IA activa", true],
+    [{ status: "ignored_personal", is_blocked: true }, "Bloqueado", false],
+    [{ status: "ignored_personal", is_blocked: false }, "Integrante", false],
+  ])("%o se muestra como «%s»", (overrides, label, active) => {
+    const state = conversationAiState(chat(overrides), false, now);
+    expect(state.label).toBe(label);
+    expect(state.active).toBe(active);
+  });
+
+  it("la pausa temporal dice hasta qué hora y el interruptor general se refleja", () => {
+    const paused = chat({ status: "paused_by_musician", paused_until: "2026-12-23T10:10:00Z" });
+    expect(conversationAiState(paused, false, now).label).toMatch(/^En pausa hasta las/);
+    expect(conversationAiState(chat(), true, now).label).toBe("IA apagada");
+  });
+
+  it("con el enlace enviado el botón pausa; tras derivar, reactiva", async () => {
+    const user = userEvent.setup();
+    const actions = detail(chat({ status: "link_sent" }));
+    await user.click(screen.getByRole("button", { name: "Pausar IA" }));
+    expect(actions.onToggleAi).toHaveBeenCalled();
+  });
+
+  it("un chat derivado ofrece «Reactivar IA» y explica que calla", () => {
+    detail(chat({ status: "needs_musician", unanswered: true }));
+    expect(screen.getByRole("button", { name: "Reactivar IA" })).toBeInTheDocument();
+    expect(screen.getByText(/no escribirá más aquí/)).toBeInTheDocument();
+    expect(screen.getByText(/está sin responder/)).toBeInTheDocument();
+  });
+
+  it("bloquea y desbloquea desde el chat", async () => {
+    const user = userEvent.setup();
+    const actions = detail(chat({ is_blocked: true, status: "ignored_personal" }));
+    expect(screen.queryByRole("button", { name: /Reactivar IA|Pausar IA/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Desbloquear" }));
+    expect(actions.onUnblock).toHaveBeenCalled();
+  });
+
+  it("si el envío falla no se pierde lo escrito; con 24 horas vencidas no deja escribir", async () => {
+    const user = userEvent.setup();
+    const actions = detail(chat());
+    await user.type(screen.getByLabelText("Responder al cliente"), "Hola Rosa");
+    await user.click(screen.getByRole("button", { name: "Enviar" }));
+    expect(actions.onReply).toHaveBeenCalled();
+    expect(screen.getByLabelText("Responder al cliente")).toHaveValue("Hola Rosa");
+  });
+
+  it("con las 24 horas vencidas lo dice y no muestra el campo", () => {
+    detail(chat({ can_reply: false }));
+    expect(screen.getByText(/más de 24 horas/)).toBeInTheDocument();
+    expect(screen.queryByLabelText("Responder al cliente")).not.toBeInTheDocument();
+  });
+
+  it("marca los mensajes que WhatsApp no entregó", () => {
+    detail(
+      chat({
+        messages: [
+          { id: "m1", sender: "assistant", text: "Hola", created_at: "2026-12-23T10:00:00Z", delivery: "failed" },
+        ],
+      }),
+    );
+    expect(screen.getByText("No se entregó al cliente")).toBeInTheDocument();
   });
 });

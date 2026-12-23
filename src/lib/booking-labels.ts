@@ -3,7 +3,7 @@ import type { BookingStatus } from "@/types/api";
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
     requested: "Solicitud enviada",
     accepted: "Tienes una cotización para revisar",
-    contract_pending: "Acuerdo listo para firmar",
+    contract_pending: "Listo para pagar",
     contract_signed: "Listo para pagar",
     payment_retained: "Reserva confirmada",
     change_pending: "Cambio por confirmar",
@@ -16,8 +16,8 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
 export const MUSICIAN_BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
     requested: "Nueva solicitud",
     accepted: "Cotización enviada",
-    contract_pending: "Esperando firma del cliente",
-    contract_signed: "Contrato firmado (esperando pago)",
+    contract_pending: "Esperando el pago del cliente",
+    contract_signed: "Esperando el pago del cliente",
     payment_retained: "Reserva confirmada",
     change_pending: "Cambio por confirmar",
     in_progress: "Show en curso",
@@ -38,33 +38,33 @@ export function getBookingStatusLabel(
 
 export const BOOKING_STATUS_HINTS: Record<BookingStatus, string> = {
     requested: "Espera la cotización del artista. Si tarda, puedes pedir cotización a otros artistas.",
-    accepted: "El artista envió su cotización: revisa el precio y acéptala o recházala.",
-    contract_pending: "Elige repertorio, firma digitalmente el contrato y pasa al pago protegido.",
-    contract_signed: "Contrato firmado — realiza el pago protegido con Mercado Pago para confirmar tu fecha.",
+    accepted: "El artista envió su cotización: revisa el precio, acepta el acuerdo y paga para confirmar tu fecha.",
+    contract_pending: "Aceptaste la cotización. Falta el pago para confirmar tu fecha.",
+    contract_signed: "Ya aceptaste el acuerdo. Falta el pago para confirmar tu fecha.",
     payment_retained:
-        "¡Fecha bloqueada! Tu pago está protegido. Chatea con el músico y sigue el GPS el día del evento.",
+        "Tu fecha está confirmada. Chatea con el artista y mira por dónde viene el día del evento.",
     change_pending:
         "Hay una solicitud de cambio de datos del evento pendiente de respuesta.",
     in_progress:
-        "Presentación en marcha — al terminar deja tu reseña final del show.",
+        "El show está en marcha. Cuando termine, cuéntanos cómo te fue.",
     payment_released: "El pago ya fue entregado al artista.",
-    completed: "Contratación completada con éxito.",
+    completed: "El show terminó y la reserva está cerrada.",
     cancelled: "Esta reserva fue cancelada.",
 };
 
 export const MUSICIAN_BOOKING_STATUS_HINTS: Record<BookingStatus, string> = {
     requested: "Envía tu cotización o descarta la solicitud.",
     accepted: "Esperando respuesta del cliente a tu cotización.",
-    contract_pending: "El cliente aceptó tu cotización y está revisando el contrato para firmarlo.",
-    contract_signed: "El cliente ya firmó el acuerdo; falta acreditar el pago en Mercado Pago.",
+    contract_pending: "El cliente aceptó tu cotización. Falta que pague para confirmar la fecha.",
+    contract_signed: "El cliente ya aceptó el acuerdo. Falta que pague para confirmar la fecha.",
     payment_retained:
-        "Pago asegurado por Chivapp (recibes el 100 % de tu tarifa). Coordina detalles y prepárate para el show.",
+        "Reserva confirmada: recibes el 100 % de tu tarifa. Coordina los detalles por el chat.",
     change_pending:
         "Revisa y acepta o rechaza el cambio propuesto en el evento.",
     in_progress:
-        "Presentación activa — al terminar califica al contratista para habilitar tu retiro.",
+        "El show está en marcha. Cuando termine, ciérralo y califica al cliente.",
     payment_released: "El pago del evento fue enviado a tu cuenta configurada.",
-    completed: "Evento cerrado — recibes el 100 % de tu tarifa acordada.",
+    completed: "El show terminó. Recibes el 100 % de tu tarifa.",
     cancelled: "Esta reserva fue cancelada.",
 };
 

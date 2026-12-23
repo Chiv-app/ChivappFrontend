@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import MusicianPayoutsView from "@/components/dashboard/musician-payouts-view";
 
+export const metadata = { title: "Pagos a integrantes" };
+
 export default function MusicianPayoutsPage() {
     return (
         <Suspense

@@ -40,7 +40,7 @@ export default function CircularStepper({
     return (
         <nav aria-label={ariaLabel} className="w-full">
             <ol
-                className="relative grid gap-x-1 sm:gap-x-2 w-full"
+                className="relative grid sm:gap-x-2 w-full"
                 style={{
                     gridTemplateColumns: `repeat(${Math.max(steps.length, 1)}, minmax(0, 1fr))`,
                 }}
@@ -92,7 +92,7 @@ export default function CircularStepper({
                             </span>
                             <span
                                 className={`mt-1.5 w-full font-semibold leading-tight line-clamp-2 text-center ${
-                                    compact ? "text-[11px]" : "text-xs"
+                                    compact ? "text-[10.5px] tracking-tight sm:text-[11px] sm:tracking-normal" : "text-xs"
                                 } ${
                                     isCurrent
                                         ? "text-primary-text"
@@ -115,7 +115,7 @@ export default function CircularStepper({
                         <li
                             key={step.id}
                             aria-current={isCurrent ? "step" : undefined}
-                            className="relative z-10 flex flex-col items-center text-center min-w-0 px-1"
+                            className="relative z-10 flex flex-col items-center text-center min-w-0 sm:px-1"
                         >
                             {isInteractive ? (
                                 <button

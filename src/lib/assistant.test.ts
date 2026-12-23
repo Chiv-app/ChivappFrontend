@@ -22,6 +22,7 @@ import {
     restoreAssistantVersion,
     saveAssistantConfigChange,
     simulateAssistantChat,
+    unblockAssistantContact,
     updateAssistantConfig,
     updateAssistantConversationStatus,
     updateAssistantKnowledge,
@@ -42,8 +43,10 @@ const serverChannel = {
     is_active: true,
     auto_pause_on_human_reply: true,
     ignore_ensemble_members: true,
-    ignore_personal_chats: true,
     ignored_phones: ["999000111"],
+    ignored_contact_labels: { "999000111": "Mamá" },
+    needs_reconnect: true,
+    last_error_message: "Vuelve a conectar tu WhatsApp.",
     webhook_url: "https://chiv.app/api/v1/whatsapp/webhook",
     verify_token: "verify-me",
     connected_at: "2026-11-16T10:00:00Z",
@@ -108,6 +111,47 @@ describe("cliente del asistente IA frente al contrato del servidor", () => {
         expect(apiFetch).toHaveBeenCalledWith("/assistant/whatsapp");
         expect(channel.display_phone).toBe("+51 999 888 777");
         expect(channel.webhook_verify_token).toBe("verify-me");
+        expect(channel.ignored_contact_labels).toEqual({ "999000111": "Mamá" });
+        expect(channel.needs_reconnect).toBe(true);
+        expect(channel.last_error_message).toBe("Vuelve a conectar tu WhatsApp.");
+    });
+
+    it("los bloqueados viajan con su nombre", async () => {
+        apiFetch.mockResolvedValueOnce(serverChannel);
+
+        await updateWhatsAppChannel({ ignored_phones: ["999000111"], ignored_contact_labels: { "999000111": "Mamá" } });
+
+        const body = JSON.parse(apiFetch.mock.calls[0][1].body);
+        expect(body).toEqual({ ignored_phones: ["999000111"], ignored_contact_labels: { "999000111": "Mamá" } });
+    });
+
+    it("desbloquear desde el chat usa DELETE y el chat conserva su estado real", async () => {
+        apiFetch.mockResolvedValueOnce({
+            id: "c-1",
+            channel: "whatsapp",
+            status: "paused_by_musician",
+            paused_until: "2026-12-23T15:00:00Z",
+            is_blocked: false,
+            unanswered: true,
+            can_reply: false,
+            reply_window_expires_at: "2026-12-22T15:00:00Z",
+            extracted_data: {},
+            messages: [],
+        });
+
+        const conv = await unblockAssistantContact("c-1");
+
+        expect(apiFetch).toHaveBeenCalledWith("/assistant/conversations/c-1/block-contact", { method: "DELETE" });
+        expect(conv).toMatchObject({ paused_until: "2026-12-23T15:00:00Z", unanswered: true, can_reply: false });
+    });
+
+    it("«Responder al cliente y enseñar» pide enviar la respuesta", async () => {
+        apiFetch.mockResolvedValueOnce({ id: "k-1", question: "q", answer: "a", source: "conversacion", clients_sent: 1 });
+
+        const res = await answerAssistantPending("q-1", "Sí, claro.", "p-1", { replyToClient: true });
+
+        expect(JSON.parse(apiFetch.mock.calls[0][1].body)).toEqual({ answer: "Sí, claro.", reply_to_client: true });
+        expect(res.clients_sent).toBe(1);
     });
 
     it("guardar el canal conecta las credenciales (POST) y luego las reglas (PATCH)", async () => {

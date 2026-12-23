@@ -225,21 +225,29 @@ async function tryRefreshSession(): Promise<boolean> {
     return pendingRefreshPromise;
 }
 
+const DEFAULT_TIMEOUT_MS = 15_000;
+
+/** Cobrar pasa por Mercado Pago, que puede tardar unos 30 s: cortar antes invita a pagar dos veces. */
+export const PAYMENT_TIMEOUT_MS = 45_000;
+
+type ApiFetchOptions = RequestInit & { timeoutMs?: number };
+
 export async function apiFetchWithHeaders<T>(
     endpoint: string,
-    options: RequestInit = {},
+    options: ApiFetchOptions = {},
     _retried = false,
 ): Promise<{ data: T; headers: Headers }> {
+    const { timeoutMs = DEFAULT_TIMEOUT_MS, ...init } = options;
     const signal =
         options.signal ??
         (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-            ? AbortSignal.timeout(15_000)
+            ? AbortSignal.timeout(timeoutMs)
             : undefined);
 
     let res: Response;
     try {
         res = await fetch(`${getApiUrl()}${endpoint}`, {
-            ...options,
+            ...init,
             cache: options.cache ?? "no-store",
             signal,
             credentials: "include",
@@ -260,7 +268,7 @@ export async function apiFetchWithHeaders<T>(
         throw new ApiError(
             endpoint,
             0,
-            "No se pudo conectar con el servidor. Verifica que la aplicación esté en ejecución.",
+            "No pudimos conectarnos. Revisa tu conexión a internet e inténtalo de nuevo.",
         );
     }
 
@@ -339,7 +347,7 @@ export async function apiFetchWithHeaders<T>(
 
 export async function apiFetch<T>(
     endpoint: string,
-    options: RequestInit = {},
+    options: ApiFetchOptions = {},
 ): Promise<T> {
     const { data } = await apiFetchWithHeaders<T>(endpoint, options);
     return data;

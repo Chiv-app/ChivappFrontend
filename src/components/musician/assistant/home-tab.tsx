@@ -126,6 +126,7 @@ function FlowBlock({
   title,
   detail,
   status,
+  pendingLabel = "Por configurar",
   lit,
   ctaLabel,
   onPress,
@@ -137,6 +138,7 @@ function FlowBlock({
   title: string;
   detail: string;
   status: "ready" | "partial" | "pending";
+  pendingLabel?: string;
   lit: boolean;
   ctaLabel?: string;
   onPress?: () => void;
@@ -148,7 +150,7 @@ function FlowBlock({
       ? { label: "Listo", color: "success" as const }
       : status === "partial"
         ? { label: "En progreso", color: "warning" as const }
-        : { label: "Por configurar", color: "default" as const };
+        : { label: pendingLabel, color: "default" as const };
 
   return (
     <div
@@ -205,7 +207,7 @@ function FlowBlock({
             variant={lit ? "solid" : "flat"}
             color={lit ? "primary" : "default"}
             radius="full"
-            className="shrink-0 font-semibold"
+            className="min-h-11 shrink-0 font-semibold"
             onPress={onPress}
           >
             {ctaLabel}
@@ -292,6 +294,7 @@ export default function AssistantHomeTab({
                   {scoreMessage(readiness.score)}
                 </p>
                 <p className="text-xs text-default-500 sm:text-sm">
+                  Cuenta tu entrenamiento, las pruebas, las dudas pendientes y WhatsApp.
                   Toca cualquier bloque del flujo para entrenarlo. Cuando escribas
                   en el simulador, verás iluminarse los bloques que usó tu asistente.
                 </p>
@@ -308,7 +311,7 @@ export default function AssistantHomeTab({
               {/* 1. Canal de entrada */}
               <FlowBlock
                 stepNumber={1}
-                icon="ic:baseline-whatsapp"
+                icon="mdi:whatsapp"
                 title="Cuando escribe un cliente"
                 detail={
                   whatsappItem?.detail ||
@@ -326,7 +329,7 @@ export default function AssistantHomeTab({
               <FlowBlock
                 stepNumber={2}
                 icon="material-symbols:chat"
-                title="Tu voz y estilo"
+                title="Cómo habla"
                 detail={voiceItem?.detail || "Define tono cercano, formal o breve y ejemplos tuyos."}
                 status={statusOf(voiceItem)}
                 lit={litNodes.has("voice")}
@@ -351,13 +354,13 @@ export default function AssistantHomeTab({
                   <button
                     type="button"
                     onClick={() => onGoTo("training")}
-                    className="flex items-start justify-between gap-2 rounded-xl border border-default-200 bg-default-50/70 p-3 text-left transition-colors hover:border-primary hover:bg-primary/5"
+                    className="flex items-start justify-between gap-2 rounded-xl border border-default-200 bg-default-50/70 p-3 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground">
-                        Tarifario y zonas
+                        Precios y zonas
                       </p>
-                      <p className="mt-0.5 text-[11px] text-default-500">
+                      <p className="mt-0.5 text-xs text-default-600">
                         {pricingItem?.detail || "Paquetes, recargos y zonas."}
                       </p>
                     </div>
@@ -371,13 +374,13 @@ export default function AssistantHomeTab({
                   <button
                     type="button"
                     onClick={() => onGoTo("knowledge")}
-                    className="flex items-start justify-between gap-2 rounded-xl border border-default-200 bg-default-50/70 p-3 text-left transition-colors hover:border-primary hover:bg-primary/5"
+                    className="flex items-start justify-between gap-2 rounded-xl border border-default-200 bg-default-50/70 p-3 text-left transition-colors hover:border-primary hover:bg-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-foreground">
-                        Lo que sabe (FAQ + Voz/IA)
+                        Lo que sabe
                       </p>
-                      <p className="mt-0.5 text-[11px] text-default-500">
+                      <p className="mt-0.5 text-xs text-default-600">
                         {knowledgeItem?.detail || "Preguntas frecuentes y plantillas."}
                       </p>
                     </div>
@@ -397,12 +400,13 @@ export default function AssistantHomeTab({
               <FlowBlock
                 stepNumber={4}
                 icon="material-symbols:support-agent"
-                title="Reglas de atención y cierre"
+                title="Cómo atiende"
                 detail={
                   testsItem?.detail ||
                   "Envía cotización, fotos y link de pago protegido de Chivapp."
                 }
                 status={statusOf(testsItem)}
+                pendingLabel="Sin probar"
                 lit={litNodes.has("closing")}
                 ctaLabel="Ajustar"
                 onPress={() => onGoTo("flow")}
@@ -417,7 +421,7 @@ export default function AssistantHomeTab({
                 title="Si no sabe o es un caso especial"
                 detail={
                   pendingItem?.detail ||
-                  "No inventa: guarda la duda para que la respondas 1 vez y la aprenda."
+                  "No inventa: guarda la duda para que la respondas una vez y la aprenda."
                 }
                 status={statusOf(pendingItem)}
                 lit={litNodes.has("fallback")}

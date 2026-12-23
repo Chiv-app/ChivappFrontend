@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Button } from "@heroui/react";
 import MusicianDashboardOverview from "@/components/dashboard/musician-dashboard-overview";
 import ProfessionalProfileBar from "@/components/musician/professional-profile-bar";
-import { needsMusicianAction } from "@/components/dashboard/musician-bookings-view";
+import { needsAttention } from "@/lib/booking-status";
 import { useNotifications } from "@/contexts/notifications-context";
 import { useAuth } from "@/contexts/auth-context";
 import { useProfileVerification } from "@/hooks/use-profile-verification";
@@ -41,7 +41,7 @@ export default function MusicianDashboardPage() {
             listBookings()
                 .then((bookings) => {
                     setPendingBookings(
-                        bookings.filter((booking) => needsMusicianAction(booking)).length,
+                        bookings.filter((booking) => needsAttention(booking, "musician")).length,
                     );
                 })
                 .catch((err) => {

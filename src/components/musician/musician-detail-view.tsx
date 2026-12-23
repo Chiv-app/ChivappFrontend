@@ -12,6 +12,7 @@ import {
 import { Icon } from "@iconify/react";
 import BookActionButton from "@/components/auth/book-action-button";
 import BookingRequestModal from "@/components/booking/booking-request-modal";
+import { parseEventDateParam } from "@/lib/date-utils";
 import MusicianDetailsSection from "@/components/musician/musician-details-section";
 import MusicianTeamSection from "@/components/musician/musician-team-section";
 import MusicianRepertoireSection from "@/components/musician/musician-repertoire-section";
@@ -195,6 +196,8 @@ export default function MusicianDetailView({
         }
         return musician.videos[0] ?? null;
     }, [musician.showreelVideoUrl, musician.videos]);
+    // Sin foto ni video la portada es baja: una pantalla negra completa no aporta nada.
+    const hasCover = Boolean(musician.image || showreelUrl);
 
     const showreelThumb = showreelUrl ? getYoutubeThumbnailUrl(showreelUrl) : null;
 
@@ -268,9 +271,9 @@ export default function MusicianDetailView({
                                     <div>
                                         <div className="flex flex-wrap items-center gap-2 mb-2">
                                             <Chip color="success" variant="flat" size="sm">
-                                                Perfil verificado
+                                                Perfil publicado
                                             </Chip>
-                                            <VerifiedBadge size="sm" />
+                                            {musician.verified ? <VerifiedBadge size="sm" /> : null}
                                         </div>
                                         <h2 className="text-2xl sm:text-3xl font-bold text-foreground">
                                             Mi perfil público
@@ -332,7 +335,9 @@ export default function MusicianDetailView({
                     <section
                         data-preview="photo"
                         className={`grid w-full border-b border-default-200/70 ${
-                            isOwner
+                            !hasCover
+                                ? "min-h-[16rem] grid-cols-1 sm:min-h-[18rem]"
+                                : isOwner
                                 ? showreelUrl
                                     ? "grid-cols-1 lg:grid-cols-2 min-h-[60vh] lg:min-h-[75vh]"
                                     : "grid-cols-1 min-h-[50vh] lg:min-h-[65vh]"
@@ -352,8 +357,8 @@ export default function MusicianDetailView({
                                     sizes="(max-width: 1024px) 100vw, 50vw"
                                 />
                             ) : (
-                                <div className="absolute inset-0 flex items-center justify-center text-white/70">
-                                    <Icon icon="material-symbols:music-note" width={72} height={72} />
+                                <div className="absolute inset-x-0 top-8 flex justify-center text-white/40" aria-hidden="true">
+                                    <Icon icon="material-symbols:music-note" width={56} height={56} />
                                 </div>
                             )}
                             <div className="absolute inset-0 bg-gradient-to-t from-black via-black/55 to-black/20" />
@@ -916,6 +921,7 @@ export default function MusicianDetailView({
             {!isOwner ? (
                 <BookingRequestModal
                     musician={{ id: musician.id, name: musician.name, image: musician.image ?? undefined }}
+                    initialDate={parseEventDateParam(searchParams.get("fecha"))}
                     isOpen={isBookingOpen}
                     onOpenChange={onBookingOpenChange}
                 />

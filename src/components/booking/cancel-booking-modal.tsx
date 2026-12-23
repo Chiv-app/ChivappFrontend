@@ -16,6 +16,7 @@ import {
 import { Icon } from "@iconify/react";
 import { cancelBooking, getCancellationQuote } from "@/lib/bookings";
 import { formatCurrency, toAmount } from "@/lib/booking-labels";
+import { formatShortDate } from "@/lib/booking-reschedule";
 import type { BookingOut, CancellationQuoteOut } from "@/types/api";
 
 type Props = {
@@ -146,16 +147,24 @@ export default function CancelBookingModal({
                                         />
                                         <p className="text-sm text-default-700 leading-relaxed">
                                             {quote.rule}
+                                            {quote.rescheduled ? (
+                                                <span className="block">
+                                                    Esta reserva se reprogramó: los días de anticipación se
+                                                    cuentan con la fecha original, no con la nueva.
+                                                </span>
+                                            ) : null}
                                         </p>
                                     </div>
 
                                     <dl className="grid grid-cols-2 gap-3 text-sm">
                                         <div className="rounded-xl border border-default-200 p-3">
                                             <dt className="text-xs text-default-500">
-                                                Días antes del evento
+                                                {quote.rescheduled && quote.reference_date
+                                                    ? `Días hasta la fecha original (${formatShortDate(quote.reference_date)})`
+                                                    : "Días antes del evento"}
                                             </dt>
                                             <dd className="font-semibold text-foreground mt-0.5">
-                                                {quote.days_before_event}
+                                                {Math.max(quote.days_before_event, 0)}
                                             </dd>
                                         </div>
                                         <div className="rounded-xl border border-default-200 p-3">
@@ -195,9 +204,7 @@ export default function CancelBookingModal({
 
                                     {refundAmount > 0 ? (
                                         <p className="text-xs text-default-500">
-                                            El reembolso será revisado y aprobado por
-                                            Chivapp antes de enviarse con Mercado Pago al
-                                            medio de pago que usó el cliente.
+                                            Chivapp revisa el reembolso y lo transfiere por Yape, Plin o banco. Avisamos cuando se envía.
                                         </p>
                                     ) : null}
 

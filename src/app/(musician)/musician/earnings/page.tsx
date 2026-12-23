@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import MusicianEarningsView from "@/components/dashboard/musician-earnings-view";
 
+export const metadata = { title: "Ingresos" };
+
 export default function MusicianEarningsPage() {
     return (
         <Suspense

@@ -22,6 +22,7 @@ import ConfirmDialog from "@/components/ui/confirm-dialog";
 import {
     disableAdminBookingShare,
     getAdminBookings,
+    getAdminRefunds,
     verifyAdminBookingPayment,
 } from "@/lib/admin";
 import { formatPeruDate, formatPeruTime } from "@/lib/date-utils";
@@ -47,18 +48,23 @@ const STATUS_FILTERS: Array<{ key: string; label: string }> = [
     { key: "completed", label: "Completadas" },
     { key: "cancelled", label: "Canceladas" },
     { key: "refund_pending_approval", label: "Reembolso por aprobar" },
+    { key: "refund_processing", label: "Reembolso por transferir" },
     { key: "stale_requested_no_response", label: "Sin respuesta del músico (más de 72 h)" },
     { key: "stale_unpaid_expired", label: "Sin pago (más de 7 días)" },
     { key: "stale_unconfirmed_payment", label: "Pago sin confirmar" },
 ];
 
 const REFUND_PENDING_FILTER = "refund_pending_approval";
+const REFUND_TRANSFER_FILTER = "refund_processing";
 const STALE_PREFIX = "stale_";
 
 /** Traduce el filtro elegido en la lista a los parámetros del API. */
 function filterToParams(status: string) {
     if (status === REFUND_PENDING_FILTER) {
         return { refund_status: "pending_approval" };
+    }
+    if (status === REFUND_TRANSFER_FILTER) {
+        return { refund_status: "processing" };
     }
     if (status.startsWith(STALE_PREFIX)) {
         return { stale: status.slice(STALE_PREFIX.length) };
@@ -78,18 +84,19 @@ export default function AdminBookingsPage() {
     const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
     const [disableShareTarget, setDisableShareTarget] = useState<AdminBookingOut | null>(null);
     const [disablingShare, setDisablingShare] = useState(false);
-    const [pendingRefundCount, setPendingRefundCount] = useState<number | null>(0);
+    const [refundCounts, setRefundCounts] = useState<{ approve: number; transfer: number } | null>({
+        approve: 0,
+        transfer: 0,
+    });
     const [verifyingId, setVerifyingId] = useState<string | null>(null);
 
-    const loadPendingRefundCount = useCallback(async () => {
+    const loadRefundCounts = useCallback(async () => {
         try {
-            const data = await getAdminBookings({
-                refund_status: "pending_approval",
-                limit: 200,
-            });
-            setPendingRefundCount(data.length);
+            const tasks = await getAdminRefunds();
+            const approve = tasks.filter((task) => task.kind === "cancellation_approval").length;
+            setRefundCounts({ approve, transfer: tasks.length - approve });
         } catch {
-            setPendingRefundCount(null);
+            setRefundCounts(null);
         }
     }, []);
 
@@ -116,8 +123,8 @@ export default function AdminBookingsPage() {
         } finally {
             setLoading(false);
         }
-        void loadPendingRefundCount();
-    }, [q, status, loadPendingRefundCount]);
+        void loadRefundCounts();
+    }, [q, status, loadRefundCounts]);
 
     async function loadMore() {
         setLoadingMore(true);
@@ -154,10 +161,10 @@ export default function AdminBookingsPage() {
             setBookings((current) =>
                 current.map((item) => (item.id === updated.id ? updated : item)),
             );
-            addToast({ title: "Share deshabilitado", color: "success" });
+            addToast({ title: "Enlace público desactivado", color: "success" });
         } catch (error) {
             addToast({
-                title: "No se pudo deshabilitar",
+                title: "No se pudo desactivar el enlace",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -201,37 +208,39 @@ export default function AdminBookingsPage() {
         );
     }
 
-    const failedRefundCount = bookings.filter(
-        (booking) => booking.cancellation_refund_status === "failed",
-    ).length;
-
     return (
         <div className="flex flex-col gap-6">
             <AdminPageHeader
                 title="Operaciones de reservas"
-                description="Controla el pipeline completo: avance, pagos con Mercado Pago, shares públicos, cancelaciones y reembolsos."
+                description="Sigue cada reserva: avance, pagos con Mercado Pago, enlaces públicos, cancelaciones y reembolsos."
                 actions={
-                    <div className="flex flex-wrap gap-2">
-                        <Chip
-                            as="button"
-                            color={
-                                pendingRefundCount === null
-                                    ? "danger"
-                                    : pendingRefundCount > 0
-                                      ? "warning"
-                                      : "default"
-                            }
-                            variant="flat"
-                            onClick={() => setStatus(REFUND_PENDING_FILTER)}
-                        >
-                            {pendingRefundCount === null
-                                ? "Reembolsos por aprobar: no disponible"
-                                : `${pendingRefundCount} reembolsos por aprobar`}
+                    refundCounts === null ? (
+                        <Chip color="danger" variant="flat">
+                            Reembolsos: no disponible
                         </Chip>
-                        <Chip color={failedRefundCount > 0 ? "danger" : "default"} variant="flat">
-                            {failedRefundCount} reembolsos con error
-                        </Chip>
-                    </div>
+                    ) : (
+                        <div className="flex flex-wrap gap-2">
+                            <Button
+                                className="min-h-11"
+                                variant="flat"
+                                color={refundCounts.approve > 0 ? "warning" : "default"}
+                                onPress={() => setStatus(REFUND_PENDING_FILTER)}
+                            >
+                                {refundCounts.approve}{" "}
+                                {refundCounts.approve === 1 ? "reembolso" : "reembolsos"} por aprobar
+                            </Button>
+                            <Button
+                                as={Link}
+                                href="/admin/payments?tab=refunds"
+                                className="min-h-11"
+                                variant="flat"
+                                color={refundCounts.transfer > 0 ? "warning" : "default"}
+                            >
+                                {refundCounts.transfer}{" "}
+                                {refundCounts.transfer === 1 ? "reembolso" : "reembolsos"} por transferir
+                            </Button>
+                        </div>
+                    )
                 }
             />
 
@@ -279,13 +288,13 @@ export default function AdminBookingsPage() {
 
             <div className={UI.tablePanel}>
                 <Table
-                    aria-label="Reservas admin"
+                    aria-label="Reservas"
                     removeWrapper
                     classNames={{ base: "min-w-[720px]" }}
                 >
                     <TableHeader>
                         <TableColumn>Evento</TableColumn>
-                        <TableColumn>Partes</TableColumn>
+                        <TableColumn>Músico y cliente</TableColumn>
                         <TableColumn>Estado</TableColumn>
                         <TableColumn>Monto</TableColumn>
                         <TableColumn>Alertas</TableColumn>
@@ -313,11 +322,11 @@ export default function AdminBookingsPage() {
                                     <TableCell>
                                         <div className="text-xs space-y-1">
                                             <p>
-                                                <span className="text-default-500">M: </span>
+                                                <span className="text-default-500">Músico: </span>
                                                 {booking.musician_name || "—"}
                                             </p>
                                             <p>
-                                                <span className="text-default-500">C: </span>
+                                                <span className="text-default-500">Cliente: </span>
                                                 {booking.contractor_name || "—"}
                                             </p>
                                         </div>
@@ -347,7 +356,7 @@ export default function AdminBookingsPage() {
                                         <div className="flex flex-wrap gap-1">
                                             {booking.share_enabled ? (
                                                 <Chip size="sm" color="success" variant="flat">
-                                                    Share
+                                                    Enlace público
                                                 </Chip>
                                             ) : null}
                                             {booking.change_requested_by ? (
@@ -359,13 +368,10 @@ export default function AdminBookingsPage() {
                                                 <Chip size="sm" color="warning" variant="flat">
                                                     Reembolso por aprobar
                                                 </Chip>
-                                            ) : booking.cancellation_refund_status === "failed" ? (
-                                                <Chip size="sm" color="danger" variant="flat">
-                                                    Reembolso fallido
-                                                </Chip>
-                                            ) : booking.cancellation_refund_status === "processing" ? (
-                                                <Chip size="sm" color="primary" variant="flat">
-                                                    Reembolso en proceso
+                                            ) : booking.cancellation_refund_status === "failed" ||
+                                              booking.cancellation_refund_status === "processing" ? (
+                                                <Chip size="sm" color="warning" variant="flat">
+                                                    Reembolso por transferir
                                                 </Chip>
                                             ) : null}
                                         </div>
@@ -402,7 +408,7 @@ export default function AdminBookingsPage() {
                                                         setDisableShareTarget(booking)
                                                     }
                                                 >
-                                                    Cortar share
+                                                    Desactivar enlace
                                                 </Button>
                                             ) : null}
                                             {booking.status !== "cancelled" &&
@@ -453,9 +459,9 @@ export default function AdminBookingsPage() {
                 onOpenChange={(open) => {
                     if (!open) setDisableShareTarget(null);
                 }}
-                title="¿Deshabilitar enlace público de la reserva?"
-                description={`Se revocará el enlace compartido para el evento "${disableShareTarget?.event_type || "Reserva"}".`}
-                confirmLabel="Cortar share"
+                title="¿Desactivar el enlace público de la reserva?"
+                description={`Quien tenga el enlace de «${disableShareTarget?.event_type || "la reserva"}» ya no podrá abrirlo.`}
+                confirmLabel="Desactivar enlace"
                 color="warning"
                 isLoading={disablingShare}
                 onConfirm={async () => {

@@ -1,5 +1,7 @@
 export type UserRole = "contractor" | "musician" | "admin";
 
+export type IdentityStatus = "none" | "pending" | "approved" | "rejected";
+
 export type ProfileStatus = "draft" | "pending_review" | "published" | "rejected";
 
 export type BookingStatus =

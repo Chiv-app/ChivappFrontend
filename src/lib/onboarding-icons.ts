@@ -7,6 +7,10 @@ import { getInstrumentIcon } from "@/lib/instrument-icons";
  * `npm run icons:generate`). Los nombres van como texto literal para que el generador los encuentre.
  */
 const GENRE_ICONS: Record<string, string> = {
+    mariachi: "mdi:account-cowboy-hat-outline",
+    orquesta: "mdi:account-music-outline",
+    dj: "mdi:disc-player",
+    acustico: "mdi:guitar-pick",
     salsa: "mdi:trumpet",
     cumbia: "mdi:music-circle-outline",
     rock: "mdi:guitar-electric",

@@ -22,6 +22,7 @@ import {
 import { Icon } from "@iconify/react";
 import ChipListInput from "@/components/ui/chip-list-input";
 import FileUploadField from "@/components/ui/file-upload-field";
+import IdentityStatusNote from "@/components/musician/identity-status-note";
 import RepertoireListInput from "@/components/ui/repertoire-list-input";
 import ConnectedAccountsCard from "@/components/auth/connected-accounts-card";
 import CalendarConnectionCard from "@/components/musician/calendar-connection-card";
@@ -654,7 +655,7 @@ export default function MusicianProfileWizard() {
                     description:
                         missing.length > 0
                             ? `Debes completar: ${missing.join(", ")}.`
-                            : "Revisa los campos obligatorios pendientes antes de enviar.",
+                            : "Revisa los campos obligatorios pendientes antes de publicar.",
                     color: "warning",
                 });
                 return;
@@ -665,14 +666,14 @@ export default function MusicianProfileWizard() {
             await refresh();
             await refreshValidation();
             addToast({
-                title: "Perfil enviado a revisión",
+                title: "Perfil publicado",
                 description:
-                    "Nuestro equipo validará tus datos y te notificará por correo y en la app apenas quede publicado.",
+                    "Los clientes ya pueden encontrarte y reservarte.",
                 color: "success",
             });
         } catch (error) {
             addToast({
-                title: "No se pudo enviar",
+                title: "No se pudo publicar",
                 description:
                     error instanceof Error
                         ? error.message
@@ -1448,14 +1449,20 @@ export default function MusicianProfileWizard() {
 
             case "documents":
                 return (
-                    <FileUploadField
-                        label="Foto de documento de identidad"
-                        privateUpload
-                        value={idDocumentUrl}
-                        onChange={setIdDocumentUrl}
-                        accept="image/jpeg,image/png,image/webp,application/pdf"
-                        helperText="Sube una foto clara de tu DNI, CE o pasaporte."
-                    />
+                    <div className="flex flex-col gap-4">
+                        <IdentityStatusNote
+                            status={profile?.identity_status ?? "none"}
+                            reason={profile?.identity_rejection_reason}
+                        />
+                        <FileUploadField
+                            label="Foto de documento de identidad"
+                            privateUpload
+                            value={idDocumentUrl}
+                            onChange={setIdDocumentUrl}
+                            accept="image/jpeg,image/png,image/webp,application/pdf"
+                            helperText="Sube una foto clara de tu DNI, CE o pasaporte. Solo la ve el equipo de Chivapp."
+                        />
+                    </div>
                 );
 
             case "contract":
@@ -1545,8 +1552,7 @@ export default function MusicianProfileWizard() {
         currentStepDef.required !== false;
     const canSubmitNow =
         profile?.status !== "published" &&
-        displayValidation.can_submit &&
-        displayValidation.status !== "pending_review";
+        displayValidation.can_submit;
 
     const stepBadgeFor = (key: WizardStepKey): "suggested" | "pending" | null => {
         if (key === "availability") {
@@ -1593,16 +1599,12 @@ export default function MusicianProfileWizard() {
 
     const statusBadge: ProfileStatusPill =
         profile?.status === "published" && displayValidation.is_public
-            ? { label: "Verificado · Público", color: "success" }
-            : profile?.status === "published" && !displayValidation.is_public
-              ? { label: "Cuenta no verificada", color: "danger" }
-              : profile?.status === "pending_review"
-                ? { label: "En revisión", color: "warning" }
-                : profile?.status === "rejected"
-                  ? { label: "Requiere correcciones", color: "danger" }
-                  : profile?.status === "draft" && profile.rejection_reason
-                    ? { label: "Despublicado", color: "danger" }
-                    : { label: "Borrador · Pendiente", color: "warning" };
+            ? { label: profile.identity_status === "approved" ? "Publicado · Verificado" : "Publicado", color: "success" }
+            : profile?.status === "published"
+              ? { label: "Cuenta sin acceso", color: "danger" }
+              : profile?.rejection_reason
+                ? { label: "Despublicado", color: "danger" }
+                : { label: "Borrador", color: "warning" };
 
     // Medidor de calidad del perfil (secciones opcionales de alto impacto para convertir más contrataciones)
     const qualityItems: { key: string; label: string; done: boolean }[] = [
@@ -1823,17 +1825,13 @@ export default function MusicianProfileWizard() {
                 }
                 sectionHeaderExtra={
                     <div className="mt-3 space-y-2.5">
-                        {profile?.status === "rejected" && profile.rejection_reason ? (
-                            <div className="rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
-                                <strong>Motivo de observación:</strong> {profile.rejection_reason}
-                            </div>
-                        ) : profile?.status === "draft" && profile.rejection_reason ? (
+                        {profile?.status === "draft" && profile.rejection_reason ? (
                             <div className="rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
                                 <strong>Perfil despublicado:</strong> {profile.rejection_reason}
                             </div>
                         ) : profile?.status === "published" && !displayValidation.is_public ? (
                             <div className="rounded-2xl border border-danger/35 bg-danger/10 px-3.5 py-2.5 text-xs sm:text-sm text-danger-text">
-                                <strong>Cuenta no verificada:</strong> tu perfil no aparece en el directorio mientras la verificación de tu cuenta esté removida.
+                                <strong>Cuenta sin acceso:</strong> tu perfil no aparece en Chivapp hasta que el equipo vuelva a habilitar tu cuenta.
                             </div>
                         ) : null}
 
@@ -1960,7 +1958,7 @@ export default function MusicianProfileWizard() {
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl border border-default-200/80 bg-default-50/50">
                             <div className="flex items-center gap-3">
                                 <div className="p-2.5 rounded-xl bg-primary/10 text-primary-text shrink-0">
-                                    <Icon icon="solar:lock-password-bold-duotone" className="text-2xl" />
+                                    <Icon icon="material-symbols:lock" className="text-2xl" />
                                 </div>
                                 <div>
                                     <p className="text-sm font-semibold text-foreground">

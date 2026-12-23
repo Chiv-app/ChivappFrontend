@@ -23,6 +23,9 @@ export type AdminSupportTicketOut = SupportTicketOut & {
     submitted_ip: string | null;
     submitted_user_agent: string | null;
     submitted_path: string | null;
+    /** Qué pasó con el correo de la respuesta; null si todavía no se responde. */
+    email_status?: "sent" | "failed" | "skipped" | string | null;
+    notified_in_app?: boolean;
 };
 
 export type SupportTicketRespond = {

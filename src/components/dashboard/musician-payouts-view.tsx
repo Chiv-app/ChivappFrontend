@@ -19,6 +19,7 @@ import {
     DashboardModuleHeader,
     EQUIPO_SUB_NAV,
 } from "@/components/dashboard/dashboard-module-header";
+import MemberPayoutEditor from "@/components/booking/member-payout-editor";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import {
     formatBookingDate,
@@ -27,8 +28,6 @@ import {
 } from "@/lib/booking-labels";
 import {
     listMemberSettlements,
-    markBookingMemberPayoutPaid,
-    upsertBookingMemberPayouts,
 } from "@/lib/ensemble-members";
 import { useAuth } from "@/contexts/auth-context";
 import { useProfileVerification } from "@/hooks/use-profile-verification";
@@ -41,26 +40,15 @@ type FilterKey = "all" | "pending" | "ready" | "paid";
 
 function PayoutDetailContent({
     row,
-    amounts,
-    savingId,
-    onAmountChange,
-    onSplitEqual,
-    onSaveRow,
-    onMarkPaid,
+    onSaved,
 }: {
     row: MemberSettlementBookingOut;
-    amounts: Record<string, string>;
-    savingId: string | null;
-    onAmountChange: (memberId: string, value: string) => void;
-    onSplitEqual: (row: MemberSettlementBookingOut) => void;
-    onSaveRow: (row: MemberSettlementBookingOut, lock: boolean) => void;
-    onMarkPaid: (bookingId: string, payoutId: string) => void;
+    onSaved: () => Promise<void>;
 }) {
     const statusLabel = getBookingStatusLabel(
         row.status as BookingStatus,
         "musician",
     );
-    const isSaving = savingId === row.booking_id;
 
     return (
         <div className="flex flex-col gap-5">
@@ -71,19 +59,6 @@ function PayoutDetailContent({
                         <Chip size="sm" variant="flat">
                             {statusLabel}
                         </Chip>
-                        {row.can_pay ? (
-                            <Chip size="sm" color="success" variant="flat">
-                                Puedes pagar
-                            </Chip>
-                        ) : !row.has_contractor_review ? (
-                            <Chip size="sm" color="warning" variant="flat">
-                                Falta reseña al contratista
-                            </Chip>
-                        ) : (
-                            <Chip size="sm" variant="flat">
-                                Aún no habilitado
-                            </Chip>
-                        )}
                     </div>
                     <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight mt-1.5">
                         {row.event_type}
@@ -94,7 +69,7 @@ function PayoutDetailContent({
                     </p>
                 </div>
                 <div className="flex flex-col items-start sm:items-end gap-1.5 shrink-0">
-                    <span className="text-xs text-default-500">Tope del evento</span>
+                    <span className="text-xs text-default-500">Precio del evento</span>
                     <span className="text-xl font-extrabold text-foreground tabular-nums">
                         {formatCurrency(Number(row.price_agreed || 0))}
                     </span>
@@ -114,151 +89,25 @@ function PayoutDetailContent({
                 </div>
             </div>
 
-            {/* Resumen económico del reparto */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 rounded-2xl border border-default-200/80 bg-default-50/50 p-3.5 text-xs sm:text-sm">
-                <div>
-                    <p className="text-default-500">Asignado</p>
-                    <p className="font-bold text-foreground tabular-nums mt-0.5">
-                        {formatCurrency(Number(row.total_assigned || 0))}
-                    </p>
-                </div>
-                <div>
-                    <p className="text-default-500">Pendiente</p>
-                    <p className="font-bold text-warning-text tabular-nums mt-0.5">
-                        {formatCurrency(Number(row.total_pending || 0))}
-                    </p>
-                </div>
-                <div>
-                    <p className="text-default-500">Pagado</p>
-                    <p className="font-bold text-success-text tabular-nums mt-0.5">
-                        {formatCurrency(Number(row.total_paid || 0))}
-                    </p>
-                </div>
-            </div>
-
-            {/* Lista de integrantes y montos */}
-            <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-foreground">
-                        A quién pagar ({row.members.length})
-                    </p>
-                    {row.can_pay ? (
-                        <Button
-                            size="sm"
-                            variant="flat"
-                            color="primary"
-                            radius="full"
-                            className="font-semibold"
-                            onPress={() => onSplitEqual(row)}
-                        >
-                            Dividir monto total
-                        </Button>
-                    ) : null}
-                </div>
-
-                {row.members.map((member) => (
-                    <div
-                        key={member.ensemble_member_id}
-                        className="flex flex-col sm:flex-row sm:items-end gap-3 rounded-2xl border border-default-200/80 bg-default-50/30 p-3.5"
-                    >
-                        <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-sm text-foreground truncate">
-                                {member.member_fullname}
-                            </p>
-                            <p className="text-xs text-default-500 truncate">
-                                {member.member_email}
-                            </p>
-                            <Chip
-                                size="sm"
-                                variant="flat"
-                                className="mt-1.5"
-                                color={
-                                    member.payout_status === "paid"
-                                        ? "success"
-                                        : member.payout_status === "locked"
-                                          ? "secondary"
-                                          : "default"
-                                }
-                            >
-                                {member.payout_status === "paid"
-                                    ? "Pagado"
-                                    : member.payout_status === "locked"
-                                      ? "Confirmado"
-                                      : member.payout_status
-                                        ? "Borrador"
-                                        : "Sin monto"}
-                            </Chip>
-                        </div>
-                        <Input
-                            type="number"
-                            label="Monto"
-                            labelPlacement="outside"
-                            placeholder="0.00"
-                            variant="bordered"
-                            radius="lg"
-                            size="sm"
-                            className="sm:w-36"
-                            isDisabled={
-                                !row.can_pay || member.payout_status === "paid"
-                            }
-                            value={amounts[member.ensemble_member_id] ?? ""}
-                            onValueChange={(value) =>
-                                onAmountChange(member.ensemble_member_id, value)
-                            }
-                            startContent={
-                                <span className="text-default-400 text-xs">
-                                    S/
-                                </span>
-                            }
-                        />
-                        {row.can_pay &&
-                        member.payout_id &&
-                        member.payout_status === "locked" ? (
-                            <Button
-                                size="sm"
-                                color="success"
-                                variant="flat"
-                                radius="full"
-                                className="font-semibold shrink-0"
-                                isLoading={isSaving}
-                                onPress={() =>
-                                    onMarkPaid(row.booking_id, member.payout_id!)
-                                }
-                            >
-                                Marcar pagado
-                            </Button>
-                        ) : null}
-                    </div>
-                ))}
-            </div>
-
-            {/* Acciones inferiores */}
             {row.can_pay ? (
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-default-200/70">
-                    <Button
-                        variant="light"
-                        radius="full"
-                        className="font-semibold text-default-700"
-                        isLoading={isSaving}
-                        onPress={() => onSaveRow(row, false)}
-                    >
-                        Guardar borrador
-                    </Button>
-                    <Button
-                        color="primary"
-                        radius="full"
-                        className="font-bold shadow-soft px-5"
-                        isLoading={isSaving}
-                        onPress={() => onSaveRow(row, true)}
-                    >
-                        Confirmar reparto
-                    </Button>
-                </div>
+                <MemberPayoutEditor
+                    bookingId={row.booking_id}
+                    price={Number(row.price_agreed || 0)}
+                    lines={row.members.map((member) => ({
+                        memberId: member.ensemble_member_id,
+                        name: member.member_fullname,
+                        detail: member.member_email,
+                        payoutId: member.payout_id,
+                        amount: Number(member.amount || 0),
+                        status: member.payout_status,
+                    }))}
+                    onSaved={onSaved}
+                />
             ) : (
-                <p className="text-xs sm:text-sm text-default-500 pt-2 border-t border-default-200/70">
-                    {row.has_contractor_review
-                        ? "Cuando el show entre en fase de evento o cierre, podrás confirmar y pagar el reparto aquí."
-                        : "Deja tu reseña al contratista en el detalle de la reserva para habilitar el reparto."}
+                <p className="text-sm text-default-600">
+                    {row.status === "cancelled"
+                        ? "La reserva se canceló: no hay nada que repartir."
+                        : "Podrás repartir cuando la reserva esté confirmada."}
                 </p>
             )}
         </div>
@@ -305,36 +154,12 @@ export default function MusicianPayoutsView() {
             };
         }
     }, [initialUrlBookingId, rows]);
-    const [amounts, setAmounts] = useState<
-        Record<string, Record<string, string>>
-    >({});
-    const [savingId, setSavingId] = useState<string | null>(null);
 
-    const refresh = useCallback(async (onlyBookingId?: string) => {
+    const refresh = useCallback(async () => {
         const data = await listMemberSettlements();
         setRows(data);
         setLoadError(null);
         setIsLoading(false);
-        setAmounts((prev) => {
-            const next: Record<string, Record<string, string>> = { ...prev };
-            for (const row of data) {
-                if (
-                    onlyBookingId &&
-                    row.booking_id !== onlyBookingId &&
-                    prev[row.booking_id]
-                ) {
-                    continue;
-                }
-                const rowAmounts: Record<string, string> = {};
-                for (const member of row.members) {
-                    rowAmounts[member.ensemble_member_id] = String(
-                        member.amount ?? "",
-                    );
-                }
-                next[row.booking_id] = rowAmounts;
-            }
-            return next;
-        });
     }, []);
 
     useEffect(() => {
@@ -370,13 +195,12 @@ export default function MusicianPayoutsView() {
         let readyCount = 0;
         let paidCount = 0;
         for (const row of rows) {
-            const pending = Number(row.total_pending || 0) > 0;
             const allPaid =
                 row.members.length > 0 &&
                 row.members.every((m) => m.payout_status === "paid");
             pendingAmount += Number(row.total_pending || 0);
-            if (pending || !allPaid) pendingCount += 1;
-            if (row.can_pay && pending) readyCount += 1;
+            if (!allPaid) pendingCount += 1;
+            if (row.can_pay && !allPaid) readyCount += 1;
             if (allPaid) paidCount += 1;
         }
         return {
@@ -391,12 +215,11 @@ export default function MusicianPayoutsView() {
     const filtered = useMemo(() => {
         const q = query.trim().toLowerCase();
         return rows.filter((row) => {
-            const pending = Number(row.total_pending) > 0;
             const allPaid =
                 row.members.length > 0 &&
                 row.members.every((m) => m.payout_status === "paid");
-            if (filter === "pending" && !(pending || !allPaid)) return false;
-            if (filter === "ready" && !(row.can_pay && pending)) return false;
+            if (filter === "pending" && allPaid) return false;
+            if (filter === "ready" && !(row.can_pay && !allPaid)) return false;
             if (filter === "paid" && !allPaid) return false;
 
             if (!q) return true;
@@ -449,10 +272,10 @@ export default function MusicianPayoutsView() {
                             />
                         </div>
                         <h3 className="text-xl font-bold">
-                            Verificación requerida
+                            Falta publicar tu perfil
                         </h3>
                         <p className="text-sm sm:text-base text-default-600 max-w-lg">
-                            Para poder gestionar y recibir cobros de la plataforma, necesitas completar tu perfil de músico al 100% y ser validado por nuestro equipo.
+                            Para recibir pagos por Chivapp solo necesitas publicar tu perfil con tus datos básicos.
                         </p>
                         <Button
                             as={Link}
@@ -469,98 +292,6 @@ export default function MusicianPayoutsView() {
                 </Card>
             </div>
         );
-    }
-
-    async function saveRow(row: MemberSettlementBookingOut, lock: boolean) {
-        const items = row.members.map((member) => ({
-            ensemble_member_id: member.ensemble_member_id,
-            amount: Number(
-                amounts[row.booking_id]?.[member.ensemble_member_id] || 0,
-            ),
-        }));
-        const priceCap = Number(row.price_agreed || 0);
-        const total = items.reduce((sum, item) => sum + item.amount, 0);
-        if (priceCap > 0 && total > priceCap + 0.001) {
-            addToast({
-                title: "Excede el precio del evento",
-                description: `El reparto (S/ ${total.toFixed(2)}) no puede superar ${formatCurrency(priceCap)}.`,
-                color: "warning",
-            });
-            return;
-        }
-        setSavingId(row.booking_id);
-        try {
-            await upsertBookingMemberPayouts(row.booking_id, items, lock);
-            await refresh(row.booking_id);
-            addToast({
-                title: lock ? "Reparto confirmado" : "Borrador guardado",
-                color: "success",
-            });
-        } catch (error) {
-            addToast({
-                title: "No se pudo guardar",
-                description:
-                    error instanceof Error
-                        ? error.message
-                        : "Intenta de nuevo.",
-                color: "danger",
-            });
-        } finally {
-            setSavingId(null);
-        }
-    }
-
-    async function markPaid(bookingId: string, payoutId: string) {
-        setSavingId(bookingId);
-        try {
-            await markBookingMemberPayoutPaid(bookingId, payoutId);
-            await refresh(bookingId);
-            addToast({ title: "Marcado como pagado", color: "success" });
-        } catch (error) {
-            addToast({
-                title: "No se pudo marcar",
-                description:
-                    error instanceof Error
-                        ? error.message
-                        : "Intenta de nuevo.",
-                color: "danger",
-            });
-        } finally {
-            setSavingId(null);
-        }
-    }
-
-    function splitEqual(row: MemberSettlementBookingOut) {
-        const total = Number(row.price_agreed || 0);
-        if (!total || row.members.length === 0) return;
-        const unpaidMembers = row.members.filter(
-            (member) => member.payout_status !== "paid",
-        );
-        if (unpaidMembers.length === 0) return;
-
-        const paidCents = row.members.reduce(
-            (sum, member) =>
-                member.payout_status === "paid"
-                    ? sum + Math.round(Number(member.amount || 0) * 100)
-                    : sum,
-            0,
-        );
-        const remainingCents = Math.max(0, Math.round(total * 100) - paidCents);
-        const baseCents = Math.floor(remainingCents / unpaidMembers.length);
-        const remainderCents = remainingCents - baseCents * unpaidMembers.length;
-
-        setAmounts((prev) => {
-            const bookingAmounts: Record<string, string> = {
-                ...(prev[row.booking_id] ?? {}),
-            };
-            unpaidMembers.forEach((member, index) => {
-                const cents = baseCents + (index === 0 ? remainderCents : 0);
-                bookingAmounts[member.ensemble_member_id] = (
-                    cents / 100
-                ).toFixed(2);
-            });
-            return { ...prev, [row.booking_id]: bookingAmounts };
-        });
     }
 
     const kpiFilters: Array<{
@@ -704,7 +435,7 @@ export default function MusicianPayoutsView() {
 
                     <div className="flex items-center justify-between sm:justify-end gap-2 border-t sm:border-t-0 border-default-200/60 pt-2 sm:pt-0 px-1 sm:px-0 text-xs sm:text-sm">
                         <span className="text-default-600 font-medium">
-                            Por repartir:
+                            Por pagar a integrantes:
                         </span>
                         <span className="font-extrabold text-primary-text text-sm sm:text-base tabular-nums">
                             {formatCurrency(stats.pendingAmount)}
@@ -841,31 +572,13 @@ export default function MusicianPayoutsView() {
                 </div>
 
                 {/* Columna Derecha (Desktop) */}
-                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)]">
+                <div className="hidden lg:block sticky top-[calc(var(--app-navbar-height)+1rem)] max-h-[calc(100dvh-var(--app-navbar-height)-2rem)] overflow-y-auto overscroll-contain rounded-3xl">
                     {activeSelectedRow ? (
                         <Card className="border border-default-200/80 bg-content1 shadow-soft rounded-3xl">
                             <CardBody className="p-6">
                                 <PayoutDetailContent
                                     row={activeSelectedRow}
-                                    amounts={
-                                        amounts[activeSelectedRow.booking_id] ??
-                                        {}
-                                    }
-                                    savingId={savingId}
-                                    onAmountChange={(memberId, value) =>
-                                        setAmounts((prev) => ({
-                                            ...prev,
-                                            [activeSelectedRow.booking_id]: {
-                                                ...(prev[
-                                                    activeSelectedRow.booking_id
-                                                ] ?? {}),
-                                                [memberId]: value,
-                                            },
-                                        }))
-                                    }
-                                    onSplitEqual={splitEqual}
-                                    onSaveRow={saveRow}
-                                    onMarkPaid={markPaid}
+                                    onSaved={refresh}
                                 />
                             </CardBody>
                         </Card>
@@ -924,24 +637,7 @@ export default function MusicianPayoutsView() {
                         {activeSelectedRow ? (
                             <PayoutDetailContent
                                 row={activeSelectedRow}
-                                amounts={
-                                    amounts[activeSelectedRow.booking_id] ?? {}
-                                }
-                                savingId={savingId}
-                                onAmountChange={(memberId, value) =>
-                                    setAmounts((prev) => ({
-                                        ...prev,
-                                        [activeSelectedRow.booking_id]: {
-                                            ...(prev[
-                                                activeSelectedRow.booking_id
-                                            ] ?? {}),
-                                            [memberId]: value,
-                                        },
-                                    }))
-                                }
-                                onSplitEqual={splitEqual}
-                                onSaveRow={saveRow}
-                                onMarkPaid={markPaid}
+                                onSaved={refresh}
                             />
                         ) : null}
                     </ModalBody>

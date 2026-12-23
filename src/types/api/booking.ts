@@ -103,6 +103,9 @@ export type CancellationQuoteOut = {
     refund_percent: number;
     refund_amount: number | string;
     rule: string;
+    /** Fecha con la que se cuentan los días: la original si la reserva se reprogramó. */
+    reference_date?: string | null;
+    rescheduled?: boolean;
 };
 
 export type CancellationRefundStatus =
@@ -123,6 +126,38 @@ export type BookingEventChangeRequest = {
 
 export type BookingChangeDecision = {
     accept: boolean;
+    /** Propuesta de fecha a la que se responde (su change_requested_at). */
+    change_requested_at?: string | null;
+};
+
+export type BookingRescheduleRequest = {
+    event_date: string;
+    start_time: string;
+    end_time?: string | null;
+    notes?: string | null;
+};
+
+export type BookingRescheduleCheckOut = {
+    available: boolean;
+    reason: string | null;
+    event_date: string;
+    start_time: string;
+    end_time: string | null;
+    google_busy: boolean;
+};
+
+export type BookingDateChangeOut = {
+    requested_by: "contractor" | "musician" | string | null;
+    requested_at: string;
+    decided_at: string;
+    outcome: "accepted" | "rejected" | "withdrawn" | "expired" | "cancelled";
+    notes: string | null;
+    from_date: string;
+    from_start: string;
+    from_end: string | null;
+    to_date: string;
+    to_start: string;
+    to_end: string | null;
 };
 
 export type BookingMessageCreate = {
@@ -246,6 +281,17 @@ export type BookingOut = {
     pending_price_agreed: number | string | null;
     change_requested_by: "contractor" | "musician" | string | null;
     change_requested_at: string | null;
+    /** Propuesta de nueva fecha abierta y hasta cuándo se puede responder. */
+    pending_event_date?: string | null;
+    pending_start_time?: string | null;
+    pending_end_time?: string | null;
+    change_expires_at?: string | null;
+    /** Fecha de la primera contratación; solo si la reserva se reprogramó. */
+    original_event_date?: string | null;
+    original_start_time?: string | null;
+    original_end_time?: string | null;
+    date_changes?: BookingDateChangeOut[];
+    can_reschedule?: boolean;
     status: BookingStatus;
     calendar_event_id?: string | null;
     created_at: string;
@@ -265,5 +311,35 @@ export type BookingOut = {
     complaint_reason?: string | null;
     visible_stage?: string;
     allowed_actions?: string[];
+    /** Hasta cuándo se puede aceptar la cotización vigente. */
+    quote_expires_at?: string | null;
+    /** La cotización venció sola y el show aún no llega. */
+    can_requote?: boolean;
+    event_ends_at?: string | null;
+    /** Fin del show + 24 horas: hasta entonces el cliente puede reclamar. */
+    claim_deadline_at?: string | null;
+    can_claim?: boolean | null;
+    money_state?: BookingMoneyState | null;
+    /** «Por atender», calculado por el servidor para que Resumen y listas digan lo mismo. */
+    needs_client_action?: boolean;
+    needs_musician_action?: boolean;
+};
+
+export type BookingMoneyState =
+    | "protected"
+    | "claim_window"
+    | "in_review"
+    | "payout_pending"
+    | "paid_to_artist"
+    | "refund_pending"
+    | "refunded";
+
+export type ShowProblemKind = "not_performed" | "client_changed" | "other";
+
+export type OtherProfilePending = {
+    profile_id: string;
+    profile_name: string;
+    pending_count: number;
+    booking_id: string;
 };
 

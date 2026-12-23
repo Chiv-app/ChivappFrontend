@@ -23,6 +23,7 @@ import {
     getSlotsForDate,
     validateBookingAgainstAvailability,
 } from "@/lib/availability-calendar";
+import { SELECT_IN_MODAL } from "@/lib/select-in-modal";
 import { reopenBookingQuote } from "@/lib/bookings";
 import type { AvailabilityOut, BookingOut } from "@/types/api";
 
@@ -226,7 +227,7 @@ export default function BookingReopenQuoteModal({
                                             : undefined
                                     }
                                 />
-                                <Select
+                                <Select popoverProps={SELECT_IN_MODAL}
                                     label="Tipo de evento"
                                     placeholder="Selecciona el tipo de evento"
                                     selectedKeys={eventType ? new Set([eventType]) : new Set()}

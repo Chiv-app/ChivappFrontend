@@ -37,7 +37,8 @@ describe("AdminMusiciansPage (FE6-02)", () => {
                 stage_name: "Mariachi Sol",
                 user_fullname: "Juan Pérez",
                 user_email: "juan@example.com",
-                status: "pending_review",
+                status: "published",
+                identity_status: "pending",
                 bio: "",
             },
         ]);
@@ -48,18 +49,18 @@ describe("AdminMusiciansPage (FE6-02)", () => {
             new ApiError(
                 "/admin/musicians/m-incomplete/approve",
                 400,
-                "El perfil está incompleto y no puede publicarse. Faltan: biografía",
+                "Este perfil no tiene un documento para revisar.",
             ),
         );
 
         const user = userEvent.setup();
         render(<AdminMusiciansPage />);
 
-        const approveBtn = await screen.findByRole("button", { name: /^Aprobar$/i });
+        const approveBtn = await screen.findByRole("button", { name: /^Verificar identidad$/i });
         await user.click(approveBtn);
 
         const confirmBtn = await screen.findByRole("button", {
-            name: /^Aprobar perfil$/i,
+            name: /^Verificar$/i,
         });
         await user.click(confirmBtn);
 
@@ -67,9 +68,9 @@ describe("AdminMusiciansPage (FE6-02)", () => {
             expect(approveMusicianProfileMock).toHaveBeenCalledWith("m-incomplete");
             expect(addToastMock).toHaveBeenCalledWith(
                 expect.objectContaining({
-                    title: "No se pudo aprobar",
+                    title: "No se pudo verificar",
                     description:
-                        "El perfil está incompleto y no puede publicarse. Faltan: biografía",
+                        "Este perfil no tiene un documento para revisar.",
                     color: "danger",
                 }),
             );

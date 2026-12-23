@@ -91,6 +91,8 @@ export type MusicianAssistantConfigUpdate = {
   coverage_center_lat?: number | null;
   coverage_center_lng?: number | null;
   coverage_rings?: AssistantCoverageRing[];
+  /** `updated_at` con el que se empezó a editar: si otra pestaña guardó después, el servidor responde 409. */
+  base_updated_at?: string;
 };
 
 export type MusicianWhatsAppChannelOut = {
@@ -105,9 +107,13 @@ export type MusicianWhatsAppChannelOut = {
   is_active: boolean;
   auto_pause_on_human_reply: boolean;
   ignore_ensemble_members: boolean;
-  ignore_personal_chats: boolean;
+  /** Los únicos números a los que el asistente no responde (9 dígitos, sin el 51). */
   ignored_phones: string[];
   ignored_contact_labels?: Record<string, string>;
+  /** Meta rechazó el acceso: hay que volver a conectar el número. */
+  needs_reconnect?: boolean;
+  last_error_message?: string | null;
+  last_error_at?: string | null;
   /** App de Meta y configuración de Embedded Signup (para el botón "Conectar WhatsApp"). */
   meta_app_id?: string | null;
   embedded_signup_config_id?: string | null;
@@ -124,7 +130,6 @@ export type MusicianWhatsAppChannelUpdate = {
   is_active?: boolean;
   auto_pause_on_human_reply?: boolean;
   ignore_ensemble_members?: boolean;
-  ignore_personal_chats?: boolean;
   ignored_phones?: string[];
   ignored_contact_labels?: Record<string, string>;
 };
@@ -153,6 +158,8 @@ export type AssistantMessageItem = {
   created_at: string;
   booking_link_token?: string | null;
   trace?: AssistantTrace | null;
+  /** "failed": WhatsApp no aceptó el envío y el cliente no lo recibió. */
+  delivery?: "failed" | null;
 };
 
 export type AssistantConversationOut = {
@@ -165,6 +172,13 @@ export type AssistantConversationOut = {
   status: "bot_active" | "paused_by_musician" | "needs_musician" | "ignored_personal" | "completed" | string;
   /** Si la IA se pausó porque el músico escribió: cuándo vuelve sola (UTC). */
   paused_until?: string | null;
+  /** El número está en la lista de bloqueados del músico. */
+  is_blocked?: boolean;
+  /** El último mensaje del cliente sigue sin respuesta. */
+  unanswered?: boolean;
+  /** Hasta cuándo WhatsApp permite responderle (24 h desde su último mensaje). */
+  reply_window_expires_at?: string | null;
+  can_reply?: boolean;
   escalation_reason?: string | null;
   extracted_data: Record<string, unknown>;
   messages: AssistantMessageItem[];
@@ -199,6 +213,7 @@ export type AssistantUsage = {
 // La pantalla trabaja con los tipos de arriba; las funciones de abajo traducen desde y hacia las respuestas del servidor.
 
 type ServerConfig = Omit<MusicianAssistantConfigOut, "id" | "profile_stage_name" | "profile_city" | "updated_at"> & {
+  updated_at?: string | null;
   stage_name?: string | null;
   location_city?: string | null;
 };
@@ -212,9 +227,11 @@ type ServerWhatsAppChannel = {
   is_active: boolean;
   auto_pause_on_human_reply: boolean;
   ignore_ensemble_members: boolean;
-  ignore_personal_chats: boolean;
   ignored_phones: string[];
   ignored_contact_labels?: Record<string, string>;
+  needs_reconnect?: boolean;
+  last_error_message?: string | null;
+  last_error_at?: string | null;
   webhook_url: string;
   verify_token?: string | null;
   meta_app_id?: string | null;
@@ -231,6 +248,11 @@ type ServerConversation = {
   client_phone?: string | null;
   client_name?: string | null;
   status: string;
+  paused_until?: string | null;
+  is_blocked?: boolean;
+  unanswered?: boolean;
+  reply_window_expires_at?: string | null;
+  can_reply?: boolean;
   escalation_reason?: string | null;
   extracted_data: Record<string, unknown>;
   messages: AssistantMessageItem[];
@@ -244,6 +266,7 @@ type ServerTurn = {
   profile_id?: string | null;
   profile_name?: string | null;
   status: string;
+  paused_until?: string | null;
   escalation_reason?: string | null;
   reply?: string | null;
   extracted_data: Record<string, unknown>;
@@ -269,6 +292,11 @@ function toConversation(row: ServerConversation): AssistantConversationOut {
     client_phone: row.client_phone ?? null,
     client_name: row.client_name ?? null,
     status: row.status,
+    paused_until: row.paused_until ?? null,
+    is_blocked: row.is_blocked ?? false,
+    unanswered: row.unanswered ?? false,
+    reply_window_expires_at: row.reply_window_expires_at ?? null,
+    can_reply: row.can_reply ?? true,
     escalation_reason: row.escalation_reason ?? null,
     extracted_data: row.extracted_data ?? {},
     messages: row.messages ?? [],
@@ -285,7 +313,7 @@ function toConfig(row: ServerConfig): MusicianAssistantConfigOut {
     id: row.profile_id,
     profile_stage_name: row.stage_name ?? null,
     profile_city: row.location_city ?? null,
-    updated_at: "",
+    updated_at: row.updated_at ?? "",
   };
 }
 
@@ -302,8 +330,11 @@ function toChannel(row: ServerWhatsAppChannel): MusicianWhatsAppChannelOut {
     is_active: row.is_active,
     auto_pause_on_human_reply: row.auto_pause_on_human_reply,
     ignore_ensemble_members: row.ignore_ensemble_members,
-    ignore_personal_chats: row.ignore_personal_chats,
     ignored_phones: row.ignored_phones ?? [],
+    ignored_contact_labels: row.ignored_contact_labels ?? {},
+    needs_reconnect: row.needs_reconnect ?? false,
+    last_error_message: row.last_error_message ?? null,
+    last_error_at: row.last_error_at ?? null,
     meta_app_id: row.meta_app_id ?? null,
     embedded_signup_config_id: row.embedded_signup_config_id ?? null,
     embedded_signup_available: row.embedded_signup_available ?? false,
@@ -360,6 +391,7 @@ export async function simulateAssistantChat(payload: {
       profile_stage_name: turn.profile_name ?? null,
       channel: "simulator",
       status: turn.status,
+      paused_until: turn.paused_until ?? null,
       escalation_reason: turn.escalation_reason ?? null,
       extracted_data: turn.extracted_data ?? {},
       messages: turn.messages ?? [],
@@ -424,8 +456,8 @@ export async function updateWhatsAppChannel(
       is_active: payload.is_active,
       auto_pause_on_human_reply: payload.auto_pause_on_human_reply,
       ignore_ensemble_members: payload.ignore_ensemble_members,
-      ignore_personal_chats: payload.ignore_personal_chats,
       ignored_phones: payload.ignored_phones,
+      ignored_contact_labels: payload.ignored_contact_labels,
     }),
   });
   return toChannel(channel);
@@ -469,6 +501,17 @@ export async function blockAssistantContact(
   return toConversation(row);
 }
 
+/** Quita el número de la lista de bloqueados: el asistente vuelve a atender ese chat. */
+export async function unblockAssistantContact(
+  conversationId: string
+): Promise<AssistantConversationOut> {
+  const row = await apiFetch<ServerConversation>(
+    `/assistant/conversations/${conversationId}/block-contact`,
+    { method: "DELETE" },
+  );
+  return toConversation(row);
+}
+
 // --- Entrenamiento del asistente: conocimiento, dudas, versiones, preparación y vistas previas ---
 
 /** Arma `?profile_id=...` (y otros parámetros) para las rutas que aceptan perfil opcional. */
@@ -500,6 +543,14 @@ export function configToUpdate(config: MusicianAssistantConfigOut): MusicianAssi
     ...(config.tone ? { tone: config.tone } : {}),
     ...(config.voice_examples ? { voice_examples: config.voice_examples } : {}),
     ...(config.escalation_rules ? { escalation_rules: config.escalation_rules } : {}),
+    ...(config.negotiation_rules ? { negotiation_rules: config.negotiation_rules } : {}),
+    ...(config.coverage_rings
+      ? {
+          coverage_center_lat: config.coverage_center_lat ?? null,
+          coverage_center_lng: config.coverage_center_lng ?? null,
+          coverage_rings: config.coverage_rings,
+        }
+      : {}),
   };
 }
 
@@ -555,6 +606,16 @@ export async function deleteAssistantKnowledge(id: string, profileId?: string | 
   });
 }
 
+/** Chat de un cliente que espera la respuesta a una duda. */
+export type AssistantPendingClient = {
+  conversation_id: string;
+  client_name?: string | null;
+  channel: string;
+  /** WhatsApp solo deja responder hasta 24 horas después del último mensaje del cliente. */
+  can_reply: boolean;
+  reply_window_expires_at?: string | null;
+};
+
 export type AssistantPendingQuestion = {
   id: string;
   question: string;
@@ -562,22 +623,31 @@ export type AssistantPendingQuestion = {
   asked_count: number;
   status: string;
   conversation_id?: string | null;
+  clients?: AssistantPendingClient[];
   created_at?: string | null;
+};
+
+export type AssistantPendingAnswer = AssistantKnowledgeEntry & {
+  clients_sent?: number;
+  clients_failed?: number;
+  /** Por qué algún cliente no la recibió. */
+  client_notice?: string | null;
 };
 
 export async function listAssistantPending(profileId?: string | null): Promise<AssistantPendingQuestion[]> {
   return apiFetch<AssistantPendingQuestion[]>(`/assistant/pending${profileQuery(profileId)}`);
 }
 
-/** Responde una duda: el servidor la convierte en una respuesta de conocimiento. */
+/** Responde una duda: el servidor la enseña y, con `replyToClient`, también la envía a quienes la preguntaron. */
 export async function answerAssistantPending(
   id: string,
   answer: string,
-  profileId?: string | null
-): Promise<AssistantKnowledgeEntry> {
-  return apiFetch<AssistantKnowledgeEntry>(`/assistant/pending/${encodeURIComponent(id)}/answer${profileQuery(profileId)}`, {
+  profileId?: string | null,
+  options: { replyToClient?: boolean } = {}
+): Promise<AssistantPendingAnswer> {
+  return apiFetch<AssistantPendingAnswer>(`/assistant/pending/${encodeURIComponent(id)}/answer${profileQuery(profileId)}`, {
     method: "POST",
-    body: JSON.stringify({ answer }),
+    body: JSON.stringify(options.replyToClient ? { answer, reply_to_client: true } : { answer }),
   });
 }
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
+import { POPULAR_GENRES } from "@/lib/genres";
 import { Button } from "@heroui/react";
 import MusicianCard from "@/components/layout/musician-card";
 import EmptyMusiciansState from "@/components/musicians/empty-musicians-state";
@@ -11,11 +12,11 @@ import { searchMusicians } from "@/lib/musicians";
 import { EVENT_TYPE_OPTIONS } from "@/lib/profile-details";
 import { MULTI_QUOTE_MAX, MULTI_QUOTE_MIN, MULTI_QUOTE_NAME } from "@/lib/multi-quote";
 import { MultiQuoteBar, SelectableCard } from "@/components/musicians/multi-quote-selection";
+import { parseEventDateParam } from "@/lib/date-utils";
 import type { MusicianCard as MusicianCardModel } from "@/types/ui/musician";
 
 const PAGE_SIZE = 20;
 
-const POPULAR_GENRES = ["Mariachi", "Salsa", "Cumbia", "Orquesta", "DJ", "Rock", "Jazz", "Música criolla"];
 const POPULAR_CITIES = ["Lima", "Arequipa", "Cusco", "Trujillo", "Piura"];
 
 type SortOption = "recommended" | "price_asc" | "price_desc" | "rating_desc";
@@ -641,7 +642,12 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                                             name={m.name}
                                             onToggle={() => toggleSelected(m)}
                                         >
-                                            <MusicianCard musician={m} index={i} priority={i < 4} />
+                                            <MusicianCard
+                                                musician={m}
+                                                index={i}
+                                                priority={i < 4}
+                                                eventDate={parseEventDateParam(filters.availableDate)}
+                                            />
                                         </SelectableCard>
                                     </MasonryItem>
                                 );
@@ -679,7 +685,11 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
             {multiMode ? (
                 <>
                     <div aria-hidden className="h-28" />
-                    <MultiQuoteBar selected={selected} onClear={() => setSelected([])} />
+                    <MultiQuoteBar
+                        selected={selected}
+                        eventDate={filters.availableDate}
+                        onClear={() => setSelected([])}
+                    />
                 </>
             ) : null}
         </div>

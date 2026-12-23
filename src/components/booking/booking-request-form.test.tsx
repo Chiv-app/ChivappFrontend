@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import BookingRequestForm from "./booking-request-form";
+import { createBooking } from "@/lib/bookings";
 import {
     ONBOARDING_REDIRECT_STORAGE_KEY,
     ONBOARDING_ROLE_STORAGE_KEY,
@@ -16,6 +17,7 @@ const EVENT_DATE = (() => {
 })();
 
 const mockPush = vi.fn();
+const { mockApiFetch } = vi.hoisted(() => ({ mockApiFetch: vi.fn() }));
 const mockRefresh = vi.fn();
 const mockLogout = vi.fn();
 
@@ -52,6 +54,11 @@ vi.mock("@/lib/availability", () => ({
             is_available: true,
         })),
     ),
+}));
+
+vi.mock("@/lib/api", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@/lib/api")>()),
+    apiFetch: mockApiFetch,
 }));
 
 vi.mock("@/lib/bookings", () => ({
@@ -175,5 +182,47 @@ describe("BookingRequestForm", () => {
         expect(
             screen.getByRole("button", { name: /Pedir cotización/i }),
         ).toBeInTheDocument();
+    });
+
+    it("usa la fecha ya buscada si no hay un borrador", async () => {
+        render(<BookingRequestForm musician={musician} initialDate={EVENT_DATE} />);
+        expect(((await screen.findByLabelText(/Fecha del evento/i)) as HTMLInputElement).value).toBe(EVENT_DATE);
+    });
+
+    it("un invitado rechazado por agenda conserva su cuenta y puede reintentar; la duración fija el fin", async () => {
+        const user = userEvent.setup();
+        window.sessionStorage.setItem(
+            "chivapp:pending_booking_request:musician-1",
+            JSON.stringify({
+                eventDate: EVENT_DATE,
+                startTime: "20:00",
+                eventType: "Serenata",
+                locationCity: "Chorrillos",
+                location: { address: "Av. 1", city: "Lima", lat: -12, lng: -77 },
+                durationHours: "3",
+                contactName: "Ana Ríos",
+                contactPhone: "912345678",
+                contactEmail: "ana@test.com",
+            }),
+        );
+        mockApiFetch.mockResolvedValue({});
+        mockRefresh.mockImplementation(async () => {
+            mockUser = { id: "c", email: "ana@test.com", fullname: "Ana", role: "contractor", is_verified: true };
+        });
+        vi.mocked(createBooking).mockRejectedValueOnce(new Error("El artista ya tiene un show a esa hora."));
+
+        const view = render(<BookingRequestForm musician={musician} />);
+        expect(await screen.findByText(/Termina a las 11:00 p. m./)).toBeInTheDocument();
+        await user.click(screen.getByRole("button", { name: /Continuar/i }));
+        await user.click(await screen.findByRole("button", { name: "Pedir cotización" }));
+        await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+        expect(createBooking).toHaveBeenLastCalledWith(
+            expect.objectContaining({ end_time: "23:00:00", duration_hours: 3 }),
+        );
+
+        view.rerender(<BookingRequestForm musician={musician} />);
+        await user.click(await screen.findByRole("button", { name: "Pedir cotización" }));
+        await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/contractor/bookings/booking-123"));
+        expect(mockApiFetch).toHaveBeenCalledTimes(1);
     });
 });

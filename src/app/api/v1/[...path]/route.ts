@@ -46,6 +46,8 @@ function extractClientIp(forwardedFor: string | null): string | undefined {
 }
 
 const UPSTREAM_TIMEOUT_MS = 30_000;
+/** Un cobro puede tardar más: el navegador espera 45 s (PAYMENT_TIMEOUT_MS). */
+const PAYMENT_UPSTREAM_TIMEOUT_MS = 42_000;
 
 async function fetchUpstream(
     targetUrl: string,
@@ -55,7 +57,11 @@ async function fetchUpstream(
     return fetch(targetUrl, {
         ...init,
         redirect: "manual",
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+        signal: AbortSignal.timeout(
+            targetUrl.includes("/api/v1/payments/")
+                ? PAYMENT_UPSTREAM_TIMEOUT_MS
+                : UPSTREAM_TIMEOUT_MS,
+        ),
     });
 }
 

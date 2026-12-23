@@ -21,6 +21,7 @@ import {
     isDirectExternalBooking,
     platformFeeAmount,
 } from "@/lib/platform-fee";
+import { parseSoles, priceError } from "@/lib/money-input";
 import { getPlatformPaymentInstructions } from "@/lib/payments";
 
 const DRAFT_STORAGE_PREFIX = "chivapp_quote_draft_";
@@ -31,6 +32,15 @@ type LocalQuoteDraft = {
     locationAddress?: string;
     locationCity?: string;
 };
+
+/** Deja el precio y las notas anteriores listos al volver a cotizar. */
+export function saveQuoteDraft(bookingId: string, draft: LocalQuoteDraft) {
+    try {
+        window.localStorage.setItem(`${DRAFT_STORAGE_PREFIX}${bookingId}`, JSON.stringify(draft));
+    } catch {
+        // Sin almacenamiento, el formulario empieza vacío.
+    }
+}
 
 export default function BookingQuoteForm({
     booking,
@@ -102,7 +112,10 @@ export default function BookingQuoteForm({
     const isSubmitting = isPendingSubmit;
     const isRejecting = isPendingReject;
 
-    const priceNum = Number(priceAgreed) || 0;
+    const [showPriceError, setShowPriceError] = useState(false);
+    const priceProblem = priceError(priceAgreed);
+    const visiblePriceProblem = showPriceError ? priceProblem : null;
+    const priceNum = parseSoles(priceAgreed) ?? 0;
     const effectiveFeePercent = isDirectMode ? 0 : livePlatformFeePercent;
 
     const contractorTotalPreview = contractorPayableTotal({
@@ -153,22 +166,10 @@ export default function BookingQuoteForm({
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
-        const numericPrice = Number(priceAgreed);
-        if (!priceAgreed || !Number.isFinite(numericPrice)) return;
-        if (numericPrice < 10 || numericPrice > 50000) {
-            addToast({
-                title: "Precio fuera de rango",
-                description: "El precio acordado debe estar entre S/ 10.00 y S/ 50,000.00.",
-                color: "danger",
-            });
-            return;
-        }
-        if (Math.round(numericPrice * 100) !== numericPrice * 100) {
-            addToast({
-                title: "Precio inválido",
-                description: "El precio puede tener como máximo 2 decimales.",
-                color: "danger",
-            });
+        const numericPrice = parseSoles(priceAgreed);
+        if (priceProblem || numericPrice == null) {
+            setShowPriceError(true);
+            document.getElementById("quote-price-input")?.focus();
             return;
         }
 
@@ -278,12 +279,12 @@ export default function BookingQuoteForm({
                         {isEditMode ? "Editar cotización" : "Enviar cotización"}
                     </h2>
                     <p className="text-sm text-default-500 mt-1">
-                        Ingresa el monto neto que deseas recibir por el evento.
+                        Escribe el monto neto que quieres recibir. El cliente tendrá 48 horas para aceptar, o hasta que empiece el show si falta menos.
                     </p>
                 </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-8 mt-6">
+            <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8 mt-6">
                 {/* DETALLES SECTION */}
                 <div className="flex flex-col gap-4">
                     <p className="text-xs text-default-500 font-semibold uppercase tracking-wider">Detalles del evento</p>
@@ -321,18 +322,24 @@ export default function BookingQuoteForm({
                         <span className="text-default-500 text-2xl font-medium mr-3" aria-hidden="true">S/</span>
                         <input
                             id="quote-price-input"
-                            type="number"
+                            type="text"
                             inputMode="decimal"
-                            min="10"
-                            max="50000"
-                            step="0.01"
-                            required
+                            autoComplete="off"
+                            aria-required="true"
+                            aria-invalid={Boolean(visiblePriceProblem)}
+                            aria-describedby={visiblePriceProblem ? "quote-price-error" : undefined}
                             value={priceAgreed}
                             onChange={(e) => setPriceAgreed(e.target.value)}
+                            onBlur={() => setShowPriceError(priceAgreed.trim() !== "")}
                             className="bg-transparent text-foreground text-3xl font-bold flex-1 outline-none w-full"
                             placeholder="0.00"
                         />
                     </div>
+                    {visiblePriceProblem ? (
+                        <p id="quote-price-error" role="alert" className="text-sm text-danger-text">
+                            {visiblePriceProblem}
+                        </p>
+                    ) : null}
 
                     <div className="rounded-xl border border-default-200 bg-default-50/50 px-5 py-4 flex flex-col gap-3 mt-2">
                         <div className="flex items-start justify-between gap-4">

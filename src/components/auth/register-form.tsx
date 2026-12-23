@@ -190,7 +190,7 @@ export default function RegisterForm({
                         aria-live="polite"
                         className="w-full flex items-start gap-3 rounded-xl border border-danger/30 bg-danger/10 p-3.5 text-danger-text shadow-sm"
                     >
-                        <Icon icon="solar:danger-triangle-bold" className="mt-0.5 text-lg shrink-0 text-danger-text" />
+                        <Icon icon="material-symbols:warning" className="mt-0.5 text-lg shrink-0 text-danger-text" />
                         <div className="flex-1 text-sm">
                             <p className="font-semibold">{formAlert.title}</p>
                             <p className="mt-0.5 text-xs opacity-90">{formAlert.description}</p>

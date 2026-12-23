@@ -185,9 +185,11 @@ export default function RecommendContractorCard({
                                 {"★".repeat(Math.max(0, 5 - existing.rating))}
                             </span>
                         </p>
-                        <p className="text-sm text-default-600 whitespace-pre-wrap">
-                            {existing.comment}
-                        </p>
+                        {existing.comment ? (
+                            <p className="text-sm text-default-600 whitespace-pre-wrap">
+                                {existing.comment}
+                            </p>
+                        ) : null}
                         <Link
                             href={`/contractors/${booking.contractor_id}`}
                             className="inline-flex text-sm font-semibold text-primary"

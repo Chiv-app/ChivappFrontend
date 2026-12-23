@@ -101,7 +101,7 @@ export default function HomeSeoSection() {
                     </h2>
                     <p>
                         En <strong className="text-foreground">{SITE_NAME}</strong> puedes{" "}
-                        <strong className="text-foreground">contratar músicos verificados</strong>,{" "}
+                        <strong className="text-foreground">contratar músicos</strong>,{" "}
                         <strong className="text-foreground">encontrar una banda de rock</strong>, mariachis,
                         orquestas digitales, cantantes solistas y DJs para todo tipo de celebraciones.
                         Compara videos en vivo, repertorio de canciones, valoraciones de clientes y tarifas

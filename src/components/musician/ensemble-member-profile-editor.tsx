@@ -400,7 +400,7 @@ export default function EnsembleMemberProfileEditor({
                         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 p-4 rounded-2xl border border-default-200/80 bg-default-50/50">
                             <div className="flex items-center gap-3">
                                 <div className="p-2.5 rounded-xl bg-primary/10 text-primary-text shrink-0">
-                                    <Icon icon="solar:lock-password-bold-duotone" className="text-2xl" />
+                                    <Icon icon="material-symbols:lock" className="text-2xl" />
                                 </div>
                                 <div>
                                     <p className="text-sm font-semibold text-foreground">
