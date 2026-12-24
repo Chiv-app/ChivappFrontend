@@ -194,7 +194,7 @@ export default function AdminTodoList({ onChanged }: { onChanged?: () => void })
                 />
             ) : items.length === 0 ? (
                 <p className="mt-3 rounded-2xl bg-success/10 p-4 text-sm text-foreground">
-                    Todo al día. No hay pagos, reembolsos, quejas, documentos ni mensajes por
+                    Todo al día. No hay pagos, reembolsos, reclamos, documentos ni mensajes por
                     atender.
                 </p>
             ) : (

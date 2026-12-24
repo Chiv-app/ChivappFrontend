@@ -105,6 +105,23 @@ describe("Aceptar cotización y pagar", () => {
         expect(onUpdated).toHaveBeenLastCalledWith(expect.objectContaining({ status: "payment_retained" }));
     });
 
+    it("deja editar o rechazar aunque el acuerdo ya esté aceptado", () => {
+        render(<BookingContractorActions booking={{ ...booking, status: "contract_signed" }} onUpdated={vi.fn()} />);
+        expect(screen.getByRole("button", { name: "Rechazar" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Editar solicitud" })).toBeInTheDocument();
+    });
+
+    it("si el acuerdo no carga lo dice y permite reintentar", async () => {
+        const user = userEvent.setup();
+        api.getBookingContract.mockRejectedValue(new Error("sin red"));
+        render(<BookingContractorActions booking={booking} onUpdated={vi.fn()} />);
+        await user.click(screen.getByText("Ver acuerdo y cancelación"));
+        expect(await screen.findByText(/No pudimos cargar el acuerdo/)).toBeInTheDocument();
+        const calls = api.getBookingContract.mock.calls.length;
+        await user.click(screen.getByRole("button", { name: "Reintentar" }));
+        await waitFor(() => expect(api.getBookingContract.mock.calls.length).toBeGreaterThan(calls));
+    });
+
     it("no cobra si el acuerdo cambió después de leerlo", async () => {
         const user = userEvent.setup();
         render(<BookingContractorActions booking={booking} onUpdated={vi.fn()} />);

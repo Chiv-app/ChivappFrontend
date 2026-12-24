@@ -1,3 +1,5 @@
+import { formatClock } from "@/lib/event-duration";
+
 export function normalizeUtcString(value: string): string {
     // If it's a full ISO string from the backend (has T) but no timezone (Z or +/-, e.g. 2026-09-15T21:00:00)
     // append 'Z' so the browser parses it as UTC.
@@ -49,29 +51,29 @@ export function formatPeruDate(
 }
 
 /**
- * Formatea una hora en formato corto HH:MM en horario de Perú.
+ * Formatea una hora («7:00 p. m.») en horario de Perú.
  * Admite strings tipo "19:00:00", "19:00" o Date/ISO string.
  */
 export function formatPeruTime(value: string | Date | null | undefined): string {
     if (!value) return "—";
     if (typeof value === "string" && !value.includes("T")) {
         // String directo de tiempo "HH:mm:ss" o "HH:mm"
-        return value.slice(0, 5);
+        return formatClock(value);
     }
     const date = typeof value === "string" ? new Date(normalizeUtcString(value)) : value;
     if (Number.isNaN(date.getTime())) return "—";
 
     return date.toLocaleTimeString(PERU_LOCALE, {
         timeZone: PERU_TIMEZONE,
-        hour: "2-digit",
+        hour: "numeric",
         minute: "2-digit",
-        hour12: false,
+        hour12: true,
     });
 }
 
 /**
  * Formatea fecha y hora completa en horario de Perú.
- * Ej: "10 de sep. de 2026, 19:30"
+ * Ej: "10 de sep. de 2026, 7:30 p. m."
  */
 export function formatPeruDateTime(
     value: string | Date | null | undefined,
@@ -86,8 +88,9 @@ export function formatPeruDateTime(
         day: "numeric",
         month: "short",
         year: "numeric",
-        hour: "2-digit",
+        hour: "numeric",
         minute: "2-digit",
+        hour12: true,
     };
 
     return date.toLocaleString(PERU_LOCALE, options ?? defaultOptions);
@@ -205,7 +208,7 @@ export function isBookingReviewGraceExpired(
 
 /**
  * Formatea un timestamp ISO genérico a formato legible.
- * Ej: "10 de sep. de 2026, 19:30"
+ * Ej: "10 de sep. de 2026, 7:30 p. m."
  */
 export function formatDateTime(value: string | Date | null | undefined): string {
     return formatPeruDateTime(value);

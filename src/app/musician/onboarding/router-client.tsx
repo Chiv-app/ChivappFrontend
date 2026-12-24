@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Spinner } from "@heroui/react";
 import MusicianGuidedOnboarding from "@/components/musician/musician-guided-onboarding";
+import AccessRevokedNotice from "@/components/musician/access-revoked-notice";
 import { useAuth } from "@/contexts/auth-context";
 import { FLOW_STEPS, type GuideStepId } from "@/lib/onboarding-guide";
 
@@ -22,7 +23,7 @@ export default function MusicianOnboardingRouter() {
         searchParams.get("mode") === "pro" || Boolean(requestedStep);
 
     useEffect(() => {
-        if (isProMode || isLoading) return;
+        if (isProMode || isLoading || user?.access_revoked) return;
 
         if (!user) {
             router.replace("/register?role=musician");
@@ -34,6 +35,14 @@ export default function MusicianOnboardingRouter() {
         }
         router.replace("/register?step=profile&role=musician");
     }, [isProMode, isLoading, user, router]);
+
+    if (user?.access_revoked) {
+        return (
+            <div className="px-4 py-10">
+                <AccessRevokedNotice />
+            </div>
+        );
+    }
 
     if (isProMode) {
         return (

@@ -90,6 +90,8 @@ import type {
     ProfileValidationOut,
     RepertoireItem,
 } from "@/types/api";
+import { formatClock } from "@/lib/event-duration";
+import { useConfirm } from "@/hooks/use-confirm";
 
 function repertoireFromProfile(profileData: MusicianProfileOut): RepertoireItem[] {
     if (profileData.repertoire?.length) {
@@ -251,6 +253,7 @@ export default function MusicianProfileWizard() {
 
     const [availabilityDay, setAvailabilityDay] = useState("1");
 
+    const { confirm, confirmDialog } = useConfirm();
     const [availabilityStart, setAvailabilityStart] = useState("18:00");
     const [availabilityEnd, setAvailabilityEnd] = useState("22:00");
 
@@ -549,7 +552,7 @@ export default function MusicianProfileWizard() {
                     ? error.message
                     : "No se pudo cargar tu perfil de músico.";
             setLoadError(message);
-            addToast({ title: "Error", description: message, color: "danger" });
+            addToast({ title: "No se pudo cargar tu perfil", description: message, color: "danger" });
         } finally {
             setIsLoading(false);
         }
@@ -713,10 +716,10 @@ export default function MusicianProfileWizard() {
     async function handleAddAvailability() {
         const dayOfWeek = Number(availabilityDay);
 
-        if (availabilityEnd <= availabilityStart) {
+        if (availabilityEnd === availabilityStart) {
             addToast({
                 title: "Horario inválido",
-                description: "La hora de fin debe ser mayor que la hora de inicio.",
+                description: "La hora de fin no puede ser igual a la de inicio.",
                 color: "warning",
             });
             return;
@@ -731,7 +734,7 @@ export default function MusicianProfileWizard() {
         if (overlap) {
             addToast({
                 title: "Horario repetido",
-                description: `Ya tienes disponibilidad los ${dayLabels[dayOfWeek]} de ${overlap.start_time.slice(0, 5)} a ${overlap.end_time.slice(0, 5)} que se cruza con este horario.`,
+                description: `Ya tienes disponibilidad los ${dayLabels[dayOfWeek]} de ${formatClock(overlap.start_time)} a ${formatClock(overlap.end_time)} que se cruza con este horario.`,
                 color: "warning",
             });
             return;
@@ -747,7 +750,7 @@ export default function MusicianProfileWizard() {
             await refreshValidation();
         } catch (error) {
             addToast({
-                title: "Error",
+                title: "No se agregó el horario",
                 description:
                     error instanceof Error
                         ? error.message
@@ -757,10 +760,47 @@ export default function MusicianProfileWizard() {
         }
     }
 
+    async function handleDeleteMedia(id: string) {
+        const accepted = await confirm({
+            title: "¿Eliminar esta foto?",
+            description: "Dejará de verse en tu perfil y no se podrá recuperar.",
+            confirmLabel: "Eliminar foto",
+        });
+        if (!accepted) return;
+        try {
+            await deleteMedia(id);
+            setMedia((current) => current.filter((entry) => entry.id !== id));
+            await refreshProfileState();
+        } catch (error) {
+            addToast({
+                title: "No se eliminó la foto",
+                description: error instanceof Error ? error.message : "Inténtalo de nuevo.",
+                color: "danger",
+            });
+        }
+    }
+
     async function handleDeleteAvailability(id: string) {
-        await deleteAvailability(id);
-        setAvailability((current) => current.filter((item) => item.id !== id));
-        await refreshValidation();
+        const slot = availability.find((item) => item.id === id);
+        const accepted = await confirm({
+            title: "¿Quitar este horario?",
+            description: slot
+                ? `Los clientes ya no podrán pedirte los ${dayLabels[slot.day_of_week]} de ${formatClock(slot.start_time)} a ${formatClock(slot.end_time)}. Tus reservas ya confirmadas no cambian.`
+                : "Los clientes ya no podrán pedirte reservas en ese horario.",
+            confirmLabel: "Quitar horario",
+        });
+        if (!accepted) return;
+        try {
+            await deleteAvailability(id);
+            setAvailability((current) => current.filter((item) => item.id !== id));
+            await refreshValidation();
+        } catch (error) {
+            addToast({
+                title: "No se quitó el horario",
+                description: error instanceof Error ? error.message : "Inténtalo de nuevo.",
+                color: "danger",
+            });
+        }
     }
 
     async function handleUploadMediaFiles(files: File[]) {
@@ -871,7 +911,7 @@ export default function MusicianProfileWizard() {
                         <Input
                             label="Nombre artístico"
                             placeholder="Ej. Grupo Musical Aurora"
-                            description="Es el nombre que verán los contratistas en tu perfil público."
+                            description="Es el nombre que verán los clientes en tu perfil público."
                             value={stageName}
                             onValueChange={setStageName}
                             variant="bordered"
@@ -1173,15 +1213,7 @@ export default function MusicianProfileWizard() {
                                                     size="sm"
                                                     color="danger"
                                                     variant="flat"
-                                                    onPress={async () => {
-                                                        await deleteMedia(item.id);
-                                                        setMedia((current) =>
-                                                            current.filter(
-                                                                (entry) => entry.id !== item.id,
-                                                            ),
-                                                        );
-                                                        await refreshProfileState();
-                                                    }}
+                                                    onPress={() => void handleDeleteMedia(item.id)}
                                                 >
                                                     Eliminar
                                                 </Button>
@@ -1334,7 +1366,7 @@ export default function MusicianProfileWizard() {
                 return (
                     <div className="flex flex-col gap-4">
                         <p className="text-sm text-default-500">
-                            Agrega al menos una red social o sitio web para que los contratistas
+                            Agrega al menos una red social o sitio web para que los clientes
                             puedan conocerte mejor.
                         </p>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1385,7 +1417,7 @@ export default function MusicianProfileWizard() {
                 return (
                     <div className="flex flex-col gap-4">
                         <p className="text-sm text-default-500">
-                            Estos horarios definen qué días y franjas verá el contratista
+                            Estos horarios definen qué días y franjas verá el cliente
                             en el calendario al solicitar una reserva. Si solo agregas un
                             día (por ejemplo sábado), solo ese día quedará seleccionable.
                         </p>
@@ -1430,8 +1462,8 @@ export default function MusicianProfileWizard() {
                                     className="flex items-center justify-between rounded-2xl border border-default-200 px-4 py-3"
                                 >
                                     <span className="text-sm">
-                                        {dayLabels[slot.day_of_week]} · {slot.start_time} -{" "}
-                                        {slot.end_time}
+                                        {dayLabels[slot.day_of_week]} · {formatClock(slot.start_time)} –{" "}
+                                        {formatClock(slot.end_time)}
                                     </span>
                                     <Button
                                         size="sm"
@@ -1705,6 +1737,7 @@ export default function MusicianProfileWizard() {
 
     return (
         <>
+            {confirmDialog}
             <ConfirmDialog
                 isOpen={isRevertConfirmOpen}
                 onOpenChange={setIsRevertConfirmOpen}
@@ -1719,7 +1752,7 @@ export default function MusicianProfileWizard() {
                         await updateMusicianProfile({ is_ensemble_only: true });
                         window.location.reload();
                     } catch {
-                        addToast({ title: "Error", description: "No se pudo volver a perfil básico", color: "danger" });
+                        addToast({ title: "No se pudo cambiar el perfil", description: "No se pudo volver a perfil básico", color: "danger" });
                         setIsSaving(false);
                     }
                 }}
@@ -1746,7 +1779,7 @@ export default function MusicianProfileWizard() {
 
             <ProfileSettingsShell
                 title="Mi perfil"
-                subtitle="Edita lo que ven los contratistas. Los cambios se publican al guardar."
+                subtitle="Edita lo que ven los clientes. Los cambios se publican al guardar."
                 statusBadge={statusBadge}
                 headerAction={
                     <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">

@@ -35,7 +35,7 @@ const STEP_COPY: Record<Exclude<ContractorStepId, "enviado">, { title: string; l
     contacto: {
         title: "¿Cómo te llamas?",
         lead: "Así te identifican los músicos cuando les envías una solicitud.",
-        privacy: "Tu nombre y tu ciudad se muestran en tu perfil de contratante.",
+        privacy: "Tu nombre y tu ciudad se muestran en tu perfil de cliente.",
     },
     donde: {
         title: "¿Dónde vives?",
@@ -49,7 +49,7 @@ const STEP_COPY: Record<Exclude<ContractorStepId, "enviado">, { title: string; l
     },
     revision: {
         title: "Revisa y activa tu perfil",
-        lead: "Verifica tus datos para activar tu cuenta de contratista al instante.",
+        lead: "Verifica tus datos para activar tu cuenta de cliente al instante.",
     },
 };
 
@@ -567,7 +567,7 @@ export default function ContractorGuidedOnboarding() {
                             <h1 ref={headingRef} tabIndex={-1} className="text-[28px] font-bold leading-tight tracking-tight outline-none">
                                 ¡Perfil listo!
                             </h1>
-                            <p className="mx-auto mt-2.5 max-w-[42ch] text-default-500">Tu perfil de contratista ya quedó verificado y activo automáticamente.</p>
+                            <p className="mx-auto mt-2.5 max-w-[42ch] text-default-500">Tu perfil de cliente ya quedó verificado y activo automáticamente.</p>
                         </div>
                         <div className="w-full text-left flex flex-col gap-3 pt-1">
                             <div className="space-y-1">
@@ -606,7 +606,7 @@ export default function ContractorGuidedOnboarding() {
             </header>
 
             <div className="mx-auto max-w-xl px-4 pb-8">
-                <form onSubmit={handleSubmit} noValidate aria-label="Crear tu perfil de contratante" className="flex min-h-[calc(100dvh-6rem)] flex-col">
+                <form onSubmit={handleSubmit} noValidate aria-label="Crear tu perfil de cliente" className="flex min-h-[calc(100dvh-6rem)] flex-col">
                     <div className="grid gap-2 pb-3">
                         <div className="flex min-h-11 items-center justify-between gap-2">
                             <div className="flex items-center gap-1.5">

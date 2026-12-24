@@ -54,7 +54,7 @@ const ROLE_OPTIONS: Array<{
         role: "contractor",
         title: "Busco músicos para mi evento",
         subtitle: "Cotiza bandas, mariachis, DJs y solistas con contrato digital y pago protegido.",
-        badge: "Contratante",
+        badge: "Cliente",
         icon: "material-symbols:celebration-outline",
         highlights: ["Cotizaciones rápidas", "Pago protegido", "Contrato digital"],
     },
@@ -98,6 +98,9 @@ export default function RegisterOnboarding() {
     const [isSwitchingRole, setIsSwitchingRole] = useState(false);
     const [formAlert, setFormAlert] = useState<{ title: string; description: string } | null>(null);
     const [passwordError, setPasswordError] = useState("");
+    /** Aviso del servidor cuando el correo ya tiene reservas y hay que confirmar que es suyo. */
+    const [codeNotice, setCodeNotice] = useState<string | null>(null);
+    const [emailCode, setEmailCode] = useState("");
 
     const passwordEvaluation = evaluatePasswordRules(password, confirmPassword);
     const showChecklist = password.length > 0 || confirmPassword.length > 0 || Boolean(passwordError);
@@ -151,6 +154,10 @@ export default function RegisterOnboarding() {
 
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
+        await submitAccount(emailCode.trim());
+    }
+
+    async function submitAccount(code: string) {
         if (!role) {
             setUserStep("role");
             return;
@@ -186,6 +193,7 @@ export default function RegisterOnboarding() {
                 password,
                 role,
                 accepted_terms: acceptedTerms,
+                ...(code ? { otp: code } : {}),
             };
 
             const registered = await register(payload);
@@ -216,6 +224,12 @@ export default function RegisterOnboarding() {
             }
             setIsSubmitting(false);
         } catch (error) {
+            if (error instanceof ApiError && error.code === "email_code_required") {
+                setCodeNotice(error.message);
+                setEmailCode("");
+                setIsSubmitting(false);
+                return;
+            }
             const raw =
                 error instanceof ApiError
                     ? error.message
@@ -265,7 +279,7 @@ export default function RegisterOnboarding() {
             addToast({
                 title:
                     targetRole === "contractor"
-                        ? "Cambiado a cuenta de Contratante"
+                        ? "Cambiado a cuenta de cliente"
                         : "Cambiado a cuenta de Músico / Agrupación",
                 color: "success",
             });
@@ -418,7 +432,7 @@ export default function RegisterOnboarding() {
                                 {isSwitchingRole
                                     ? "Cambiando…"
                                     : effectiveRole === "musician"
-                                      ? "Cambiar a Contratante"
+                                      ? "Cambiar a Cliente"
                                       : "Cambiar a Músico"}
                             </button>
                         </div>
@@ -573,6 +587,8 @@ export default function RegisterOnboarding() {
                                         onValueChange={(v) => {
                                             setEmail(v);
                                             setFormAlert(null);
+                                            setCodeNotice(null);
+                                            setEmailCode("");
                                         }}
                                         variant="bordered"
                                         radius="lg"
@@ -687,6 +703,42 @@ export default function RegisterOnboarding() {
                                         </Link>
                                         .
                                     </Checkbox>
+
+                                    {codeNotice ? (
+                                        <div className="w-full flex flex-col gap-2 rounded-2xl border border-primary/30 bg-primary/10 p-4">
+                                            <p role="status" className="text-sm text-foreground">
+                                                {codeNotice}
+                                            </p>
+                                            <Input
+                                                isRequired
+                                                autoFocus
+                                                name="emailCode"
+                                                label="Código de tu correo"
+                                                labelPlacement="outside"
+                                                placeholder="6 dígitos"
+                                                inputMode="numeric"
+                                                autoComplete="one-time-code"
+                                                maxLength={6}
+                                                value={emailCode}
+                                                onValueChange={(v) => {
+                                                    setEmailCode(v);
+                                                    setFormAlert(null);
+                                                }}
+                                                variant="bordered"
+                                                radius="lg"
+                                                size="lg"
+                                                classNames={UI.authInput}
+                                            />
+                                            <button
+                                                type="button"
+                                                disabled={isSubmitting}
+                                                onClick={() => void submitAccount("")}
+                                                className="self-start min-h-10 text-sm font-semibold text-primary-text hover:underline underline-offset-2 disabled:opacity-50"
+                                            >
+                                                Enviar otro código
+                                            </button>
+                                        </div>
+                                    ) : null}
 
                                     <Button
                                         type="submit"

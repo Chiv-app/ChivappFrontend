@@ -135,7 +135,7 @@ export default function EnsembleMemberProfileEditor({
             await refresh();
         } catch (error: unknown) {
             addToast({
-                title: "Error",
+                title: "No se guardaron los cambios",
                 description: (error as Error).message || "No se pudo guardar el perfil.",
                 color: "danger",
             });
@@ -160,7 +160,7 @@ export default function EnsembleMemberProfileEditor({
             onUpgradeToPro();
         } catch (error: unknown) {
             addToast({
-                title: "Error",
+                title: "No se pudo cambiar el perfil",
                 description: (error as Error).message || "No se pudo cambiar a Perfil Pro.",
                 color: "danger",
             });

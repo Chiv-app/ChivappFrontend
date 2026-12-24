@@ -1,5 +1,6 @@
 "use client";
 
+import LoadFailed from "@/components/ui/load-failed";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -222,7 +223,7 @@ function OperationDetailContent({ item }: { item: ContractorOperationItem }) {
 
                 <div className="rounded-2xl border border-default-200/80 bg-default-50/40 p-4">
                     <p className="text-xs font-medium text-default-500">
-                        Artista / Agrupación
+                        Músico / Agrupación
                     </p>
                     <p className="text-sm font-bold text-foreground mt-0.5">
                         {item.musician_stage_name || "Músico en Chivapp"}
@@ -308,7 +309,6 @@ export default function ContractorOperationsView() {
                 description: message,
                 color: "danger",
             });
-            setSummary(emptySummary());
         } finally {
             setIsLoading(false);
         }
@@ -400,7 +400,7 @@ export default function ContractorOperationsView() {
         },
         {
             key: "disputes",
-            label: "Disputas",
+            label: "Reclamos",
             count: counts.disputes,
             dotClass: "bg-danger",
             activeClass:
@@ -413,6 +413,15 @@ export default function ContractorOperationsView() {
             <div className="w-full flex flex-col gap-4">
                 <div className="h-14 rounded-2xl bg-content1/60 border border-default-200/70 animate-pulse" />
                 <div className="h-96 rounded-3xl bg-content1/60 border border-default-200/70 animate-pulse" />
+            </div>
+        );
+    }
+
+    if (loadError && summary.items.length === 0) {
+        return (
+            <div className="flex w-full flex-col gap-4">
+                <DashboardModuleHeader title="Pagos y reembolsos" />
+                <LoadFailed title="No se pudieron cargar tus pagos" message={loadError} onRetry={() => void load()} />
             </div>
         );
     }
@@ -540,10 +549,10 @@ export default function ContractorOperationsView() {
                 <div className="flex flex-col gap-3 min-w-0">
                     <search aria-label="Buscar operaciones">
                         <Input
-                            aria-label="Buscar por operación, artista o evento"
+                            aria-label="Buscar por operación, músico o evento"
                             value={query}
                             onValueChange={setQuery}
-                            placeholder="Buscar por operación, artista o evento..."
+                            placeholder="Buscar por operación, músico o evento..."
                             variant="bordered"
                             radius="full"
                             size="sm"
@@ -573,7 +582,7 @@ export default function ContractorOperationsView() {
                                     No hay operaciones en esta vista
                                 </p>
                                 <p className="text-xs text-default-500">
-                                    Cuando tengas cotizaciones, pagos o disputas aparecerán aquí.
+                                    Cuando tengas cotizaciones, pagos o reclamos aparecerán aquí.
                                 </p>
                             </CardBody>
                         </Card>
@@ -696,7 +705,7 @@ export default function ContractorOperationsView() {
                                         Selecciona una operación para ver su detalle
                                     </h2>
                                     <p className="text-xs sm:text-sm text-default-500 leading-relaxed">
-                                        Haz clic en cualquier actividad de la lista para revisar el estado del pago, cotización o disputa e ir directamente a la reserva.
+                                        Haz clic en cualquier actividad de la lista para revisar el estado del pago, cotización o reclamo e ir directamente a la reserva.
                                     </p>
                                 </div>
                                 <Button

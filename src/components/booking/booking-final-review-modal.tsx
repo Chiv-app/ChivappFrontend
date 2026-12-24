@@ -22,6 +22,8 @@ type Props = {
     /** Hora límite para reclamar (fin del show + 24 h). */
     claimDeadline?: string | null;
     canClaim?: boolean;
+    /** Pago directo: Chivapp media, pero no tiene el dinero. */
+    isDirect?: boolean;
     /** Ya calificó: se abre directo en el reclamo. */
     startWithClaim?: boolean;
     isOpen: boolean;
@@ -36,6 +38,7 @@ export default function BookingFinalReviewModal({
     bookingId,
     claimDeadline,
     canClaim = true,
+    isDirect = false,
     startWithClaim = false,
     isOpen,
     onOpenChange,
@@ -84,8 +87,9 @@ export default function BookingFinalReviewModal({
                 });
                 addToast({
                     title: "Reclamo enviado",
-                    description:
-                        "Tu dinero queda retenido mientras el equipo de Chivapp revisa el caso.",
+                    description: isDirect
+                        ? "El equipo de Chivapp revisará el caso y te avisará."
+                        : "Tu dinero queda retenido mientras el equipo de Chivapp revisa el caso.",
                     color: "warning",
                 });
                 // Backend already completes on complaint path; refresh parent state.
@@ -173,7 +177,7 @@ export default function BookingFinalReviewModal({
                                     />
                                     <Textarea
                                         label="Comentario (opcional)"
-                                        description="Se verá en el perfil del artista."
+                                        description="Se verá en el perfil del músico."
                                         maxLength={2000}
                                         value={comment}
                                         onValueChange={setComment}
@@ -201,7 +205,9 @@ export default function BookingFinalReviewModal({
                                                 <span className="block text-sm text-default-600">
                                                     {claimDeadline
                                                         ? `Puedes reclamar hasta el ${formatDeadline(claimDeadline)}`
-                                                        : "Retenemos el pago mientras revisamos tu caso."}
+                                                        : isDirect
+                                                          ? "El equipo de Chivapp revisará tu caso."
+                                                          : "Retenemos el pago mientras revisamos tu caso."}
                                                 </span>
                                             </span>
                                         </button>
@@ -248,8 +254,10 @@ export default function BookingFinalReviewModal({
                                         accept="image/jpeg,image/png,image/webp,application/pdf"
                                     />
                                     <p className="text-xs text-default-500">
-                                        Tu dinero queda retenido mientras se revisa. El
-                                        artista también podrá contar su versión.
+                                        {isDirect
+                                            ? "Pagaste directo al músico, así que Chivapp puede mediar pero no devolver ese dinero."
+                                            : "Tu dinero queda retenido mientras se revisa."}{" "}
+                                        El músico también podrá contar su versión.
                                         {claimDeadline
                                             ? ` Puedes reclamar hasta el ${formatDeadline(claimDeadline)}`
                                             : ""}

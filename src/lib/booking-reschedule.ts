@@ -35,7 +35,7 @@ export function refundReferenceNote(booking: BookingOut, role: Role): string {
 
 export function proposerLabel(requestedBy: string | null | undefined, role: Role): string {
     if (requestedBy === role) return "Tú";
-    return requestedBy === "musician" ? "El artista" : "El cliente";
+    return requestedBy === "musician" ? "El músico" : "El cliente";
 }
 
 const OUTCOME_LABEL: Record<BookingDateChangeOut["outcome"], string> = {

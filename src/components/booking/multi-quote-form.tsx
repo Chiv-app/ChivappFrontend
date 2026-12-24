@@ -60,6 +60,8 @@ export default function MultiQuoteForm() {
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [created, setCreated] = useState<BookingOut[] | null>(null);
+    /** Hasta recuperar el borrador no se guarda nada: si no, el formulario vacío lo borraría. */
+    const [draftReady, setDraftReady] = useState(false);
 
     // Restore draft from sessionStorage on mount
     useEffect(() => {
@@ -84,6 +86,8 @@ export default function MultiQuoteForm() {
                 if (draft.contactPhone) setContactPhone(draft.contactPhone);
             } catch {
                 // ignore storage errors
+            } finally {
+                setDraftReady(true);
             }
         });
         return () => {
@@ -93,6 +97,7 @@ export default function MultiQuoteForm() {
 
     // Persist draft to sessionStorage
     useEffect(() => {
+        if (!draftReady) return;
         try {
             window.sessionStorage.setItem(
                 MULTI_QUOTE_DRAFT_KEY,
@@ -115,6 +120,7 @@ export default function MultiQuoteForm() {
             // ignore storage errors
         }
     }, [
+        draftReady,
         eventType,
         eventDate,
         startTime,
@@ -252,7 +258,7 @@ export default function MultiQuoteForm() {
             </h1>
             <p className="max-w-2xl text-default-600 text-pretty">
                 Completa los datos de tu evento una sola vez y pide cotización a entre{" "}
-                {MULTI_QUOTE_MIN} y {MULTI_QUOTE_MAX} artistas. Cada uno te responde con su
+                {MULTI_QUOTE_MIN} y {MULTI_QUOTE_MAX} músicos. Cada uno te responde con su
                 precio y tú eliges con quién seguir; las demás solicitudes las puedes cancelar cuando quieras.
             </p>
         </header>
@@ -264,14 +270,14 @@ export default function MultiQuoteForm() {
                 <Card className="border border-success/30 bg-success/5 shadow-soft">
                     <CardBody className="gap-4 p-6">
                         <h1 className="text-2xl font-bold text-foreground">
-                            ¡Listo! Enviamos tu solicitud a {created.length} artistas
+                            ¡Listo! Enviamos tu solicitud a {created.length} músicos
                         </h1>
                         <p className="text-default-600">
-                            Cada artista te responderá con su cotización. Te avisaremos cuando
+                            Cada músico te responderá con su cotización. Te avisaremos cuando
                             respondan; podrás compararlas en <strong>Mis reservas</strong> y elegir con
                             quién seguir.
                         </p>
-                        <ul className="flex flex-wrap gap-2" aria-label="Artistas a los que pediste cotización">
+                        <ul className="flex flex-wrap gap-2" aria-label="Músicos a los que pediste cotización">
                             {(artists ?? []).map((artist) => (
                                 <li key={artist.id}>
                                     <Chip color="success" variant="flat">
@@ -301,11 +307,11 @@ export default function MultiQuoteForm() {
                 <Card className="border border-default-200 shadow-soft">
                     <CardBody className="gap-3 p-6">
                         <p className="text-default-700">
-                            Aún no elegiste artistas. En el listado pulsa «{MULTI_QUOTE_NAME}» y toca las
-                            tarjetas de los artistas que te interesan.
+                            Aún no elegiste músicos. En el listado pulsa «{MULTI_QUOTE_NAME}» y toca las
+                            tarjetas de los músicos que te interesan.
                         </p>
                         <Button as={Link} href="/musicians" color="primary" radius="lg" className="w-fit font-semibold">
-                            Elegir artistas
+                            Elegir músicos
                         </Button>
                     </CardBody>
                 </Card>
@@ -326,7 +332,7 @@ export default function MultiQuoteForm() {
                         <p className="text-default-700">
                             Tienes sesión iniciada como{" "}
                             <strong>{user.role === "musician" ? "músico" : "administrador"}</strong> ({user.email}).
-                            La cotización múltiple es para clientes que buscan artistas.
+                            La cotización múltiple es para clientes que buscan músicos.
                         </p>
                         <div className="flex flex-wrap gap-2">
                             <Button
@@ -354,12 +360,12 @@ export default function MultiQuoteForm() {
         <div className="mx-auto max-w-2xl">
             {heading}
 
-            <section aria-label="Artistas elegidos" className="mb-6 rounded-2xl border border-default-200 bg-content1 p-4">
+            <section aria-label="Músicos elegidos" className="mb-6 rounded-2xl border border-default-200 bg-content1 p-4">
                 <p className="mb-2 text-sm font-semibold text-foreground">
-                    Artistas elegidos {artists ? `(${artists.length})` : ""}
+                    Músicos elegidos {artists ? `(${artists.length})` : ""}
                 </p>
                 {artists === null ? (
-                    <p className="text-sm text-default-500">Cargando artistas…</p>
+                    <p className="text-sm text-default-500">Cargando músicos…</p>
                 ) : (
                     <ul className="flex flex-wrap gap-2">
                         {artists.map((artist) => (
@@ -382,15 +388,15 @@ export default function MultiQuoteForm() {
                 {unavailableCount > 0 ? (
                     <p className="mt-2 text-sm text-warning-text" role="status">
                         {unavailableCount === 1
-                            ? "Uno de los artistas ya no está disponible en Chivapp y se quitó de la lista."
-                            : `${unavailableCount} artistas ya no están disponibles en Chivapp y se quitaron de la lista.`}
+                            ? "Uno de los músicos ya no está disponible en Chivapp y se quitó de la lista."
+                            : `${unavailableCount} músicos ya no están disponibles en Chivapp y se quitaron de la lista.`}
                     </p>
                 ) : null}
                 {tooFew ? (
                     <p className="mt-2 text-sm text-danger-text" role="alert">
-                        Necesitas al menos {MULTI_QUOTE_MIN} artistas.{" "}
+                        Necesitas al menos {MULTI_QUOTE_MIN} músicos.{" "}
                         <Link href="/musicians" className="font-semibold underline underline-offset-2">
-                            Elegir más artistas
+                            Elegir más músicos
                         </Link>
                     </p>
                 ) : null}
@@ -449,7 +455,7 @@ export default function MultiQuoteForm() {
                     isRequired
                     isInvalid={attempted && Boolean(errors.city)}
                     errorMessage={attempted ? errors.city : undefined}
-                    description="La dirección exacta la puedes dar después, cuando elijas al artista."
+                    description="La dirección exacta la puedes dar después, cuando elijas al músico."
                 />
 
                 <Input
@@ -572,7 +578,7 @@ export default function MultiQuoteForm() {
                 ) : null}
 
                 <p className="text-xs text-default-600">
-                    No pagas nada por pedir cotización. Si algún artista no está disponible para esa fecha, puedes quitarlo arriba y enviar al resto.
+                    No pagas nada por pedir cotización. Si algún músico no está disponible para esa fecha, puedes quitarlo arriba y enviar al resto.
                 </p>
 
                 <Button
@@ -584,7 +590,7 @@ export default function MultiQuoteForm() {
                     isLoading={submitting}
                     isDisabled={tooFew || artists === null}
                 >
-                    Pedir cotización a {artists?.length ?? "varios"} artistas
+                    Pedir cotización a {artists?.length ?? "varios"} músicos
                 </Button>
             </form>
         </div>

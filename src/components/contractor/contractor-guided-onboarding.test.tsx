@@ -68,7 +68,7 @@ describe("ContractorGuidedOnboarding", () => {
         URL.revokeObjectURL = vi.fn();
     });
 
-    it("un contratante nuevo empieza por el nombre aunque ya venga prellenado", async () => {
+    it("un cliente nuevo empieza por el nombre aunque ya venga prellenado", async () => {
         getProfile.mockResolvedValue(draft());
         render(<ContractorGuidedOnboarding />);
 
@@ -140,7 +140,7 @@ describe("ContractorGuidedOnboarding", () => {
         await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/contractor/profile"));
     });
 
-    it("un músico o un visitante no entra a la guía del contratante", async () => {
+    it("un músico o un visitante no entra a la guía del cliente", async () => {
         authState.user = { id: "m1", role: "musician", fullname: "Carlos", is_verified: false };
         const { unmount } = render(<ContractorGuidedOnboarding />);
         await waitFor(() => expect(routerMock.replace).toHaveBeenCalledWith("/musician"));

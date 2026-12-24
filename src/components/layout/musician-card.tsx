@@ -7,6 +7,7 @@ import { Icon } from "@iconify/react";
 import { useReducedMotion } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
+import { NO_PRICE_LABEL } from "@/lib/mappers/musician";
 
 type Props = {
   musician: MusicianCard;
@@ -176,7 +177,7 @@ export default function MusicianCardComponent({
             className={`text-xs sm:text-sm text-white mt-1 truncate ${TEXT_SHADOW}`}
           >
             {musician.genre}
-            {musician.price != null ? ` · Desde S/ ${musician.price} / evento` : ""}
+            {musician.priceLabel && musician.priceLabel !== NO_PRICE_LABEL ? ` · ${musician.priceLabel}` : ""}
           </p>
 
           {location ? (

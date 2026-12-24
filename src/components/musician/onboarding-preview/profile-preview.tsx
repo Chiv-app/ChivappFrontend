@@ -14,6 +14,7 @@ import {
     type PreviewDraft,
     type PreviewFocus,
 } from "./types";
+import { formatRate } from "@/lib/booking-labels";
 
 type ViewKey = "perfil" | "busqueda" | "compartir";
 type NetworkKey = "whatsapp" | "facebook" | "instagram" | "x";
@@ -58,7 +59,7 @@ function cardFromDraft(draft: PreviewDraft): MusicianCardData {
         city: draft.city || null,
         zone: null,
         price,
-        priceLabel: price ? `S/ ${price}` : "",
+        priceLabel: price ? formatRate(price) : "",
         image: draft.photo,
         images: draft.photo ? [draft.photo] : [],
         rating: null,

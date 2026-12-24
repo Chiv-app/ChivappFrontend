@@ -5,6 +5,7 @@ import { HeroUIProvider, ToastProvider } from "@heroui/react";
 import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 import { ThemeProvider as NextThemesProvider } from "next-themes";
 import PasswordSetupGate from "@/components/auth/password-setup-gate";
+import LiveSharingBanner from "@/components/booking/live-sharing-banner";
 import CookieConsentBanner from "@/components/legal/cookie-consent-banner";
 import { AuthProvider } from "@/contexts/auth-context";
 import { AuthModalProvider } from "@/contexts/auth-modal-context";
@@ -33,6 +34,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
                             <NotificationsProvider>
                                 <CookieConsentBanner />
                                 <HelpWidget />
+                                <LiveSharingBanner />
                                 <AuthModalProvider>
                                     <PasswordSetupGate>{children}</PasswordSetupGate>
                                 </AuthModalProvider>

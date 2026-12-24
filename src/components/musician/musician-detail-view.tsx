@@ -32,6 +32,7 @@ import {
     getYoutubeThumbnailUrl,
 } from "@/lib/video-urls";
 import type { MusicianDetail } from "@/types/ui/musician";
+import { formatRate } from "@/lib/booking-labels";
 
 type Props = {
     musician: MusicianDetail;
@@ -43,7 +44,7 @@ type Props = {
 
 function formatPrice(amount: number | null): string {
     if (amount == null) return "Consultar";
-    return `S/ ${amount.toLocaleString("es-PE")}`;
+    return formatRate(amount);
 }
 
 function formatLocation(city: string | null, zone: string | null): string | null {
@@ -66,7 +67,7 @@ function DropCapParagraph({ text }: { text: string }) {
 
     // Inline (not float) so the next glyph sits tight against the initial.
     return (
-        <p className="text-default-600 font-light leading-relaxed text-base sm:text-lg">
+        <p className="text-default-600 font-light leading-relaxed text-base sm:text-lg whitespace-pre-line [overflow-wrap:anywhere]">
             <span className="inline-block align-[-0.08em] text-[1.55em] font-semibold text-primary-text leading-none tracking-tighter mr-[0.02em]">
                 {first}
             </span>
@@ -279,7 +280,7 @@ export default function MusicianDetailView({
                                             Mi perfil público
                                         </h2>
                                         <p className="text-default-600 mt-1.5 max-w-2xl text-sm sm:text-base">
-                                            Así te ven los contratistas. Puedes actualizar tu información y portafolio cuando lo necesites.
+                                            Así te ven los clientes. Puedes actualizar tu información y portafolio cuando lo necesites.
                                         </p>
                                     </div>
                                     <div className="flex flex-wrap gap-2">
@@ -389,7 +390,7 @@ export default function MusicianDetailView({
                                     {musician.name}
                                 </h1>
                                 {tagline ? (
-                                    <p data-preview="tagline" className="text-white max-w-md font-medium text-base sm:text-lg leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+                                    <p data-preview="tagline" className="text-white max-w-md line-clamp-4 [overflow-wrap:anywhere] font-medium text-base sm:text-lg leading-relaxed drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
                                         {tagline}
                                     </p>
                                 ) : null}
@@ -585,7 +586,7 @@ export default function MusicianDetailView({
                                 {(musician.bio || musician.portfolioDescription) && (
                                     <section data-preview="about">
                                         <h2 className="text-3xl font-bold text-foreground mb-6 tracking-tight">
-                                            Sobre el artista
+                                            Sobre el músico
                                         </h2>
                                         <div className="space-y-4">
                                             {musician.bio ? (
@@ -593,7 +594,7 @@ export default function MusicianDetailView({
                                             ) : null}
                                             {musician.portfolioDescription ? (
                                                 <p
-                                                    className={`text-default-600 font-light leading-relaxed text-base sm:text-lg ${
+                                                    className={`text-default-600 font-light leading-relaxed text-base sm:text-lg whitespace-pre-line [overflow-wrap:anywhere] ${
                                                         musician.bio
                                                             ? "pt-4 border-t border-default-200/70"
                                                             : ""
@@ -778,7 +779,7 @@ export default function MusicianDetailView({
                                                                 ),
                                                             )}
                                                         </div>
-                                                        <p className="text-default-600 font-light leading-relaxed text-base sm:text-lg italic">
+                                                        <p className="text-default-600 font-light leading-relaxed text-base sm:text-lg italic [overflow-wrap:anywhere]">
                                                             “{review.comment}”
                                                         </p>
                                                         <p className="mt-3 text-xs font-bold text-default-500">
@@ -791,7 +792,7 @@ export default function MusicianDetailView({
                                                 ))}
                                             </ul>
                                         ) : (
-                                            <p className="text-default-600 font-light leading-relaxed text-base sm:text-lg">
+                                            <p className="text-default-600 font-light leading-relaxed text-base sm:text-lg whitespace-pre-line [overflow-wrap:anywhere]">
                                                 Aún no hay comentarios públicos; la
                                                 calificación refleja eventos completados.
                                             </p>

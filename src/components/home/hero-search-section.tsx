@@ -256,7 +256,7 @@ export default function HeroSearchSection({ stats = null }: Props) {
                         {stats.musicians_count > 0 && (
                             <span className="inline-flex items-center gap-1.5 font-medium">
                                 <strong className="font-bold text-foreground">{stats.musicians_count}</strong>{" "}
-                                {stats.musicians_count === 1 ? "artista publicado" : "artistas publicados"}
+                                {stats.musicians_count === 1 ? "músico publicado" : "músicos publicados"}
                             </span>
                         )}
                         {stats.completed_bookings_count > 0 && (

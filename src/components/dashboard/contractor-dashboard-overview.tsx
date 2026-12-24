@@ -21,22 +21,22 @@ import type { NotificationOut } from "@/types/api";
 
 type Props = {
     isVerified: boolean;
-    activeBookings?: number;
+    activeBookings?: number | null;
     unreadNotifications?: number;
     bookingNotifications?: NotificationOut[];
-    pendingOperations?: number;
-    netOut?: number;
-    retainedExpenses?: number;
+    pendingOperations?: number | null;
+    netOut?: number | null;
+    retainedExpenses?: number | null;
 };
 
 export default function ContractorDashboardOverview({
     isVerified,
-    activeBookings = 0,
+    activeBookings = null,
     unreadNotifications = 0,
     bookingNotifications = [],
-    pendingOperations = 0,
-    netOut = 0,
-    retainedExpenses = 0,
+    pendingOperations = null,
+    netOut = null,
+    retainedExpenses = null,
 }: Props) {
     const router = useRouter();
     const { markRead } = useNotifications();
@@ -93,10 +93,10 @@ export default function ContractorDashboardOverview({
                 <Card className="border border-warning/30 bg-warning/5 shadow-soft">
                     <CardBody className="gap-3 p-5">
                         <h2 className="text-base font-bold text-foreground">
-                            Verificación de identidad pendiente
+                            Completa tus datos
                         </h2>
                         <p className="text-xs sm:text-sm text-default-500">
-                            Puedes explorar músicos y solicitar reservas libremente. Sin embargo, para <b>chatear directamente</b> y <b>compartir tu ubicación</b> con los músicos, necesitas completar tu verificación de identidad.
+                            Ya puedes explorar músicos y pedir reservas. Con tus datos completos, el contrato se llena solo.
                         </p>
                         <Link
                             href="/contractor/profile"
@@ -114,14 +114,14 @@ export default function ContractorDashboardOverview({
                     {
                         key: "pending",
                         label: "Por atender",
-                        value: pendingOperations,
+                        value: pendingOperations ?? "—",
                         dotClass: "bg-warning",
                         href: "/contractor/bookings",
                     },
                     {
                         key: "active",
                         label: "Reservas activas",
-                        value: activeBookings,
+                        value: activeBookings ?? "—",
                         dotClass: "bg-primary",
                         href: "/contractor/bookings",
                     },
@@ -133,8 +133,8 @@ export default function ContractorDashboardOverview({
                         href: "/contractor/notifications",
                     },
                 ]}
-                summaryLabel={`Neto (${formatCurrency(retainedExpenses)} protegido):`}
-                summaryValue={formatCurrency(netOut)}
+                summaryLabel={`Neto (${(retainedExpenses == null ? "—" : formatCurrency(retainedExpenses))} protegido):`}
+                summaryValue={(netOut == null ? "—" : formatCurrency(netOut))}
                 summaryHref="/contractor/operations"
             />
 

@@ -144,7 +144,7 @@ export default function BookingCalendarSyncModal({
             .join(", ");
         const descriptionParts = [
             `Reserva confirmada en Chivapp (#${booking.id.slice(0, 8)})`,
-            booking.musician_name ? `Artista: ${booking.musician_name}` : null,
+            booking.musician_name ? `Músico: ${booking.musician_name}` : null,
             !isMemberView && booking.contractor_name
                 ? `Cliente: ${booking.contractor_name}`
                 : null,
@@ -302,7 +302,7 @@ export default function BookingCalendarSyncModal({
                                             onValueChange={setIncludeContractor}
                                         >
                                             Incluir al músico (
-                                            {booking.musician_name || "Artista"}
+                                            {booking.musician_name || "Músico"}
                                             )
                                         </Checkbox>
                                     </div>
@@ -321,7 +321,7 @@ export default function BookingCalendarSyncModal({
                                             isSelected={includeContractor}
                                             onValueChange={setIncludeContractor}
                                         >
-                                            Incluir al contratista (
+                                            Incluir al cliente (
                                             {booking.contractor_name ||
                                                 "Cliente"}
                                             )

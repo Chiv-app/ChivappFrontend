@@ -245,7 +245,7 @@ export default function BookingContractConfirmCard({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div className="rounded-2xl border border-default-200 p-4">
-                        <p className="text-xs text-default-500">Tarifa del artista</p>
+                        <p className="text-xs text-default-500">Tarifa del músico</p>
                         <p className="text-xl font-bold text-foreground mt-1 whitespace-nowrap tabular-nums">
                             {booking.price_agreed != null
                                 ? formatCurrency(Number(booking.price_agreed))
@@ -261,18 +261,18 @@ export default function BookingContractConfirmCard({
                                 : ""}
                         </p>
                         <p className={`text-xl font-bold mt-1 whitespace-nowrap tabular-nums ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
-                            {appFee > 0 ? formatCurrency(appFee) : "S/ 0.00"}
+                            {appFee > 0 ? formatCurrency(appFee) : formatCurrency(0)}
                         </p>
                         {booking.first_booking_promo_applied ? (
                             <p className="text-xs font-semibold text-success-text mt-0.5">
-                                Gratis en tu 1ra contrata
+                                Gratis en tu 1.ª reserva
                             </p>
                         ) : null}
                     </div>
                     <div className="rounded-2xl border border-default-200 p-4">
                         <p className="text-xs text-default-500">Costo de pasarela</p>
                         <p className={`text-xl font-bold mt-1 whitespace-nowrap tabular-nums ${booking.first_booking_promo_applied ? "text-success-text" : "text-foreground"}`}>
-                            {gatewayFee > 0 ? formatCurrency(gatewayFee) : (fee > 0 && appFee === 0 ? formatCurrency(fee) : "S/ 0.00")}
+                            {gatewayFee > 0 ? formatCurrency(gatewayFee) : (fee > 0 && appFee === 0 ? formatCurrency(fee) : formatCurrency(0))}
                         </p>
                         {booking.first_booking_promo_applied ? (
                             <p className="text-xs font-semibold text-success-text mt-0.5">
@@ -286,7 +286,7 @@ export default function BookingContractConfirmCard({
                         </p>
                         <p className="text-xl font-bold text-primary mt-1 whitespace-nowrap tabular-nums">
                             {isDirectMode
-                                ? "S/ 0.00"
+                                ? formatCurrency(0)
                                 : contractorTotal != null
                                   ? formatCurrency(contractorTotal)
                                   : "—"}
@@ -383,7 +383,7 @@ export default function BookingContractConfirmCard({
                         </div>
                         <ul className="text-xs text-default-600 space-y-1 list-disc list-inside leading-relaxed">
                             <li>
-                                <strong>Cancelación del músico:</strong> recibes el {cancellationPolicy.musician_fault_refund_percent} % de la tarifa del artista (la comisión de servicio y la pasarela no se reembolsan).
+                                <strong>Cancelación del músico:</strong> recibes el {cancellationPolicy.musician_fault_refund_percent} % de la tarifa del músico (la comisión de servicio y la pasarela no se reembolsan).
                             </li>
                             <li>
                                 <strong>Cancelación del cliente:</strong> {formatClientCancellationRules(cancellationPolicy)}{" "}

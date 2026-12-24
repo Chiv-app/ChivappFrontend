@@ -11,6 +11,9 @@ type Props = {
     contract: ContractOut | null;
     bookingId: string;
     isLoading?: boolean;
+    /** No se pudo cargar: no es lo mismo que «no existe». */
+    loadFailed?: boolean;
+    onRetry?: () => void;
     title?: string;
     description?: string;
     /** Por defecto usa el endpoint del participante; el admin pasa su propia función. */
@@ -21,6 +24,8 @@ export default function ContractDocumentView({
     contract,
     bookingId,
     isLoading = false,
+    loadFailed = false,
+    onRetry,
     title = "Contrato de la solicitud",
     description = "Contenido del acuerdo asociado a esta reserva.",
     fetchPdfBlob = getBookingContractPdfBlob,
@@ -87,6 +92,19 @@ export default function ContractDocumentView({
     if (isLoading) {
         return (
             <div className="h-96 rounded-2xl border border-default-200 bg-default-100 animate-pulse" />
+        );
+    }
+
+    if (!contract && loadFailed) {
+        return (
+            <div role="alert" className="flex flex-col items-start gap-3 rounded-2xl border border-danger/30 bg-danger/5 p-5">
+                <p className="text-sm text-danger-text">No pudimos cargar el acuerdo. Revisa tu conexión e inténtalo de nuevo.</p>
+                {onRetry ? (
+                    <Button color="danger" variant="flat" radius="full" className="min-h-11 font-semibold" onPress={onRetry}>
+                        Reintentar
+                    </Button>
+                ) : null}
+            </div>
         );
     }
 
@@ -169,20 +187,20 @@ export default function ContractDocumentView({
                     <CardBody className="gap-4 p-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="flex flex-col gap-2">
-                                <p className="text-sm font-semibold text-foreground">Firma del artista</p>
+                                <p className="text-sm font-semibold text-foreground">Firma del músico</p>
                                 {musicianSignatureUrl ? (
                                     <div className="overflow-hidden rounded-xl border border-default-200 bg-white p-2">
-                                        <img src={musicianSignatureUrl} alt="Firma del artista" className="max-h-20 w-full object-contain" />
+                                        <img src={musicianSignatureUrl} alt="Firma del músico" className="max-h-20 w-full object-contain" />
                                     </div>
                                 ) : (
-                                    <p className="text-xs text-default-500">Sin firma del artista.</p>
+                                    <p className="text-xs text-default-500">Sin firma del músico.</p>
                                 )}
                             </div>
                             <div className="flex flex-col gap-2">
-                                <p className="text-sm font-semibold text-foreground">Firma del contratista</p>
+                                <p className="text-sm font-semibold text-foreground">Firma del cliente</p>
                                 {contractorSignatureUrl ? (
                                     <div className="overflow-hidden rounded-xl border border-default-200 bg-white p-2">
-                                        <img src={contractorSignatureUrl} alt="Firma del contratista" className="max-h-20 w-full object-contain" />
+                                        <img src={contractorSignatureUrl} alt="Firma del cliente" className="max-h-20 w-full object-contain" />
                                     </div>
                                 ) : (
                                     <p className="text-xs text-default-500">Pendiente de firma.</p>

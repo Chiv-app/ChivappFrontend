@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import ContractorOnboardingRedirect from "./redirect-client";
 
 export const metadata = {
-    title: "Completa tu perfil de contratante",
+    title: "Completa tu perfil de cliente",
 };
 
 export default function ContractorOnboardingPage() {

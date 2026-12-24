@@ -73,9 +73,9 @@ describe("PersonCalendar", () => {
         ]);
         render(<PersonCalendar role="musician" />);
 
-        const confirmed = await screen.findByRole("button", { name: /Boda, 18:00 – 20:00, Confirmado, perfil Carlos Solista/ });
+        const confirmed = await screen.findByRole("button", { name: /Boda, 6:00 p\. m\. – 8:00 p\. m\., Confirmado, perfil Carlos Solista/ });
         expect(confirmed).toBeTruthy();
-        expect(screen.getByRole("button", { name: /Cumpleaños, 10:00 – 11:00, Tentativo/ })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /Cumpleaños, 10:00 a\. m\. – 11:00 a\. m\., Tentativo/ })).toBeTruthy();
         expect(screen.queryByText("No tienes eventos en este periodo. Cuando se confirme una reserva aparecerá aquí.")).toBeNull();
     });
 
@@ -92,7 +92,7 @@ describe("PersonCalendar", () => {
         const user = userEvent.setup();
         render(<PersonCalendar role="musician" />);
 
-        await user.click(await screen.findByRole("button", { name: /Boda, 18:00/ }));
+        await user.click(await screen.findByRole("button", { name: /Boda, 6:00 p\. m\./ }));
 
         const dialog = await screen.findByRole("dialog");
         expect(within(dialog).getByText("Confirmado")).toBeTruthy();
@@ -103,7 +103,7 @@ describe("PersonCalendar", () => {
         expect(within(dialog).getByRole("button", { name: "Ver mis reservas" }).getAttribute("href")).toBe("/musician/bookings");
     });
 
-    it("al contratante lo lleva a sus propias reservas", async () => {
+    it("al cliente lo lleva a sus propias reservas", async () => {
         getEvents.mockResolvedValue([event({ role: "contractor", profile_id: null, profile_name: null, title: "Boda con Carlos" })]);
         const user = userEvent.setup();
         render(<PersonCalendar role="contractor" />);
@@ -125,7 +125,7 @@ describe("PersonCalendar", () => {
         await user.click(filter);
 
         await waitFor(() => expect(screen.queryByRole("button", { name: /Quinceañero/ })).toBeNull());
-        expect(screen.getByRole("button", { name: /Boda, 18:00/ })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /Boda, 6:00 p\. m\./ })).toBeTruthy();
         expect(filter.getAttribute("aria-pressed")).toBe("false");
     });
 
@@ -176,7 +176,7 @@ describe("PersonCalendar", () => {
         getEvents.mockResolvedValue([event()]);
         render(<PersonCalendar role="musician" />);
 
-        expect(await screen.findByRole("button", { name: /Boda, 18:00/ })).toBeTruthy();
+        expect(await screen.findByRole("button", { name: /Boda, 6:00 p\. m\./ })).toBeTruthy();
         expect(screen.queryByRole("alert")).toBeNull();
     });
 
@@ -196,7 +196,7 @@ describe("PersonCalendar", () => {
         expect(await screen.findByRole("alert")).toBeTruthy();
         getEvents.mockResolvedValue([event()]);
         await user.click(screen.getByRole("button", { name: "Reintentar" }));
-        expect(await screen.findByRole("button", { name: /Boda, 18:00/ })).toBeTruthy();
+        expect(await screen.findByRole("button", { name: /Boda, 6:00 p\. m\./ })).toBeTruthy();
     });
 
     it("sin eventos lo dice con claridad", async () => {

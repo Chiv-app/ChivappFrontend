@@ -196,7 +196,7 @@ export default function CancelBookingModal({
                                     {nonRefundable > 0 ? (
                                         <p className="text-xs text-default-500">
                                             El reembolso se calcula sobre la tarifa del
-                                            artista. La comisión de servicio y el costo de
+                                            músico. La comisión de servicio y el costo de
                                             la pasarela ({formatCurrency(nonRefundable)})
                                             no son reembolsables.
                                         </p>

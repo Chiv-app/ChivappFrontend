@@ -13,6 +13,7 @@ import {
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
+import { whatsAppDigits } from "@/lib/whatsapp";
 import type { AssistantConversationOut } from "@/lib/assistant";
 import { formatCurrency } from "@/lib/booking-labels";
 import {
@@ -20,6 +21,7 @@ import {
   replyWindowNotice,
 } from "./conversation-status";
 import { InlineNotice } from "./shared";
+import { formatClock } from "@/lib/event-duration";
 
 export type ConversationActions = {
   /** Id del chat con una acción en curso. */
@@ -137,7 +139,7 @@ export function ConversationDetail({
           {conv.client_phone && isWhatsApp && (
             <Button
               as="a"
-              href={`https://wa.me/${conv.client_phone.replace(/\D/g, "")}`}
+              href={`https://wa.me/${whatsAppDigits(conv.client_phone)}`}
               target="_blank"
               rel="noopener noreferrer"
               color="success"
@@ -194,8 +196,8 @@ export function ConversationDetail({
           label="Hora"
           value={
             data.start_time && data.end_time
-              ? `${String(data.start_time)} a ${String(data.end_time)}`
-              : text(data.start_time)
+              ? `${formatClock(String(data.start_time))} a ${formatClock(String(data.end_time))}`
+              : data.start_time ? formatClock(String(data.start_time)) : text(null)
           }
         />
         <Fact label="Evento" value={text(data.event_type)} />

@@ -35,6 +35,9 @@ export default function HomeIntroSection({
     const [hasMoreMusicians, setHasMoreMusicians] = useState(initialHasMore);
     const [isRecovering, setIsRecovering] = useState(initialMusicians.length === 0);
 
+    const [hasError, setHasError] = useState(false);
+    const [attempt, setAttempt] = useState(0);
+
     useEffect(() => {
         if (initialMusicians.length > 0) return;
         let cancelled = false;
@@ -58,7 +61,7 @@ export default function HomeIntroSection({
                         setHasMoreMusicians(list.length > HOME_MUSICIANS_LIMIT);
                     }
                 } catch {
-                    // Mantener estado vacío si ambos intentos fallan.
+                    if (!cancelled) setHasError(true);
                 } finally {
                     if (!cancelled) setIsRecovering(false);
                 }
@@ -69,7 +72,7 @@ export default function HomeIntroSection({
         return () => {
             cancelled = true;
         };
-    }, [initialMusicians.length]);
+    }, [initialMusicians.length, attempt]);
     return (
         <section
             id="musicians"
@@ -83,7 +86,7 @@ export default function HomeIntroSection({
             >
                 <div>
                     <h2 className="text-3xl md:text-4xl font-bold tracking-tight mb-2 text-foreground">
-                        Artistas destacados
+                        Músicos destacados
                     </h2>
                     <p className="text-default-500 text-lg">
                         Descubre el talento mejor valorado por la comunidad.
@@ -109,7 +112,7 @@ export default function HomeIntroSection({
             {isRecovering ? (
                 <div
                     aria-busy="true"
-                    aria-label="Cargando artistas destacados"
+                    aria-label="Cargando músicos destacados"
                     className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5 sm:gap-6"
                 >
                     {[0, 1, 2, 3].map((idx) => (
@@ -120,7 +123,14 @@ export default function HomeIntroSection({
                     ))}
                 </div>
             ) : musicians.length === 0 ? (
-                <EmptyMusiciansState />
+                <EmptyMusiciansState
+                    hasError={hasError}
+                    onRetry={() => {
+                        setHasError(false);
+                        setIsRecovering(true);
+                        setAttempt((n) => n + 1);
+                    }}
+                />
             ) : (
                 <motion.div
                     initial={{ opacity: 0 }}
@@ -148,7 +158,7 @@ export default function HomeIntroSection({
                         href="/musicians"
                         className="inline-flex items-center gap-2 rounded-full border border-default-200/70 bg-content1/80 backdrop-blur-md px-8 py-4 font-bold text-foreground shadow-soft hover:shadow-elevated hover:-translate-y-1 transition-all"
                     >
-                        Explorar todos los artistas
+                        Explorar todos los músicos
                         <Icon
                             icon="material-symbols:arrow-forward"
                             width={20}

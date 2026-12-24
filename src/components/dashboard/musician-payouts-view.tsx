@@ -1,5 +1,6 @@
 "use client";
 
+import LoadFailed from "@/components/ui/load-failed";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -126,6 +127,7 @@ export default function MusicianPayoutsView() {
     const [rows, setRows] = useState<MemberSettlementBookingOut[]>([]);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
+    const [reloadTick, setReloadTick] = useState(0);
     const [filter, setFilter] = useState<FilterKey>("all");
     const [query, setQuery] = useState("");
     const [selectedBookingId, setSelectedBookingId] = useState<string | null>(
@@ -187,7 +189,7 @@ export default function MusicianPayoutsView() {
         return () => {
             cancelled = true;
         };
-    }, [refresh]);
+    }, [refresh, reloadTick]);
 
     const stats = useMemo(() => {
         let pendingAmount = 0;
@@ -343,6 +345,15 @@ export default function MusicianPayoutsView() {
         );
     }
 
+    if (loadError && rows.length === 0) {
+        return (
+            <div className="flex w-full flex-col gap-4">
+                <DashboardModuleHeader title="Reparto por evento" subNav={EQUIPO_SUB_NAV} subNavAriaLabel="Secciones de Equipo" />
+                <LoadFailed title="No se pudieron cargar los repartos" message={loadError} onRetry={() => setReloadTick((n) => n + 1)} />
+            </div>
+        );
+    }
+
     return (
         <div className="w-full flex flex-col gap-4">
             <DashboardModuleHeader
@@ -364,17 +375,7 @@ export default function MusicianPayoutsView() {
                         color="danger"
                         variant="flat"
                         radius="full"
-                        onPress={() => {
-                            setIsLoading(true);
-                            void refresh().catch((err) => {
-                                setLoadError(
-                                    err instanceof Error
-                                        ? err.message
-                                        : "Intenta de nuevo.",
-                                );
-                                setIsLoading(false);
-                            });
-                        }}
+                        onPress={() => setReloadTick((n) => n + 1)}
                     >
                         Reintentar
                     </Button>

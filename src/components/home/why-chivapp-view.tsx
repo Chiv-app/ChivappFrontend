@@ -79,7 +79,7 @@ export default function WhyChivappSection({ reviews = [] }: Props) {
                                 Pagos 100% seguros
                             </h3>
                             <p className="text-default-500 text-base md:text-lg leading-relaxed text-pretty">
-                                Tu dinero está protegido. Retenemos el pago en garantía y solo lo liberamos al artista cuando el evento concluye satisfactoriamente.
+                                Tu dinero está protegido. Retenemos el pago en garantía y solo lo liberamos al músico cuando el evento concluye satisfactoriamente.
                             </p>
                         </div>
                         <div
@@ -190,7 +190,7 @@ export default function WhyChivappSection({ reviews = [] }: Props) {
                             Reseñas verificadas
                         </h3>
                         <p className="text-default-500 text-base md:text-lg mb-6 max-w-lg text-pretty">
-                            Solo los contratistas que completaron un evento pagado en Chivapp pueden calificar al artista.
+                            Solo los clientes que completaron un evento pagado en Chivapp pueden calificar al músico.
                         </p>
 
                         <div className="mt-auto min-h-[120px] w-full max-w-[520px] relative">
@@ -292,7 +292,7 @@ export default function WhyChivappSection({ reviews = [] }: Props) {
                                     </div>
                                     <div className="min-w-0 flex-1">
                                         <p className="text-sm font-semibold text-foreground">
-                                            Calificaciones de contratistas que completaron un evento en Chivapp
+                                            Calificaciones de clientes que completaron un evento en Chivapp
                                         </p>
                                         <p className="text-xs sm:text-sm text-default-500 mt-0.5">
                                             Revisa las opiniones reales en el perfil de cada agrupación.

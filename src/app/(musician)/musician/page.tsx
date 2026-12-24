@@ -20,9 +20,9 @@ export default function MusicianDashboardPage() {
         user?.is_verified ?? false,
     );
     const { notifications, unreadCount } = useNotifications();
-    const [pendingBookings, setPendingBookings] = useState(0);
-    const [releasedEarnings, setReleasedEarnings] = useState(0);
-    const [retainedEarnings, setRetainedEarnings] = useState(0);
+    const [pendingBookings, setPendingBookings] = useState<number | null>(null);
+    const [releasedEarnings, setReleasedEarnings] = useState<number | null>(null);
+    const [retainedEarnings, setRetainedEarnings] = useState<number | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const bookingNotifications = notifications.filter((notification) =>

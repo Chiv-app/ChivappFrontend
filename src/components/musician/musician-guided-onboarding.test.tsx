@@ -119,7 +119,7 @@ describe("MusicianGuidedOnboarding", () => {
         await user.click(screen.getByRole("button", { name: "4 a 5" }));
         await user.click(screen.getByRole("button", { name: "Continuar" }));
         await waitFor(() =>
-            expect(updateProfile).toHaveBeenCalledWith({ profile_type: "group", group_size: "4-5", details: {} }),
+            expect(updateProfile).toHaveBeenCalledWith({ is_ensemble_only: false, profile_type: "group", group_size: "4-5", details: {} }),
         );
         expect(await screen.findByRole("heading", { name: "¿Cómo te conocen?" })).toBeTruthy();
         expect(screen.getByLabelText("Nombre del grupo")).toBeTruthy();
@@ -134,7 +134,7 @@ describe("MusicianGuidedOnboarding", () => {
         await user.click(screen.getByRole("button", { name: "Continuar" }));
 
         await waitFor(() =>
-            expect(updateProfile).toHaveBeenCalledWith({ profile_type: "solo", group_size: null, details: {} }),
+            expect(updateProfile).toHaveBeenCalledWith({ is_ensemble_only: false, profile_type: "solo", group_size: null, details: {} }),
         );
         expect(await screen.findByLabelText("Nombre artístico")).toBeTruthy();
     });
@@ -349,6 +349,8 @@ describe("MusicianGuidedOnboarding", () => {
 
         expect(await screen.findByRole("button", { name: "Volver a mi perfil" })).toBeTruthy();
         await user.click(screen.getByRole("button", { name: "Cancelar creación" }));
+        expect(deleteProfile).not.toHaveBeenCalled();
+        await user.click(await screen.findByRole("button", { name: "Sí, cancelar" }));
 
         await waitFor(() => expect(deleteProfile).toHaveBeenCalledWith(newId));
         expect(window.localStorage.getItem("chivapp:active-musician-profile")).toBe(prevId);

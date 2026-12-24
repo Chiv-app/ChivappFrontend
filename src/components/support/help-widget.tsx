@@ -30,6 +30,7 @@ import { useAuth } from "@/contexts/auth-context";
 import { ApiError } from "@/lib/api";
 import { createSupportTicket, getMySupportTickets } from "@/lib/support";
 import type { SupportTicketOut, SupportTicketStatus } from "@/types/api";
+import { isScrollRevealRoute } from "@/lib/scroll-reveal-routes";
 
 const STATUS_LABEL: Record<SupportTicketStatus, string> = {
     open: "Recibido",
@@ -283,6 +284,7 @@ export default function HelpWidget() {
         (!!user || (guestName.trim() && guestEmail.trim()));
 
     const hasBottomStickyBar =
+        isScrollRevealRoute(pathname) ||
         /^\/musicians\/[^/]+/.test(pathname) ||
         pathname.startsWith("/musician/onboarding") ||
         pathname.startsWith("/contractor/onboarding") ||
@@ -316,7 +318,7 @@ export default function HelpWidget() {
                   ? "top-[4.5rem] left-[var(--help-snap-offset)] -translate-x-1/2 transition-all duration-200 cursor-grab"
                   : "bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+1rem)] left-[var(--help-snap-offset)] -translate-x-1/2 transition-all duration-200 cursor-grab"
           : hasBottomStickyBar
-            ? "right-4 sm:right-6 bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+6rem)] sm:bottom-[calc(var(--cookie-h,0px)+7rem)] lg:bottom-[calc(var(--cookie-h,0px)+5.5rem)] transition-all duration-200 cursor-grab"
+            ? "right-4 sm:right-6 bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+7.25rem)] sm:bottom-[calc(var(--cookie-h,0px)+7rem)] lg:bottom-[calc(var(--cookie-h,0px)+5.5rem)] transition-all duration-200 cursor-grab"
             : "right-4 sm:right-6 bottom-[calc(var(--bottom-nav-h,0px)+var(--cookie-h,0px)+env(safe-area-inset-bottom,0px)+1.25rem)] lg:bottom-[calc(var(--cookie-h,0px)+1.5rem)] transition-all duration-200 cursor-grab";
 
     return (

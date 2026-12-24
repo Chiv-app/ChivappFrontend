@@ -250,7 +250,7 @@ export default function GuestShareView({ token }: { token: string }) {
                 </div>
                 <CardBody className="gap-3 p-6 text-sm">
                     <p>
-                        <span className="text-default-500">Artista: </span>
+                        <span className="text-default-500">Músico: </span>
                         <span className="font-semibold text-foreground">
                             {share.musician_name || "Por confirmar"}
                         </span>

@@ -24,6 +24,9 @@ type Props = {
 
 type Step = "email" | "password" | "otp";
 
+/** El servidor no envía otro código antes de un minuto. */
+const OTP_COOLDOWN_SECONDS = 60;
+
 export default function LoginForm({
     redirect = "/",
     oauthError,
@@ -143,10 +146,10 @@ export default function LoginForm({
         setInlineError(null);
         try {
             await loginStepOne(email.trim());
-            setOtpCooldown(30);
+            setOtpCooldown(OTP_COOLDOWN_SECONDS);
             addToast({
-                title: "Código reenviado",
-                description: `Enviamos un nuevo código de 6 dígitos a ${email.trim()}.`,
+                title: "Listo, pedimos otro código",
+                description: `Si ${email.trim()} tiene cuenta, te llegará en unos segundos. Usa siempre el último código.`,
                 color: "success",
             });
         } catch (err) {
@@ -193,6 +196,7 @@ export default function LoginForm({
                 setStep("password");
             } else {
                 setStep("otp");
+                setOtpCooldown(OTP_COOLDOWN_SECONDS);
             }
         } catch (error) {
             handleError(error);
@@ -493,6 +497,9 @@ export default function LoginForm({
                                   : "¿No llegó el código? Reenviar"}
                         </button>
                     </div>
+                    <p className="text-center text-xs text-default-500">
+                        Puede tardar un minuto. Revisa también tu carpeta de spam o entra con tu contraseña.
+                    </p>
 
                     {/* Barra inferior simétrica y perfectamente alineada */}
                     <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-default-200/60">

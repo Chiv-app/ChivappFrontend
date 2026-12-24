@@ -105,6 +105,7 @@ import type {
     BookingOut,
     UserRole,
 } from "@/types/api";
+import { useConfirm } from "@/hooks/use-confirm";
 
 type Role = Extract<UserRole, "musician" | "contractor">;
 
@@ -139,8 +140,13 @@ function complaintHint(booking: BookingOut, role: Role): string | null {
             ? `El cliente reclamó: “${booking.complaint_reason}”. Responde con tu versión.`
             : "El cliente presentó un reclamo. Responde con tu versión.";
     }
+    if (isDirectExternalBooking(booking)) {
+        return role === "contractor" && booking.complaint_status === "open"
+            ? "Recibimos tu reclamo. El músico está por responder. El pago fue directo, así que Chivapp media pero no puede devolver ese dinero."
+            : "El equipo de Chivapp está revisando el caso. El pago fue directo entre ustedes: Chivapp no retiene ese dinero.";
+    }
     if (role === "contractor" && booking.complaint_status === "open") {
-        return "Recibimos tu reclamo. El artista está por responder y tu dinero sigue retenido.";
+        return "Recibimos tu reclamo. El músico está por responder y tu dinero sigue retenido.";
     }
     return "El equipo de Chivapp está revisando el caso. El dinero sigue retenido.";
 }
@@ -353,6 +359,7 @@ export function BookingDetailPreviewContent({
     const { user } = useAuth();
     const [isStartingShow, setIsStartingShow] = useState(false);
     const [isWithdrawingChange, setIsWithdrawingChange] = useState(false);
+    const { confirm, confirmDialog } = useConfirm();
     const [isSwitchingPaymentMode, setIsSwitchingPaymentMode] = useState(false);
     const [isNoShowModalOpen, setIsNoShowModalOpen] = useState(false);
     const [isReportingNoShow, setIsReportingNoShow] = useState(false);
@@ -465,7 +472,7 @@ export function BookingDetailPreviewContent({
             ? {
                   label: "Músico / Agrupación",
                   name: booking.musician_name?.trim() || "Músico",
-                  subtitle: "Artista / Agrupación",
+                  subtitle: "Músico / Agrupación",
                   imageUrl: resolveUploadUrl(booking.musician_image_url),
                   profileHref: `/musicians/${booking.musician_id}`,
                   canViewProfile: true,
@@ -480,7 +487,7 @@ export function BookingDetailPreviewContent({
                       ? hasPhonePlaceholderName
                           ? "Contacto registrado por teléfono"
                           : "Cliente de contrata directa"
-                      : "Contratista registrado en Chivapp",
+                      : "Cliente registrado en Chivapp",
                   imageUrl: resolveUploadUrl(booking.contractor_image_url),
                   profileHref: `/contractors/${booking.contractor_id}`,
                   canViewProfile: !isGuestContractor,
@@ -773,6 +780,23 @@ export function BookingDetailPreviewContent({
 
     async function handleSwitchPaymentMode() {
         const nextMode = isDirectBooking ? "platform" : "direct";
+        const accepted = await confirm(
+            nextMode === "direct"
+                ? {
+                      title: "¿El cliente ya te pagó por fuera?",
+                      description:
+                          "Chivapp dejará de cobrarle y no podrá devolverle el dinero ni ayudarte a cobrar si algo sale mal. El cliente solo firmará el contrato.",
+                      confirmLabel: "Sí, omitir el pago",
+                      color: "warning",
+                  }
+                : {
+                      title: "¿Volver a cobrar por Chivapp?",
+                      description: "El cliente tendrá que pagar la reserva con Mercado Pago para confirmarla.",
+                      confirmLabel: "Cobrar por Chivapp",
+                      color: "primary",
+                  },
+        );
+        if (!accepted) return;
         setIsSwitchingPaymentMode(true);
         try {
             const updated = await switchBookingPaymentMode(booking.id, nextMode);
@@ -817,10 +841,10 @@ export function BookingDetailPreviewContent({
             }
             addToast({
                 title: copied
-                    ? "Enlace para el contratista copiado"
-                    : "Enlace para el contratista generado",
+                    ? "Enlace para el cliente copiado"
+                    : "Enlace para el cliente generado",
                 description:
-                    "Compártelo con tu cliente: al ingresar iniciará sesión o creará su cuenta de contratista y entrará directo a esta reserva.",
+                    "Compártelo con tu cliente: al ingresar iniciará sesión o creará su cuenta de cliente y entrará directo a esta reserva.",
                 color: "success",
             });
         } catch (error) {
@@ -966,7 +990,7 @@ export function BookingDetailPreviewContent({
             } else {
                 addToast({
                     title: "Pedimos una nueva cotización",
-                    description: "Te avisaremos cuando el artista responda.",
+                    description: "Te avisaremos cuando el músico responda.",
                     color: "success",
                 });
             }
@@ -1056,6 +1080,7 @@ export function BookingDetailPreviewContent({
 
     return (
         <div className="flex flex-col gap-5">
+            {confirmDialog}
             {/* 1. Cabecera: Estado, Código, Calendar, Evento, Fecha y Monto */}
             <header className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-default-200/70 pb-4">
                 <div className="min-w-0 flex-1">
@@ -1097,7 +1122,7 @@ export function BookingDetailPreviewContent({
                                 : inDispute
                                   ? COMPLAINT_STATUS_LABEL[
                                         booking.complaint_status || ""
-                                    ] || "En disputa"
+                                    ] || "En reclamo"
                                   : urgent
                                     ? `Por atender · ${getBookingStatusLabel(booking.status, role)}`
                                     : isMissedRequest(booking)
@@ -1163,12 +1188,12 @@ export function BookingDetailPreviewContent({
                 </div>
             </header>
 
-            {/* 2. Progreso de la contrata + Guía del paso actual */}
+            {/* 2. Progreso de la reserva + Guía del paso actual */}
             {!stage.cancelled ? (
                 <div className="flex flex-col gap-3">
                     <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold uppercase tracking-wider text-default-600">
-                            Progreso de la contrata
+                            Progreso de la reserva
                         </p>
                         <span className="text-xs font-semibold text-primary-text">
                             Etapa {stage.index} de {stage.total} · {stageHeaderTitle}
@@ -1177,7 +1202,7 @@ export function BookingDetailPreviewContent({
                     <CircularStepper
                         steps={stepperItems}
                         compact
-                        ariaLabel="Progreso de la contrata"
+                        ariaLabel="Progreso de la reserva"
                     />
                 </div>
             ) : null}
@@ -1345,7 +1370,7 @@ export function BookingDetailPreviewContent({
                                 color="success"
                                 variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 startContent={
                                     <Icon
                                         icon="mdi:whatsapp"
@@ -1363,7 +1388,7 @@ export function BookingDetailPreviewContent({
                                 size="sm"
                                 variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold bg-default-200/60 text-foreground hover:bg-default-200"
+                                className="min-h-11 text-xs font-semibold bg-default-200/60 text-foreground hover:bg-default-200"
                                 startContent={
                                     <Icon
                                         icon="material-symbols:call-outline"
@@ -1382,7 +1407,7 @@ export function BookingDetailPreviewContent({
                                 aria-label="Abrir chat de la reserva"
                                 aria-describedby={closedChatReason ? `chat-cerrado-${booking.id}` : undefined}
                                 isDisabled={closedChatReason !== null}
-                                className="min-h-10 h-10 px-3 text-xs font-semibold bg-primary/12 text-primary-text hover:bg-primary/20"
+                                className="min-h-11 h-11 px-3 text-xs font-semibold bg-primary/12 text-primary-text hover:bg-primary/20"
                                 startContent={
                                     <Icon
                                         icon="material-symbols:chat-outline"
@@ -1404,7 +1429,7 @@ export function BookingDetailPreviewContent({
                                     variant="flat"
                                     radius="full"
                                     aria-label="Ver perfil"
-                                    className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
+                                    className="size-11 min-w-11 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
                                 >
                                     <Icon
                                         icon="material-symbols:account-circle-outline"
@@ -1463,7 +1488,7 @@ export function BookingDetailPreviewContent({
                                         icon="lucide:map-pin-off"
                                         width={12}
                                     />
-                                    Dirección pendiente
+                                    Sin punto en el mapa
                                 </span>
                             )}
                         </div>
@@ -1496,7 +1521,7 @@ export function BookingDetailPreviewContent({
                                 color="primary"
                                 variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 startContent={
                                     <Icon
                                         icon="material-symbols:map-outline"
@@ -1514,7 +1539,7 @@ export function BookingDetailPreviewContent({
                                 variant="flat"
                                 radius="full"
                                 aria-label="Copiar dirección"
-                                className="size-8 min-w-8 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
+                                className="size-11 min-w-11 bg-default-200/60 text-default-700 hover:text-foreground hover:bg-default-200"
                                 onPress={() => {
                                     const textToCopy = showCityLine
                                         ? [addressLine, cityLine]
@@ -1549,7 +1574,7 @@ export function BookingDetailPreviewContent({
                                         ? "Ver mapa y GPS en vivo"
                                         : "Ver mapa del evento"
                                 }
-                                className="min-h-10 h-10 px-3 text-xs font-semibold"
+                                className="min-h-11 h-11 px-3 text-xs font-semibold"
                                 startContent={
                                     <Icon
                                         icon={
@@ -1573,7 +1598,7 @@ export function BookingDetailPreviewContent({
                                 radius="full"
                                 isLoading={isWithdrawingChange}
                                 onPress={() => void handleWithdrawChange()}
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                             >
                                 Retirar cambio
                             </Button>
@@ -1656,7 +1681,7 @@ export function BookingDetailPreviewContent({
                                     ? formatCurrency(
                                           directAdvanceInfo.remainingBalance,
                                       )
-                                    : "S/ 0.00"}
+                                    : formatCurrency(0)}
                             </p>
                         </div>
                     </div>
@@ -1684,7 +1709,7 @@ export function BookingDetailPreviewContent({
                         </div>
                         <div>
                             <p className="text-[11px] text-default-500">
-                                Total contratista
+                                Total del cliente
                             </p>
                             <p className="text-sm sm:text-base font-bold text-foreground tabular-nums mt-0.5">
                                 {contractorTotal != null
@@ -1711,7 +1736,7 @@ export function BookingDetailPreviewContent({
                                     variant="flat"
                                     radius="full"
                                     isLoading={isCreatingContractorAccessLink}
-                                    className="h-8 text-xs font-semibold"
+                                    className="min-h-11 text-xs font-semibold"
                                     onPress={() =>
                                         void handleShareBookingToContractor()
                                     }
@@ -1725,8 +1750,8 @@ export function BookingDetailPreviewContent({
                                     }
                                 >
                                     {contractorAccessLink
-                                        ? "Copiar enlace al contratista"
-                                        : "Compartir reserva al contratista"}
+                                        ? "Copiar enlace al cliente"
+                                        : "Compartir reserva al cliente"}
                                 </Button>
                                 {contractorAccessLink && phoneInfo.waDigits ? (
                                     <Button
@@ -1740,7 +1765,7 @@ export function BookingDetailPreviewContent({
                                         color="success"
                                         variant="flat"
                                         radius="full"
-                                        className="h-8 text-xs font-semibold"
+                                        className="min-h-11 text-xs font-semibold"
                                         startContent={
                                             <Icon
                                                 icon="mdi:whatsapp"
@@ -1761,13 +1786,13 @@ export function BookingDetailPreviewContent({
                                 color="primary"
                                 variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 onPress={handleCopyContractorPaymentLink}
                                 startContent={
                                     <Icon icon="lucide:link" width={14} />
                                 }
                             >
-                                Copiar link de pago
+                                Copiar enlace de pago
                             </Button>
                         ) : null}
                         {canSwitchPaymentMode ? (
@@ -1777,7 +1802,7 @@ export function BookingDetailPreviewContent({
                                 variant="flat"
                                 radius="full"
                                 isLoading={isSwitchingPaymentMode}
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 onPress={() => void handleSwitchPaymentMode()}
                                 startContent={
                                     !isSwitchingPaymentMode ? (
@@ -1803,7 +1828,7 @@ export function BookingDetailPreviewContent({
                                 color="danger"
                                 variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 onPress={() => setIsNoShowModalOpen(true)}
                                 startContent={
                                     <Icon
@@ -1821,7 +1846,7 @@ export function BookingDetailPreviewContent({
                                 color="danger"
                                 variant="flat"
                                 radius="full"
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 onPress={() => setActiveModal("complaint")}
                                 startContent={
                                     <Icon
@@ -1852,7 +1877,7 @@ export function BookingDetailPreviewContent({
                             ¿Falta la dirección exacta o confirmar el acuerdo con el cliente?
                         </p>
                         <p className="text-[11px] text-default-600 mt-0.5">
-                            Comparte un link sin pasarela de pago para que tu cliente marque el mapa GPS y confirme el acuerdo digital sobre esta misma reserva.
+                            Comparte un enlace sin pasarela de pago para que tu cliente marque el mapa GPS y confirme el acuerdo digital sobre esta misma reserva.
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
@@ -1863,7 +1888,7 @@ export function BookingDetailPreviewContent({
                                     color="secondary"
                                     variant="flat"
                                     radius="full"
-                                    className="h-8 text-xs font-semibold"
+                                    className="min-h-11 text-xs font-semibold"
                                     startContent={
                                         <Icon
                                             icon="material-symbols:content-copy-outline"
@@ -1880,7 +1905,7 @@ export function BookingDetailPreviewContent({
                                         });
                                     }}
                                 >
-                                    Copiar link
+                                    Copiar enlace
                                 </Button>
                                 {phoneInfo.waDigits ? (
                                     <Button
@@ -1894,7 +1919,7 @@ export function BookingDetailPreviewContent({
                                         color="success"
                                         variant="flat"
                                         radius="full"
-                                        className="h-8 text-xs font-semibold"
+                                        className="min-h-11 text-xs font-semibold"
                                         startContent={
                                             <Icon
                                                 icon="mdi:whatsapp"
@@ -1902,7 +1927,7 @@ export function BookingDetailPreviewContent({
                                             />
                                         }
                                     >
-                                        Enviar link por WhatsApp
+                                        Enviar enlace por WhatsApp
                                     </Button>
                                 ) : null}
                             </>
@@ -1916,7 +1941,7 @@ export function BookingDetailPreviewContent({
                                 onPress={() =>
                                     void handleGenerateDirectClientLink()
                                 }
-                                className="h-8 text-xs font-semibold"
+                                className="min-h-11 text-xs font-semibold"
                                 startContent={
                                     !isCreatingClientLink ? (
                                         <Icon
@@ -1926,7 +1951,7 @@ export function BookingDetailPreviewContent({
                                     ) : undefined
                                 }
                             >
-                                Generar link de datos y firma
+                                Generar enlace de datos y firma
                             </Button>
                         )}
                     </div>
@@ -2058,7 +2083,7 @@ export function BookingDetailPreviewContent({
                                         radius="full"
                                         size="sm"
                                         aria-label="Más opciones de la reserva"
-                                        className="size-8 min-w-8 bg-default-100 hover:bg-default-200/80 text-default-700"
+                                        className="size-11 min-w-11 bg-default-100 hover:bg-default-200/80 text-default-700"
                                     >
                                         <Icon
                                             icon="material-symbols:more-horiz"
@@ -2359,6 +2384,7 @@ export function BookingDetailPreviewContent({
                     bookingId={booking.id}
                     claimDeadline={claimDeadline}
                     canClaim={booking.can_claim !== false}
+                    isDirect={isDirectBooking}
                     startWithClaim={startWithClaim}
                     isOpen={isFinalReviewOpen}
                     onOpenChange={(open) => {
@@ -2652,6 +2678,7 @@ export function BookingDetailPreviewContent({
 
                                 {activeModal === "complaint" ? (
                                     <BookingComplaintPanel
+                                        isDirect={isDirectBooking}
                                         bookingId={booking.id}
                                         role={role}
                                         onUpdated={() => {
@@ -3027,7 +3054,7 @@ export function BookingMobileSheet({
                     size="sm"
                     variant="light"
                     radius="full"
-                    className="min-h-10 font-semibold text-foreground"
+                    className="min-h-11 font-semibold text-foreground"
                     startContent={<Icon icon="material-symbols:arrow-back" width={18} />}
                     onPress={() => onOpenChange(false)}
                 >

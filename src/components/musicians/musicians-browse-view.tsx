@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
 import { POPULAR_GENRES } from "@/lib/genres";
 import { Button } from "@heroui/react";
@@ -165,6 +165,8 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
     const [filters, setFilters] = useState<Filters>({ ...EMPTY_FILTERS, ...initialFilters });
     const [musicians, setMusicians] = useState<MusicianCardModel[]>(initialMusicians || []);
     const [loadError, setLoadError] = useState(false);
+    // El orden lo aplica el servidor sobre todo el catálogo, no solo sobre lo ya cargado.
+    const [sortBy, setSortBy] = useState<SortOption>("recommended");
 
     const hasInitialData = initialMusicians !== undefined;
     const [isLoading, setIsLoading] = useState(!hasInitialData);
@@ -196,7 +198,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
     const requestIdRef = useRef(0);
     const isFirstRender = useRef(true);
 
-    const loadPage = useCallback(async (activeFilters: Filters, skip: number) => {
+    const loadPage = useCallback(async (activeFilters: Filters, sort: SortOption, skip: number) => {
         const requestId = ++requestIdRef.current;
         const isFirstPage = skip === 0;
         if (isFirstPage) {
@@ -222,6 +224,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                 available_date: activeFilters.availableDate.trim() || undefined,
                 profile_type: activeFilters.profileType === "solo" || activeFilters.profileType === "group" ? activeFilters.profileType : undefined,
                 event_types: activeFilters.eventType ? [activeFilters.eventType] : undefined,
+                sort_by: sort,
                 skip,
                 limit: PAGE_SIZE,
             });
@@ -268,10 +271,10 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
         }
 
         const t = window.setTimeout(() => {
-            void loadPage(filters, 0);
+            void loadPage(filters, sortBy, 0);
         }, 300);
         return () => window.clearTimeout(t);
-    }, [filters, loadPage, hasInitialData]);
+    }, [filters, sortBy, loadPage, hasInitialData]);
 
     useEffect(() => {
         const sentinel = sentinelRef.current;
@@ -285,14 +288,14 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                     !isLoading &&
                     !isLoadingMore
                 ) {
-                    void loadPage(filters, musicians.length);
+                    void loadPage(filters, sortBy, musicians.length);
                 }
             },
             { rootMargin: "600px 0px" },
         );
         observer.observe(sentinel);
         return () => observer.disconnect();
-    }, [filters, hasMore, isLoading, isLoadingMore, loadPage, musicians.length]);
+    }, [filters, sortBy, hasMore, isLoading, isLoadingMore, loadPage, musicians.length]);
 
     function updateFilter(key: keyof Filters, value: string) {
         setFilters((current) => ({ ...current, [key]: value }));
@@ -301,21 +304,6 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
     function clearFilters() {
         setFilters(EMPTY_FILTERS);
     }
-
-    const [sortBy, setSortBy] = useState<SortOption>("recommended");
-
-    const displayedMusicians = useMemo(() => {
-        if (sortBy === "recommended") return musicians;
-        const copy = [...musicians];
-        if (sortBy === "price_asc") {
-            copy.sort((a, b) => (a.price ?? Number.POSITIVE_INFINITY) - (b.price ?? Number.POSITIVE_INFINITY));
-        } else if (sortBy === "price_desc") {
-            copy.sort((a, b) => (b.price ?? -1) - (a.price ?? -1));
-        } else if (sortBy === "rating_desc") {
-            copy.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
-        }
-        return copy;
-    }, [musicians, sortBy]);
 
     const activeFilterFlag = hasActiveFilters(filters);
     const activeFilterCount = countActiveFilters(filters);
@@ -477,7 +465,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                     <div className={`${showMobileFilters ? "flex" : "hidden sm:flex"} mt-3 flex-col gap-2 pt-2.5 border-t border-default-200/60`}>
                         <div className="flex flex-wrap items-center justify-between gap-2">
                             <div className="flex flex-wrap items-center gap-1.5">
-                                <div className="flex flex-wrap items-center gap-1.5 mr-2 pr-2 border-r border-default-200/70" role="group" aria-label="Tipo de artista">
+                                <div className="flex flex-wrap items-center gap-1.5 mr-2 pr-2 border-r border-default-200/70" role="group" aria-label="Tipo de músico">
                                     <span className="text-xs font-medium text-default-500 mr-0.5">Tipo:</span>
                                     {PROFILE_TYPE_CHOICES.map((choice) => {
                                         const selected = filters.profileType === choice.value;
@@ -605,7 +593,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                             hasActiveFilters={activeFilterFlag}
                             onClearFilters={clearFilters}
                             hasError={loadError}
-                            onRetry={() => void loadPage(filters, 0)}
+                            onRetry={() => void loadPage(filters, sortBy, 0)}
                         />
                     </div>
                 ) : (
@@ -613,8 +601,8 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                         <div className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-sm text-default-600 text-pretty">
                                 {multiMode
-                                    ? `${MULTI_QUOTE_NAME}: elige entre ${MULTI_QUOTE_MIN} y ${MULTI_QUOTE_MAX} artistas, completa los datos de tu evento una sola vez y compara sus cotizaciones.`
-                                    : "¿Quieres comparar precios? Pide cotización a varios artistas a la vez."}
+                                    ? `${MULTI_QUOTE_NAME}: elige entre ${MULTI_QUOTE_MIN} y ${MULTI_QUOTE_MAX} músicos, completa los datos de tu evento una sola vez y compara sus cotizaciones.`
+                                    : "¿Quieres comparar precios? Pide cotización a varios músicos a la vez."}
                             </p>
                             <Button
                                 variant={multiMode ? "solid" : "bordered"}
@@ -631,7 +619,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                         </div>
 
                         <div className="grid grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4 gap-5 sm:gap-6 grid-flow-dense auto-rows-[10px]">
-                            {displayedMusicians.map((m, i) => {
+                            {musicians.map((m, i) => {
                                 const isSelected = selected.some((item) => item.id === m.id);
                                 return (
                                     <MasonryItem key={m.id} index={i}>
@@ -665,7 +653,7 @@ export default function MusiciansBrowseView({ initialFilters, initialMusicians }
                                 <Button
                                     variant="bordered"
                                     radius="full"
-                                    onPress={() => void loadPage(filters, musicians.length)}
+                                    onPress={() => void loadPage(filters, sortBy, musicians.length)}
                                     className="font-semibold"
                                 >
                                     Cargar más músicos

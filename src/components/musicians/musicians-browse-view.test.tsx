@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import MusiciansBrowseView from "./musicians-browse-view";
@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
     useSearchParams: () => new URLSearchParams(),
 }));
 
-describe("MusiciansBrowseView: tipo de artista y de evento", () => {
+describe("MusiciansBrowseView: tipo de músico y de evento", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         search.mockResolvedValue([]);
@@ -48,6 +48,16 @@ describe("MusiciansBrowseView: tipo de artista y de evento", () => {
         await waitFor(() => expect(solistas.getAttribute("aria-pressed")).toBe("false"));
         await waitFor(() =>
             expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ profile_type: undefined })),
+        );
+    });
+
+    it("ordenar por precio vuelve a pedir la lista ya ordenada al servidor", async () => {
+        const user = userEvent.setup();
+        render(<MusiciansBrowseView initialMusicians={[]} />);
+        const [select] = screen.getAllByRole("combobox").filter((el) => within(el).queryByText("Menor precio"));
+        await user.selectOptions(select, "price_asc");
+        await waitFor(() =>
+            expect(search).toHaveBeenLastCalledWith(expect.objectContaining({ sort_by: "price_asc", skip: 0 })),
         );
     });
 });

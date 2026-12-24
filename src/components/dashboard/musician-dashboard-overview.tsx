@@ -22,21 +22,21 @@ import type { NotificationOut } from "@/types/api";
 type Props = {
     isVerified: boolean;
     isEnsembleMember?: boolean;
-    pendingBookings?: number;
+    pendingBookings?: number | null;
     unreadNotifications?: number;
     bookingNotifications?: NotificationOut[];
-    releasedEarnings?: number;
-    retainedEarnings?: number;
+    releasedEarnings?: number | null;
+    retainedEarnings?: number | null;
 };
 
 export default function MusicianDashboardOverview({
     isVerified,
     isEnsembleMember = false,
-    pendingBookings = 0,
+    pendingBookings = null,
     unreadNotifications = 0,
     bookingNotifications = [],
-    releasedEarnings = 0,
-    retainedEarnings = 0,
+    releasedEarnings = null,
+    retainedEarnings = null,
 }: Props) {
     const router = useRouter();
     const { markRead } = useNotifications();
@@ -106,14 +106,14 @@ export default function MusicianDashboardOverview({
                         {
                             key: "pending",
                             label: "Por atender",
-                            value: pendingBookings,
+                            value: pendingBookings ?? "—",
                             dotClass: "bg-warning",
                             href: "/musician/bookings",
                         },
                         {
                             key: "retained",
                             label: "Por cobrar",
-                            value: formatCurrency(retainedEarnings),
+                            value: (retainedEarnings == null ? "—" : formatCurrency(retainedEarnings)),
                             dotClass: "bg-primary",
                             href: "/musician/earnings",
                         },
@@ -126,7 +126,7 @@ export default function MusicianDashboardOverview({
                         },
                     ]}
                     summaryLabel="Total cobrado:"
-                    summaryValue={formatCurrency(releasedEarnings)}
+                    summaryValue={(releasedEarnings == null ? "—" : formatCurrency(releasedEarnings))}
                     summaryHref="/musician/earnings"
                 />
             ) : (
@@ -153,7 +153,7 @@ export default function MusicianDashboardOverview({
                 </Card>
             )}
 
-            {isVerified && (pendingBookings > 0 || recentBookingAlerts.length > 0) ? (
+            {isVerified && ((pendingBookings ?? 0) > 0 || recentBookingAlerts.length > 0) ? (
                 <section className="flex flex-col gap-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
@@ -177,7 +177,7 @@ export default function MusicianDashboardOverview({
                     </div>
 
                     <div className="flex flex-col gap-3">
-                        {pendingBookings > 0 ? (
+                        {(pendingBookings ?? 0) > 0 ? (
                             <Card
                                 as={Link}
                                 href="/musician/bookings"

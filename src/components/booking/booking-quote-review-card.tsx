@@ -58,7 +58,7 @@ export default function BookingQuoteReviewCard({
                             </Chip>
                             {isFirstBookingPromo ? (
                                 <Chip color="success" variant="flat" size="sm" className="font-semibold">
-                                    0% comisión · 1ra contrata
+                                    0 % comisión · 1.ª reserva
                                 </Chip>
                             ) : null}
                         </div>
@@ -98,12 +98,12 @@ export default function BookingQuoteReviewCard({
                     </p>
                     <div className="flex flex-col gap-3 text-sm">
                         <div className="flex justify-between items-center gap-3">
-                            <span className="text-default-600 min-w-0">Tarifa del artista</span>
+                            <span className="text-default-600 min-w-0">Tarifa del músico</span>
                             <span className="font-medium text-foreground whitespace-nowrap shrink-0 tabular-nums">{total != null ? formatCurrency(total) : "—"}</span>
                         </div>
                         {isFirstBookingPromo ? (
                             <div className="flex justify-between items-center gap-3">
-                                <span className="text-default-600 min-w-0">Comisión y pasarela (1ra contrata)</span>
+                                <span className="text-default-600 min-w-0">Comisión y pasarela (1.ª reserva)</span>
                                 <span className="inline-flex items-center gap-2 shrink-0 whitespace-nowrap tabular-nums">
                                     {savedAmount > 0 ? (
                                         <span className="text-xs text-default-400 line-through whitespace-nowrap">

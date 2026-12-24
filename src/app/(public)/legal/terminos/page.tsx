@@ -67,13 +67,13 @@ export default async function TermsPage() {
             <Section title="2. Naturaleza del servicio">
                 <p>
                     {SITE_NAME} es una plataforma tecnológica de intermediación que conecta a{" "}
-                    <strong className="text-foreground">contratistas</strong> (personas naturales o jurídicas que requieren servicios musicales para eventos)
-                    con <strong className="text-foreground">músicos o agrupaciones</strong> (artistas independientes que ofrecen sus presentaciones).
+                    <strong className="text-foreground">clientes</strong> (personas naturales o jurídicas que requieren servicios musicales para eventos)
+                    con <strong className="text-foreground">músicos o agrupaciones</strong> (profesionales independientes que ofrecen sus presentaciones).
                 </p>
                 <p>
                     {SITE_NAME} actúa como intermediario facilitador de descubrimiento, cotización, formalización de contratos con firma electrónica,
                     custodia transaccional y desembolso. La relación contractual sustantiva sobre la prestación del show musical se establece directamente
-                    entre el contratista y el músico según las condiciones acordadas en cada reserva.
+                    entre el cliente y el músico según las condiciones acordadas en cada reserva.
                 </p>
             </Section>
 
@@ -91,7 +91,7 @@ export default async function TermsPage() {
 
             <Section title="4. Firma electrónica y validez contractual (Ley N° 27269)">
                 <p>
-                    Al formalizar una reserva dentro de {SITE_NAME}, el contratista y el músico prestan su consentimiento expreso para celebrar el{" "}
+                    Al formalizar una reserva dentro de {SITE_NAME}, el cliente y el músico prestan su consentimiento expreso para celebrar el{" "}
                     <strong className="text-foreground">Contrato de Prestación de Servicios Artísticos</strong> mediante{" "}
                     <strong className="text-foreground">firma electrónica</strong>, de conformidad con lo establecido en la{" "}
                     <strong className="text-foreground">Ley N° 27269 (Ley de Firmas y Certificados Digitales del Perú)</strong> y el Código Civil peruano.
@@ -111,45 +111,45 @@ export default async function TermsPage() {
                     <li>
                         <strong className="text-foreground">Pasarela de pagos (Mercado Pago):</strong>{" "}
                         Los pagos con tarjeta de crédito, débito u otros medios autorizados son procesados a través de{" "}
-                        <strong className="text-foreground">Mercado Pago Perú S.R.L.</strong> Al efectuar un pago, el contratista declara aceptar también los
+                        <strong className="text-foreground">Mercado Pago Perú S.R.L.</strong> Al efectuar un pago, el cliente declara aceptar también los
                         términos y condiciones de la pasarela de pagos. {SITE_NAME} no almacena datos confidenciales de tarjetas (PCI-DSS).
                     </li>
                     <li>
                         <strong className="text-foreground">Pago protegido (fondos en custodia):</strong>{" "}
-                        Para protección del contratista y garantía del músico, el contratista paga el 100 % del show en un único pago a través
+                        Para protección del cliente y garantía del músico, el cliente paga el 100 % del show en un único pago a través
                         de Mercado Pago al confirmar la reserva; no existen pagos posteriores. Dicho pago es retenido en custodia
                         por {SITE_NAME} hasta la fecha y hora de culminación del evento. Si la reserva se cancela, el reembolso se rige por la{" "}
                         <Link href="/legal/reembolsos" className="text-primary underline underline-offset-2">
                             política de cancelación
                         </Link>
-                        : si cancela el contratista, se le reembolsa el 100 % de la tarifa del artista cuando faltan {policy.full_refund_min_days} días calendario o más para el evento, el {policy.partial_refund_percent} % cuando faltan entre {policy.partial_refund_min_days} y {maxPartialDays} días y 0 % cuando faltan
-                        menos de {policy.no_refund_below_days} días; si cancela el músico, se reembolsa el {policy.musician_fault_refund_percent} % de la tarifa del artista al contratista. La comisión de servicio y el costo de la pasarela de pagos no son reembolsables en ningún caso. Todo reembolso es revisado y aprobado por{" "}
+                        : si cancela el cliente, se le reembolsa el 100 % de la tarifa del músico cuando faltan {policy.full_refund_min_days} días calendario o más para el evento, el {policy.partial_refund_percent} % cuando faltan entre {policy.partial_refund_min_days} y {maxPartialDays} días y 0 % cuando faltan
+                        menos de {policy.no_refund_below_days} días; si cancela el músico, se reembolsa el {policy.musician_fault_refund_percent} % de la tarifa del músico al cliente. La comisión de servicio y el costo de la pasarela de pagos no son reembolsables en ningún caso. Todo reembolso es revisado y aprobado por{" "}
                         {SITE_NAME} antes de transferirse por Yape, Plin o transferencia bancaria.
                     </li>
                     <li>
                         <strong className="text-foreground">Liquidación y desembolso al músico:</strong>{" "}
-                        Una vez finalizado el show sin que medie una queja formal justificada dentro de la ventana de protección, {SITE_NAME} procede a
+                        Una vez finalizado el show sin que medie un reclamo formal justificado dentro de la ventana de protección, {SITE_NAME} procede a
                         liberar y desembolsar el monto neto acordado hacia la cuenta bancaria, Código de Cuenta Interbancario (CCI), billetera digital
                         (Yape / Plin) o cuenta de Mercado Pago registrada confidencialmente por el músico en su perfil.
                     </li>
                     <li>
                         <strong className="text-foreground">Comisiones y obligaciones tributarias (SUNAT):</strong>{" "}
                         {SITE_NAME} cobra una comisión por servicio de intermediación tecnológica detallada de forma transparente antes de confirmar la operación.
-                        El músico, como prestador directo del servicio artístico, es responsable de emitir al contratista el comprobante de pago legal
+                        El músico, como prestador directo del servicio artístico, es responsable de emitir al cliente el comprobante de pago legal
                         correspondiente (Recibo por Honorarios Electrónico o Factura) de conformidad con la normativa de la SUNAT.
                     </li>
                 </ul>
             </Section>
 
-            <Section title="6. Cancelaciones, disputas y prohibición de contracargos injustificados">
+            <Section title="6. Cancelaciones, reclamos y prohibición de contracargos injustificados">
                 <p>
                     Las políticas de cancelación aplicables a cada reserva se encuentran estipuladas en el contrato específico suscrito entre las partes:
                 </p>
                 <ul className="list-disc pl-5 flex flex-col gap-1.5">
                     <li>
-                        <strong className="text-foreground">Disputas y mediación:</strong> En caso de retrasos graves, inasistencia o discrepancias sobre
-                        el servicio prestado, cualquiera de las partes puede abrir una queja dentro de la reserva antes de la liberación del pago retenido.
-                        El equipo de administración evaluará las pruebas documentales y podrá disponer el reembolso total o parcial al contratista y/o el desembolso proporcional al músico.
+                        <strong className="text-foreground">Reclamos y mediación:</strong> En caso de retrasos graves, inasistencia o discrepancias sobre
+                        el servicio prestado, cualquiera de las partes puede abrir un reclamo dentro de la reserva antes de la liberación del pago retenido.
+                        El equipo de administración evaluará las pruebas documentales y podrá disponer el reembolso total o parcial al cliente y/o el desembolso proporcional al músico.
                     </li>
                     <li>
                         <strong className="text-foreground">Contracargos fraudulentos:</strong> Queda terminantemente prohibido iniciar desconocimientos de pago o
@@ -186,7 +186,7 @@ export default async function TermsPage() {
             <Section title="9. Suspensión y cierre de cuentas">
                 <p>
                     {SITE_NAME} se reserva la potestad de suspender temporal o permanentemente el acceso a cualquier cuenta que incumpla estos términos,
-                    incurra en actos de estafa, acumule quejas graves no resueltas de contratistas o músicos, o genere riesgos de seguridad para la plataforma.
+                    incurra en actos de estafa, acumule reclamos graves no resueltos de clientes o músicos, o genere riesgos de seguridad para la plataforma.
                 </p>
             </Section>
 

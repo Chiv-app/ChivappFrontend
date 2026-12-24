@@ -144,6 +144,8 @@ export type BookingRescheduleCheckOut = {
     start_time: string;
     end_time: string | null;
     google_busy: boolean;
+    /** Solo para el artista: fuera de su horario publicado (avisa, no impide). */
+    outside_hours?: boolean;
 };
 
 export type BookingDateChangeOut = {

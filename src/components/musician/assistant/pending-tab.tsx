@@ -123,7 +123,7 @@ function PendingQuestionCard({
             {reachable.length > 0
               ? `${reachable.length === 1 ? "Este cliente puede" : "Estos clientes pueden"} recibir tu respuesta por WhatsApp${
                   deadline
-                    ? ` hasta el ${parseUtcDate(deadline).toLocaleString("es-PE", { weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false })}`
+                    ? ` hasta el ${parseUtcDate(deadline).toLocaleString("es-PE", { weekday: "short", hour: "numeric", minute: "2-digit", hour12: true })}`
                     : ""
                 }.`
               : null}

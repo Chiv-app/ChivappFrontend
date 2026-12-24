@@ -31,7 +31,7 @@ const STEP_COPY: Record<
 > = {
     request: {
         title: "Solicitud",
-        description: "Solicitud enviada al artista con fecha y detalles del evento.",
+        description: "Solicitud enviada al músico con fecha y detalles del evento.",
         musician: "Revisa los detalles y envía tu cotización.",
         contractor: "Espera la cotización del músico.",
     },
@@ -55,7 +55,7 @@ const STEP_COPY: Record<
     },
     event: {
         title: "Evento y cierre",
-        description: "Presentación en vivo, calificación mutua y cobro del artista.",
+        description: "Presentación en vivo, calificación mutua y cobro del músico.",
         musician: "Realiza el show, califica al cliente y solicita tu retiro.",
         contractor: "Disfruta el show y deja tu reseña final para cerrar la reserva.",
     },
@@ -161,7 +161,7 @@ export function buildBookingTimeline(
         steps[1].actorHint =
             role === "musician"
                 ? "Esperando respuesta del cliente a tu cotización."
-                : "El artista envió su cotización: acéptala o recházala.";
+                : "El músico envió su cotización: acéptala o recházala.";
     }
     if (status === "contract_pending" && steps[1]) {
         steps[1].actorHint =
@@ -194,7 +194,7 @@ export function buildBookingTimeline(
         } else {
             steps[4].actorHint =
                 role === "musician"
-                    ? "Presentación activa — al terminar califica al contratista."
+                    ? "Presentación activa — al terminar califica al cliente."
                     : "Presentación en marcha — al terminar deja tu reseña.";
         }
     }
@@ -284,7 +284,7 @@ export function getCompletionGates(
             title:
                 !hasReview && gracePeriodExpired
                     ? "Reseña final o desbloqueo por 24 h post-show"
-                    : "Reseña final del contratista",
+                    : "Reseña final del cliente",
             done: reviewDone,
             hint:
                 role === "contractor"

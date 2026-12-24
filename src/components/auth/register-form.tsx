@@ -114,7 +114,7 @@ export default function RegisterForm({
                 title:
                     registered.role === "musician"
                         ? "Siguiente paso: completa tu perfil de músico"
-                        : "Siguiente paso: completa tu perfil de contratista",
+                        : "Siguiente paso: completa tu perfil de cliente",
                 color: "primary",
             });
 

@@ -63,7 +63,7 @@ export default function MusicianCtaSection() {
                             onClick={() => openRegister({ defaultRole: "musician", redirect: "/musician/profile" })}
                             className="px-8 py-4 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md font-semibold text-sm transition-colors border border-white/20 shrink-0 w-full md:w-auto"
                         >
-                            Registrarme como artista
+                            Registrarme como músico
                         </button>
                     </div>
                 </div>

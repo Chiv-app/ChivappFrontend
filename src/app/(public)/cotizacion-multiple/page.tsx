@@ -6,7 +6,7 @@ import { SITE_NAME, buildPageMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildPageMetadata({
     title: MULTI_QUOTE_NAME,
-    description: `Pide cotización a varios artistas a la vez en ${SITE_NAME} completando los datos de tu evento una sola vez.`,
+    description: `Pide cotización a varios músicos a la vez en ${SITE_NAME} completando los datos de tu evento una sola vez.`,
     path: MULTI_QUOTE_PATH,
     noIndex: true,
 });

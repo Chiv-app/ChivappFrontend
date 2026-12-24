@@ -17,7 +17,7 @@ describe("isEmailTakenError", () => {
         expect(
             isEmailTakenError("Ya existe una cuenta con ese número de teléfono"),
         ).toBe(false);
-        expect(isEmailTakenError("Ya existe un perfil con ese nombre de artista")).toBe(
+        expect(isEmailTakenError("Ya existe un perfil con ese nombre artístico")).toBe(
             false,
         );
     });

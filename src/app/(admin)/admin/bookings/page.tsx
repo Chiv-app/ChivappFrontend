@@ -301,7 +301,7 @@ export default function AdminBookingsPage() {
                         <TableColumn>Acciones</TableColumn>
                     </TableHeader>
                     <TableBody
-                        emptyContent={loading ? "Cargando…" : "Sin reservas"}
+                        emptyContent={loading ? "Cargando…" : loadError ? "No se pudieron cargar las reservas." : "Sin reservas"}
                         isLoading={loading}
                         items={bookings}
                     >

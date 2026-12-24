@@ -75,7 +75,8 @@ function formatEventTitle(eventType?: string | null): string {
 
 const STATUS_OPTIONS = [
     { key: "__all", label: "Todos" },
-    ...Object.keys(BOOKING_STATUS_LABELS).map((key) => ({
+    // «contract_signed» se lee igual que «contract_pending»: el reporte los junta en una sola opción.
+    ...Object.keys(BOOKING_STATUS_LABELS).filter((key) => key !== "contract_signed").map((key) => ({
         key,
         label: getBookingStatusLabel(key as BookingStatus, "musician"),
     })),
@@ -419,7 +420,7 @@ export default function MusicianReportsView() {
                         </Card>
                         <Card className="border border-default-200/70 shadow-soft">
                             <CardBody className="p-4">
-                                <p className="text-sm text-default-500">Quejas</p>
+                                <p className="text-sm text-default-500">Reclamos</p>
                                 <p className="text-2xl font-bold mt-1">
                                     {data.complaints_total}
                                 </p>

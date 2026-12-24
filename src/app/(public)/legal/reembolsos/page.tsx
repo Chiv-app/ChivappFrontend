@@ -64,14 +64,14 @@ export default async function RefundPolicyPage() {
                 <td className="py-2.5 pr-4 font-medium text-foreground">
                   Cancela el cliente con {policy.full_refund_min_days} días o más
                 </td>
-                <td className="py-2.5 pr-4">100 % de la tarifa del artista</td>
+                <td className="py-2.5 pr-4">100 % de la tarifa del músico</td>
                 <td className="py-2.5">0 %</td>
               </tr>
               <tr>
                 <td className="py-2.5 pr-4 font-medium text-foreground">
                   Cancela el cliente entre {policy.partial_refund_min_days} y {maxPartialDays} días
                 </td>
-                <td className="py-2.5 pr-4">{policy.partial_refund_percent} % de la tarifa del artista</td>
+                <td className="py-2.5 pr-4">{policy.partial_refund_percent} % de la tarifa del músico</td>
                 <td className="py-2.5">{100 - policy.partial_refund_percent} % de la tarifa</td>
               </tr>
               <tr>
@@ -79,14 +79,14 @@ export default async function RefundPolicyPage() {
                   Cancela el cliente con menos de {policy.no_refund_below_days} días
                 </td>
                 <td className="py-2.5 pr-4">0 %</td>
-                <td className="py-2.5">100 % de la tarifa del artista</td>
+                <td className="py-2.5">100 % de la tarifa del músico</td>
               </tr>
               <tr>
                 <td className="py-2.5 pr-4 font-medium text-foreground">
                   Cancela el músico o no se presenta
                 </td>
                 <td className="py-2.5 pr-4">
-                  {policy.musician_fault_refund_percent} % de la tarifa del artista
+                  {policy.musician_fault_refund_percent} % de la tarifa del músico
                 </td>
                 <td className="py-2.5">0 %</td>
               </tr>
@@ -100,7 +100,7 @@ export default async function RefundPolicyPage() {
 
       <Section title="1. Pago protegido y ventana de protección">
         <p>
-          Al confirmar una reserva en {SITE_NAME}, el contratista abona el 100%
+          Al confirmar una reserva en {SITE_NAME}, el cliente abona el 100%
           del monto acordado a través de Mercado Pago (Yape, Plin o tarjeta). El
           importe permanece resguardado por {SITE_NAME} durante la{" "}
           <strong className="text-foreground">ventana de protección</strong>{" "}
@@ -109,19 +109,19 @@ export default async function RefundPolicyPage() {
           reclamos abiertos).
         </p>
         <p>
-          Lo que abona el contratista se compone de la{" "}
-          <strong className="text-foreground">tarifa del artista</strong>, la{" "}
+          Lo que abona el cliente se compone de la{" "}
+          <strong className="text-foreground">tarifa del músico</strong>, la{" "}
           <strong className="text-foreground">comisión de servicio</strong> de{" "}
           {SITE_NAME} y el costo de la pasarela de pagos. En cualquier
           cancelación el reembolso se calcula únicamente sobre la tarifa del
-          artista: la comisión de servicio y el costo de la pasarela{" "}
+          músico: la comisión de servicio y el costo de la pasarela{" "}
           <strong className="text-foreground">no son reembolsables</strong>.
         </p>
       </Section>
 
-      <Section title="2. Cancelación solicitada por el contratista">
+      <Section title="2. Cancelación solicitada por el cliente">
         <p>
-          Si el contratista solicita cancelar una reserva confirmada antes de la
+          Si el cliente solicita cancelar una reserva confirmada antes de la
           fecha del evento, el porcentaje de reembolso se calcula en días
           calendario respecto a la fecha del evento (hora oficial del Perú,
           America/Lima):
@@ -132,15 +132,15 @@ export default async function RefundPolicyPage() {
               {policy.full_refund_min_days} días calendario o más de anticipación:
             </strong>{" "}
             reembolso del <strong className="text-foreground">100%</strong> de
-            la tarifa del artista.
+            la tarifa del músico.
           </li>
           <li>
             <strong className="text-foreground">
               Entre {policy.partial_refund_min_days} y {maxPartialDays} días calendario de anticipación:
             </strong>{" "}
             reembolso del <strong className="text-foreground">{policy.partial_refund_percent}%</strong> de
-            la tarifa del artista; el {100 - policy.partial_refund_percent}% restante de la tarifa se
-            destina al artista como compensación por el bloqueo de su agenda.
+            la tarifa del músico; el {100 - policy.partial_refund_percent}% restante de la tarifa se
+            destina al músico como compensación por el bloqueo de su agenda.
           </li>
           <li>
             <strong className="text-foreground">
@@ -154,7 +154,7 @@ export default async function RefundPolicyPage() {
         <p>
           <strong className="text-foreground">Si la reserva se reprogramó:</strong>{" "}
           el cliente y el músico pueden acordar otra fecha sin costo. Si después
-          el contratista cancela, los días de anticipación se cuentan con la{" "}
+          el cliente cancela, los días de anticipación se cuentan con la{" "}
           <strong className="text-foreground">fecha original</strong> de la
           reserva, no con la nueva; pasada la fecha original ya no hay
           reembolso.
@@ -165,19 +165,19 @@ export default async function RefundPolicyPage() {
         <p>
           Si el músico cancela una reserva confirmada o no se presenta en la
           fecha, hora y lugar pactados en el contrato electrónico, el
-          contratista recibe el reembolso del{" "}
+          cliente recibe el reembolso del{" "}
           <strong className="text-foreground">
-            {policy.musician_fault_refund_percent}% de la tarifa del artista
+            {policy.musician_fault_refund_percent}% de la tarifa del músico
           </strong>{" "}
           (la comisión de servicio y el costo de la pasarela no se reembolsan) y puede solicitar asistencia prioritaria para encontrar una agrupación
           de reemplazo.
         </p>
       </Section>
 
-      <Section title="4. Plazos de procesamiento y disputas">
+      <Section title="4. Plazos de procesamiento y reclamos">
         <p>
           Todo reembolso aprobado lo transfiere {SITE_NAME} directamente al
-          contratista (por Yape, Plin o transferencia bancaria, según los datos
+          cliente (por Yape, Plin o transferencia bancaria, según los datos
           que nos indique) dentro de los 5 a 10 días hábiles siguientes a la
           resolución, sujeto a los tiempos de acreditación de cada entidad
           financiera. Cuando la transferencia sale, te avisamos por la app y por

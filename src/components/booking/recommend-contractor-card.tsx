@@ -145,7 +145,7 @@ export default function RecommendContractorCard({
                             <p className="text-sm text-default-500 mt-1">
                                 {isLocked
                                     ? "Ya enviaste tu recomendación para esta reserva. Solo se permite una vez."
-                                    : "Tu recomendación se mostrará en el perfil público del contratista. Solo puedes enviarla una vez."}
+                                    : "Tu recomendación se mostrará en el perfil público del cliente. Solo puedes enviarla una vez."}
                             </p>
                         </div>
                     </div>

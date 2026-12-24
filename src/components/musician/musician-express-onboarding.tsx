@@ -1,5 +1,6 @@
 "use client";
 
+import AccessRevokedNotice from "@/components/musician/access-revoked-notice";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -252,6 +253,8 @@ export default function MusicianExpressOnboarding({
         }
     }
 
+    if (user?.access_revoked) return <AccessRevokedNotice />;
+
     if (activatedProfile) {
         const publicSlug = activatedProfile.slug || user?.username || "";
         const publicUrl =
@@ -324,7 +327,7 @@ export default function MusicianExpressOnboarding({
                                         }
                                     }}
                                 >
-                                    Copiar link
+                                    Copiar enlace
                                 </Button>
                             </div>
                         ) : null}
@@ -340,7 +343,7 @@ export default function MusicianExpressOnboarding({
                             </div>
                             <p className="text-xs text-default-600 leading-relaxed">
                                 {!hasPhoto
-                                    ? "Sube al menos 1 foto para aparecer en el catálogo público. Agrega además un video de YouTube y tu biografía para recibir hasta 3x más solicitudes."
+                                    ? "Los perfiles con foto salen primero. Agrega también un video de YouTube y tu biografía para que te elijan más."
                                     : "Tu tarjeta ya tiene foto. Agrega un video de YouTube, tu biografía y tu repertorio para destacar en los primeros lugares."}
                             </p>
                         </div>
@@ -415,7 +418,7 @@ export default function MusicianExpressOnboarding({
                         <form onSubmit={handleActivate} className="flex flex-col gap-5">
                             <div className="space-y-1">
                                 <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-                                    Activa tu perfil de artista
+                                    Activa tu perfil de músico
                                 </h1>
                                 <p className="text-sm text-default-500">
                                     Completa estos datos básicos para empezar a cobrar y recibir reservas hoy mismo. Luego podrás añadir videos, repertorio y más.
@@ -583,7 +586,7 @@ export default function MusicianExpressOnboarding({
                                             Foto de perfil (opcional ahora)
                                         </p>
                                         <p className="text-[11px] text-default-500">
-                                            Con 1 foto ya apareces en el catálogo público.
+                                            Los perfiles con foto salen primero en las búsquedas.
                                         </p>
                                     </div>
                                 </div>

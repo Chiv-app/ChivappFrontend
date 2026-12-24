@@ -7,6 +7,7 @@ export type MusicianSearchFilters = {
     available_date?: string | null;
     profile_type?: "solo" | "group" | null;
     event_types?: string[] | null;
+    sort_by?: "recommended" | "price_asc" | "price_desc" | "rating_desc";
     skip?: number;
     limit?: number;
 };
@@ -21,6 +22,8 @@ export type MusicianSearchResult = {
     genres: string[] | null;
     instruments: string[] | null;
     price_per_event: number | null;
+    price_per_hour?: number | null;
+    availability_type?: "hourly" | "per_event" | "both" | null;
     rating_avg: number | null;
     rating_count: number | null;
     main_image_url: string | null;

@@ -22,7 +22,7 @@ import { addHoursToTime, hoursBetween } from "@/lib/event-duration";
 import type { BookingOut } from "@/types/api";
 
 type Role = "musician" | "contractor";
-type Check = { key: string; available: boolean; reason: string | null; googleBusy: boolean };
+type Check = { key: string; available: boolean; reason: string | null; googleBusy: boolean; outsideHours?: boolean };
 
 type Props = {
     booking: BookingOut;
@@ -70,7 +70,7 @@ function RescheduleForm({
     const [error, setError] = useState<string | null>(null);
     const [isSending, setIsSending] = useState(false);
     const sendingRef = useRef(false);
-    const otherParty = role === "musician" ? "el cliente" : "el artista";
+    const otherParty = role === "musician" ? "el cliente" : "el músico";
 
     const isSame = date === booking.event_date && startTime === currentStart && endTime === currentEnd;
     const isComplete = Boolean(date && startTime);
@@ -90,6 +90,7 @@ function RescheduleForm({
                         available: result.available,
                         reason: result.reason,
                         googleBusy: result.google_busy,
+                        outsideHours: result.outside_hours,
                     });
                 })
                 .catch((cause) => {
@@ -191,7 +192,7 @@ function RescheduleForm({
                     ) : current?.available ? (
                         <p className="flex items-start gap-2 font-semibold text-success-text">
                             <Icon icon="material-symbols:check-circle-outline" width={20} className="shrink-0" aria-hidden="true" />
-                            {role === "musician" ? "Tienes libre esa fecha." : "El artista tiene libre esa fecha."}
+                            {role === "musician" ? "Tienes libre esa fecha." : "El músico tiene libre esa fecha."}
                         </p>
                     ) : (
                         <p className="flex items-start gap-2 font-semibold text-danger-text">
@@ -199,6 +200,11 @@ function RescheduleForm({
                             {current?.reason ?? "Esa fecha no está disponible."}
                         </p>
                     )}
+                    {current?.available && current.outsideHours ? (
+                        <p role="status" className="text-sm text-warning-text">
+                            Está fuera de tu horario publicado. Puedes proponerla igual.
+                        </p>
+                    ) : null}
                     {current?.available && current.googleBusy ? (
                         <p className="mt-1 text-warning-text">
                             Ojo: en tu Google Calendar tienes algo a esa hora.

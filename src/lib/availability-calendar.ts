@@ -1,4 +1,5 @@
 import type { AvailabilityOut } from "@/types/api";
+import { formatClock } from "@/lib/event-duration";
 
 /** 0 = Domingo … 6 = Sábado (JS Date.getDay / musician wizard). */
 export const AVAILABILITY_DAY_LABELS = [
@@ -17,7 +18,7 @@ export function parseTimeToMinutes(value: string): number {
 }
 
 export function formatTimeLabel(value: string): string {
-    return value.slice(0, 5);
+    return formatClock(value);
 }
 
 /** YYYY-MM-DD → day_of_week stored in availability. */
@@ -38,43 +39,27 @@ export function getSlotsForDate(
     return slots.filter((slot) => slot.day_of_week === dow);
 }
 
-export function isDateAvailable(
-    slots: AvailabilityOut[],
-    dateStr: string,
-): boolean {
-    return getSlotsForDate(slots, dateStr).length > 0;
+const DAY = 24 * 60;
+
+/** Franja en minutos desde la medianoche de su día. «20:00–02:00» termina al día siguiente. */
+function slotMinutes(start: string, end: string): [number, number] {
+    const from = parseTimeToMinutes(start);
+    const to = parseTimeToMinutes(end);
+    return [from, to > from ? to : to + DAY];
 }
 
-export function isTimeWithinSlots(
-    slotsForDay: AvailabilityOut[],
-    startTime: string,
-): boolean {
-    if (slotsForDay.length === 0) return false;
-    const startMinutes = parseTimeToMinutes(startTime);
-    return slotsForDay.some((slot) => {
-        const from = parseTimeToMinutes(slot.start_time);
-        const to = parseTimeToMinutes(slot.end_time);
-        return startMinutes >= from && startMinutes < to;
+/** Si alguna franja cubre esa hora, contando las que empezaron la noche anterior. */
+function isWithinHours(slots: AvailabilityOut[], dateStr: string, startTime: string): boolean {
+    const day = dateStringToDayOfWeek(dateStr);
+    const minute = parseTimeToMinutes(startTime);
+    return slots.some((slot) => {
+        const [from, to] = slotMinutes(slot.start_time, slot.end_time);
+        if (slot.day_of_week === day) return minute >= from && minute < to;
+        return slot.day_of_week === (day + 6) % 7 && minute + DAY < to;
     });
 }
 
-/** true si [aStart, aEnd) y [bStart, bEnd) se cruzan en algún punto. */
-export function timeRangesOverlap(
-    aStart: string,
-    aEnd: string,
-    bStart: string,
-    bEnd: string,
-): boolean {
-    return (
-        parseTimeToMinutes(aStart) < parseTimeToMinutes(bEnd) &&
-        parseTimeToMinutes(bStart) < parseTimeToMinutes(aEnd)
-    );
-}
-
-/**
- * Busca un horario existente que se cruce (mismo día + rango de horas
- * superpuesto, incluyendo duplicados exactos) con el horario propuesto.
- */
+/** Busca un horario que se cruce con el propuesto, también si alguno pasa de medianoche. */
 export function findOverlappingSlot(
     slots: AvailabilityOut[],
     dayOfWeek: number,
@@ -82,12 +67,12 @@ export function findOverlappingSlot(
     endTime: string,
     excludeId?: string,
 ): AvailabilityOut | undefined {
-    return slots.find(
-        (slot) =>
-            slot.id !== excludeId &&
-            slot.day_of_week === dayOfWeek &&
-            timeRangesOverlap(startTime, endTime, slot.start_time, slot.end_time),
-    );
+    const [from, to] = slotMinutes(startTime, endTime).map((m) => m + dayOfWeek * DAY);
+    return slots.find((slot) => {
+        if (slot.id === excludeId) return false;
+        const [a, b] = slotMinutes(slot.start_time, slot.end_time).map((m) => m + slot.day_of_week * DAY);
+        return [-7 * DAY, 0, 7 * DAY].some((shift) => from < b + shift && a + shift < to);
+    });
 }
 
 export function formatAvailabilitySummary(slots: AvailabilityOut[]): string {
@@ -97,7 +82,7 @@ export function formatAvailabilitySummary(slots: AvailabilityOut[]): string {
     for (const slot of slots) {
         const windows = byDay.get(slot.day_of_week) ?? [];
         windows.push(
-            `${formatTimeLabel(slot.start_time)}–${formatTimeLabel(slot.end_time)}`,
+            `${formatTimeLabel(slot.start_time)} – ${formatTimeLabel(slot.end_time)}`,
         );
         byDay.set(slot.day_of_week, windows);
     }
@@ -121,6 +106,8 @@ export function validateBookingAgainstAvailability(input: {
     }
     if (!input.eventDate) return null;
 
+    if (input.startTime && isWithinHours(input.slots, input.eventDate, input.startTime)) return null;
+
     const daySlots = getSlotsForDate(input.slots, input.eventDate);
     if (daySlots.length === 0) {
         const days = [...getAvailableDaySet(input.slots)]
@@ -130,15 +117,8 @@ export function validateBookingAgainstAvailability(input: {
     }
 
     if (!input.startTime) return null;
-    if (!isTimeWithinSlots(daySlots, input.startTime)) {
-        const windows = daySlots
-            .map(
-                (s) =>
-                    `${formatTimeLabel(s.start_time)}–${formatTimeLabel(s.end_time)}`,
-            )
-            .join(", ");
-        return `La hora debe estar dentro de la disponibilidad: ${windows}.`;
-    }
-
-    return null;
+    const windows = daySlots
+        .map((s) => `${formatTimeLabel(s.start_time)} – ${formatTimeLabel(s.end_time)}`)
+        .join(", ");
+    return `La hora debe estar dentro de la disponibilidad: ${windows}.`;
 }

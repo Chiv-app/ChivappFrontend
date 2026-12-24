@@ -21,6 +21,7 @@ import {
     ModalHeader,
 } from "@heroui/react";
 import ChipListInput from "@/components/ui/chip-list-input";
+import { whatsAppDigits } from "@/lib/whatsapp";
 import { COMMON_INSTRUMENTS } from "@/lib/instrument-icons";
 import { createEnsembleMember } from "@/lib/ensemble-members";
 import { ApiError } from "@/lib/api";
@@ -283,7 +284,7 @@ export default function BookingEnsemblePanel({ booking }: Props) {
         if (!url) return;
         try {
             await navigator.clipboard.writeText(url);
-            addToast({ title: "Link copiado", color: "success" });
+            addToast({ title: "Enlace copiado", color: "success" });
         } catch {
             addToast({
                 title: "No se pudo copiar",
@@ -483,7 +484,7 @@ export default function BookingEnsemblePanel({ booking }: Props) {
                                                 {invite.status === "accepted" && fullMember?.phone ? (
                                                     <Button
                                                         as="a"
-                                                        href={`https://wa.me/${fullMember.phone.replace(/[^0-9]/g, "")}`}
+                                                        href={`https://wa.me/${whatsAppDigits(fullMember.phone)}`}
                                                         target="_blank"
                                                         size="sm"
                                                         variant="flat"

@@ -1,18 +1,19 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useState } from "react";
 import { Accordion, AccordionItem, Button, Input, Select, SelectItem, Textarea, addToast } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import AgreementDictation, { type AgreementData } from "@/components/booking/agreement-dictation";
 import EventDurationField from "@/components/booking/event-duration-field";
 import EventPlaceField, { EMPTY_PLACE, mergePlace, placeReference, type EventPlace } from "@/components/booking/event-place-field";
+import FeeUnknownNote from "@/components/booking/fee-unknown-note";
+import { usePlatformFee } from "@/hooks/use-platform-fee";
 import { apiFetch } from "@/lib/api";
 import { formatCurrency, getEventTypeOptions } from "@/lib/booking-labels";
 import type { BookingLinkOut } from "@/lib/booking-links";
 import { todayPeruIso } from "@/lib/date-utils";
 import { addHoursToTime, hoursBetween } from "@/lib/event-duration";
 import { advanceError, parseSoles, priceError } from "@/lib/money-input";
-import { getPlatformPaymentInstructions } from "@/lib/payments";
 import { SELECT_IN_MODAL } from "@/lib/select-in-modal";
 import { contractorPayableTotal, platformFeeAmount } from "@/lib/platform-fee";
 
@@ -60,19 +61,11 @@ export default function MusicianCreateLinkForm({ onCreated, onClose }: Props) {
     const [errors, setErrors] = useState<Errors>({});
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [createdLink, setCreatedLink] = useState<string | null>(null);
-    const [feePercent, setFeePercent] = useState(2);
+    const { percent: feePercent, failed: feeFailed, retry: retryFee } = usePlatformFee();
 
     const isDirect = paymentMode === "direct";
     const total = parseSoles(price);
     const paid = isDirect ? (parseSoles(advance) ?? 0) : 0;
-
-    useEffect(() => {
-        getPlatformPaymentInstructions()
-            .then((res) => {
-                if (res.platform_fee_percent != null) setFeePercent(res.platform_fee_percent);
-            })
-            .catch(() => {});
-    }, []);
 
     function applyAgreement(data: AgreementData): number {
         let filled = 0;
@@ -213,7 +206,8 @@ export default function MusicianCreateLinkForm({ onCreated, onClose }: Props) {
 
     const field = { labelPlacement: "outside", variant: "bordered", radius: "lg" } as const;
     const soles = <span className="text-sm text-default-500">S/</span>;
-    const quote = { price_agreed: total ?? 0, platform_fee_percent: feePercent };
+    const quote = { price_agreed: total ?? 0, platform_fee_percent: feePercent ?? 0 };
+    const isFeeUnknown = !isDirect && feePercent == null;
     const rows: [string, number][] = isDirect
         ? [
               ["Ya abonado", paid],
@@ -295,7 +289,7 @@ export default function MusicianCreateLinkForm({ onCreated, onClose }: Props) {
 
             {total != null && total > 0 ? (
                 <dl className="flex flex-col gap-2 rounded-2xl border border-default-200 bg-default-50 p-4">
-                    {rows.map(([label, amount], index) => (
+                    {(isFeeUnknown ? rows.slice(0, 1) : rows).map(([label, amount], index) => (
                         <div
                             key={label}
                             className={`flex items-center justify-between gap-3 ${index === rows.length - 1 ? "border-t border-default-200 pt-2 font-bold" : "text-sm"}`}
@@ -304,6 +298,7 @@ export default function MusicianCreateLinkForm({ onCreated, onClose }: Props) {
                             <dd className="whitespace-nowrap tabular-nums">{formatCurrency(amount)}</dd>
                         </div>
                     ))}
+                    {isFeeUnknown ? <FeeUnknownNote failed={feeFailed} onRetry={retryFee} /> : null}
                     <p className="text-sm text-default-500">
                         {isDirect ? "Chivapp no cobra comisión." : "La tarifa de servicio la paga tu cliente e incluye los cargos bancarios."}
                     </p>

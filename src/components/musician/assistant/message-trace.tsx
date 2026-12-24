@@ -14,7 +14,7 @@ const MAX_ANSWER = 2000;
 const MIN_TEXT = 3;
 
 export const KNOWLEDGE_SOURCE_LABELS: Record<string, string> = {
-  contract: "Tu contrata",
+  contract: "Tu contrato",
   policy: "Política de Chivapp",
   profile: "Tu perfil",
   package: "Tus paquetes",

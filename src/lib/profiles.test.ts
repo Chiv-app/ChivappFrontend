@@ -14,7 +14,7 @@ describe("getPostLoginPath", () => {
         expect(getPostLoginPath("musician", false, true)).toBe("/musician/onboarding");
     });
 
-    it("un contratista va directo al inicio (sin onboarding bloqueante); admin va a /admin", () => {
+    it("un cliente va directo al inicio (sin onboarding bloqueante); admin va a /admin", () => {
         expect(getPostLoginPath("contractor", false)).toBe("/");
         expect(getPostLoginPath("contractor", true)).toBe("/");
         expect(getPostLoginPath("admin", false)).toBe("/admin");
@@ -31,7 +31,7 @@ describe("resolveAuthRedirect para músicos sin aprobar", () => {
         expect(resolveAuthRedirect("musician", null, false, true)).toBe("/musician/onboarding");
     });
 
-    it("un contratista entra directo al inicio sin onboarding bloqueante", () => {
+    it("un cliente entra directo al inicio sin onboarding bloqueante", () => {
         expect(resolveAuthRedirect("contractor", null, false)).toBe("/");
         expect(resolveAuthRedirect("contractor", "/", false)).toBe("/");
     });

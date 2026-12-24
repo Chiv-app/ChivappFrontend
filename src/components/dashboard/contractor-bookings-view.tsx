@@ -1,5 +1,6 @@
 "use client";
 
+import LoadFailed from "@/components/ui/load-failed";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -35,6 +36,7 @@ import {
 } from "@/lib/booking-labels";
 import { checkMercadoPagoPaymentStatus } from "@/lib/payments";
 import type { BookingOut } from "@/types/api";
+import { useBookingDetailHistory } from "@/hooks/use-booking-detail-history";
 
 type FilterKey = "all" | "action" | "active" | "completed" | "cancelled";
 
@@ -57,7 +59,13 @@ export default function ContractorBookingsView() {
         initialUrlBookingId,
     );
     const [isMobileSheetOpen, setIsMobileSheetOpen] = useState(false);
+    const { syncUrl, handleSheetOpenChange } = useBookingDetailHistory({
+        pathname,
+        isSheetOpen: isMobileSheetOpen,
+        setIsSheetOpen: setIsMobileSheetOpen,
+    });
     const [loadError, setLoadError] = useState<string | null>(null);
+    const openedLinkRef = useRef<string | null>(null);
     const [linkedBooking, setLinkedBooking] = useState<BookingOut | null>(null);
     const autoOpenedDeepLinkRef = useRef(false);
     // Pago que se sigue al volver de Mercado Pago.
@@ -168,7 +176,7 @@ export default function ContractorBookingsView() {
                     : "No se pudieron cargar las reservas.";
             setLoadError(msg);
             addToast({
-                title: "Error",
+                title: "No se pudieron cargar tus reservas",
                 description: msg,
                 color: "danger",
             });
@@ -185,11 +193,15 @@ export default function ContractorBookingsView() {
     useEffect(() => {
         if (isLoading || loadError || !initialUrlBookingId) return;
         if (bookings.some((b) => b.id === initialUrlBookingId)) return;
+        // Cada enlace se abre una sola vez: volver a su dirección con «atrás» no reabre el detalle.
+        if (openedLinkRef.current === initialUrlBookingId) return;
         let cancelled = false;
         void getBooking(initialUrlBookingId)
             .then((booking) => {
                 if (cancelled) return;
+                openedLinkRef.current = booking.id;
                 setLinkedBooking(booking);
+                setSelectedBookingId(booking.id);
                 if (window.innerWidth < 1024) setIsMobileSheetOpen(true);
             })
             .catch(() => {
@@ -274,12 +286,7 @@ export default function ContractorBookingsView() {
 
     function handleSelectBooking(id: string | null) {
         setSelectedBookingId(id);
-        if (typeof window !== "undefined") {
-            const nextUrl = id
-                ? `${pathname}?id=${encodeURIComponent(id)}`
-                : pathname;
-            window.history.replaceState(null, "", nextUrl);
-        }
+        syncUrl(id);
     }
 
     const activeSelectedBooking = useMemo(() => {
@@ -302,6 +309,15 @@ export default function ContractorBookingsView() {
             <div className="w-full flex flex-col gap-4">
                 <div className="h-14 rounded-2xl bg-content1/60 border border-default-200/70 animate-pulse" />
                 <div className="h-96 rounded-3xl bg-content1/60 border border-default-200/70 animate-pulse" />
+            </div>
+        );
+    }
+
+    if (loadError && bookings.length === 0) {
+        return (
+            <div className="flex w-full flex-col gap-4">
+                <DashboardModuleHeader title="Mis reservas" subNav={CONTRACTOR_AGENDA_SUB_NAV} subNavAriaLabel="Secciones de Mis Eventos" />
+                <LoadFailed title="No se pudieron cargar tus reservas" message={loadError} onRetry={() => void loadBookings()} />
             </div>
         );
     }
@@ -647,7 +663,7 @@ export default function ContractorBookingsView() {
                 <BookingMobileSheet
                     key={activeSelectedBooking.id}
                     isOpen={isMobileSheetOpen}
-                    onOpenChange={setIsMobileSheetOpen}
+                    onOpenChange={handleSheetOpenChange}
                     booking={activeSelectedBooking}
                     role="contractor"
                     urgent={needsAttention(activeSelectedBooking, "contractor")}
@@ -657,7 +673,7 @@ export default function ContractorBookingsView() {
                         activeSelectedBooking.status,
                     )}
                     onCancel={() => {
-                        setIsMobileSheetOpen(false);
+                        handleSheetOpenChange(false);
                         setCancelTargetId(activeSelectedBooking.id);
                     }}
                     onBookingUpdated={applyUpdate}

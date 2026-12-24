@@ -60,7 +60,7 @@ export default async function GenreCityPage({ params }: Props) {
                     Contratar {genreInSentence} en {cityName}
                 </h1>
                 <p className="text-sm sm:text-base text-default-600 mt-1">
-                    Artistas en {cityName} con tarifas transparentes y pago protegido.
+                    Músicos en {cityName} con tarifas transparentes y pago protegido.
                 </p>
             </header>
             <MusiciansBrowseView

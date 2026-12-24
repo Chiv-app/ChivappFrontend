@@ -6,6 +6,7 @@ import {
     serializeJsonLd,
 } from "@/lib/seo";
 import type { MusicianCard } from "@/types/ui/musician";
+import { formatRate } from "@/lib/booking-labels";
 
 type Props = {
     genreName: string;
@@ -21,7 +22,7 @@ type Props = {
 type Faq = { question: string; answer: string };
 
 function formatPrice(value: number): string {
-    return `S/ ${Math.round(value).toLocaleString("es-PE")}`;
+    return formatRate(Math.round(value));
 }
 
 /**
@@ -51,8 +52,8 @@ export default function SeoLandingContent({
         count === 0
             ? null
             : count >= searchLimit
-              ? `${searchLimit} o más artistas`
-              : `${count} ${count === 1 ? "artista" : "artistas"}`;
+              ? `${searchLimit} o más músicos`
+              : `${count} ${count === 1 ? "músico" : "músicos"}`;
 
     const intro = countText
         ? `En ${SITE_NAME} encuentras ${countText} de ${genreLower} ${place}${
@@ -64,13 +65,13 @@ export default function SeoLandingContent({
         {
             question: `¿Cuánto cuesta contratar ${genreLower} ${place}?`,
             answer: minPrice
-                ? `La tarifa depende del artista, la duración y el lugar del evento. En ${SITE_NAME} hay opciones desde ${formatPrice(minPrice)}. Cada perfil muestra su tarifa y puedes pedir una cotización para tu fecha.`
-                : `La tarifa depende del artista, la duración y el lugar del evento. Cada perfil en ${SITE_NAME} muestra su tarifa y puedes pedir una cotización para tu fecha.`,
+                ? `La tarifa depende del músico, la duración y el lugar del evento. En ${SITE_NAME} hay opciones desde ${formatPrice(minPrice)}. Cada perfil muestra su tarifa y puedes pedir una cotización para tu fecha.`
+                : `La tarifa depende del músico, la duración y el lugar del evento. Cada perfil en ${SITE_NAME} muestra su tarifa y puedes pedir una cotización para tu fecha.`,
         },
         {
             question: `¿Cómo reservo ${genreLower} ${place}?`,
             answer:
-                "Elige un artista, pide tu cotización indicando fecha, lugar y tipo de evento, revisa el precio que te propone, firma el contrato digital y paga con Mercado Pago.",
+                "Elige un músico, pide tu cotización indicando fecha, lugar y tipo de evento, revisa el precio que te propone, firma el contrato digital y paga con Mercado Pago.",
         },
         {
             question: "¿Mi pago está protegido?",
@@ -135,7 +136,7 @@ export default function SeoLandingContent({
                 <ol className="list-decimal pl-5 flex flex-col gap-2">
                     <li>Compara perfiles, videos, repertorio y reseñas.</li>
                     <li>
-                        Pide tu cotización con la fecha, el lugar y el tipo de evento; el artista
+                        Pide tu cotización con la fecha, el lugar y el tipo de evento; el músico
                         responde con su precio.
                     </li>
                     <li>

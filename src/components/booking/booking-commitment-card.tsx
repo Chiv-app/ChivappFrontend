@@ -7,6 +7,7 @@ import type { BookingOut } from "@/types/api";
 import { Icon } from "@iconify/react";
 import { BOOKING_STATUS_LABELS, formatBookingDate } from "@/lib/booking-labels";
 import { Button, Card, CardBody, Chip } from "@heroui/react";
+import { formatClock } from "@/lib/event-duration";
 
 function formatDuration(start: string, end: string | null) {
     if (!end) return null;
@@ -99,7 +100,7 @@ export default function BookingCommitmentCard({
                             </p>
                             <p className="text-sm text-default-400 mt-1 flex items-center gap-1.5">
                                 <span className="text-foreground dark:text-white font-medium">
-                                    {booking.start_time.slice(0, 5)} hrs
+                                    {formatClock(booking.start_time)}
                                 </span>
                                 {durationText ? (
                                     <>

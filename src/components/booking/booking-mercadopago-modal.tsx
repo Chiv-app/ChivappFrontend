@@ -260,7 +260,7 @@ export default function BookingMercadoPagoModal({
                     onSuccessRef.current();
                     onCloseRef.current();
                 } else if (
-                    Boolean(statusRes.payment_id) &&
+                    (Boolean(statusRes.payment_id) || statusRes.status_detail === "reconciliation_required") &&
                     ((statusRes.status && PENDING_MP_STATUSES.has(statusRes.status)) ||
                         (statusRes.status_detail && PENDING_MP_STATUSES.has(statusRes.status_detail)))
                 ) {

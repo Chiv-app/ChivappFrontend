@@ -513,9 +513,9 @@ export default function BookingConfirmedWorkspace({
                             : gracePeriodExpired || isCompleted
                               ? "Cobro desbloqueado tras 24 h (puedes dejar tu reseña)"
                               : !hasReview && !hasMusicianRecommendation
-                                ? "Faltan las reseñas del contratista y del músico (o 24 h post-show)"
+                                ? "Faltan las reseñas del cliente y del músico (o 24 h post-show)"
                                 : !hasReview
-                                  ? "Falta la reseña final del contratista (o 24 h post-show)"
+                                  ? "Falta la reseña final del cliente (o 24 h post-show)"
                                   : "Falta la recomendación del músico (o 24 h post-show)"
                     }
                     done={reviewGateDone}

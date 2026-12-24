@@ -57,7 +57,7 @@ export default function ContractorVerifiedPreview({
 
             <section className="rounded-4xl border border-default-200/70 bg-content1 shadow-soft overflow-hidden">
                 <div className="bg-gradient-to-br from-secondary/10 via-transparent to-transparent px-6 py-6 border-b border-default-200">
-                    <p className="text-sm text-default-500">Contratista</p>
+                    <p className="text-sm text-default-500">Cliente</p>
                     <h2 className="text-2xl font-bold text-foreground mt-1">
                         {fullname || "Sin nombre"}
                     </h2>

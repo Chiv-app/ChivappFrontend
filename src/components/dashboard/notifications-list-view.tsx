@@ -52,7 +52,7 @@ export default function NotificationsListView() {
             });
         } catch (error) {
             addToast({
-                title: "Error",
+                title: "No se pudo marcar como leída",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -67,7 +67,7 @@ export default function NotificationsListView() {
             await markRead(id);
         } catch (error) {
             addToast({
-                title: "Error",
+                title: "No se pudo marcar como leída",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -90,7 +90,7 @@ export default function NotificationsListView() {
             }
         } catch (error) {
             addToast({
-                title: "Error",
+                title: "No se pudo marcar como leída",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });

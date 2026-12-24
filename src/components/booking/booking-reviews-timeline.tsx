@@ -298,7 +298,7 @@ export default function BookingReviewsTimeline({
                     <p className="text-sm text-default-500">
                         {role === "contractor"
                             ? "Aún no hay reacciones. La reseña final se pedirá al finalizar."
-                            : "Todavía no hay reseñas del contratista."}
+                            : "Todavía no hay reseñas del cliente."}
                     </p>
                 </div>
             ) : (

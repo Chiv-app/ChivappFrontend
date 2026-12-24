@@ -356,7 +356,7 @@ describe("cliente del asistente IA frente al contrato del servidor", () => {
     });
 
     it("el 422 del servidor llega como error con su mensaje en español", async () => {
-        const detail = "El pago y la cancelación los define tu contrata; el asistente ya responde desde ahí.";
+        const detail = "El pago y la cancelación los define tu contrato; el asistente ya responde desde ahí.";
         apiFetch.mockRejectedValueOnce(Object.assign(new Error(detail), { status: 422 }));
 
         await expect(createAssistantKnowledge({ question: "¿Piden anticipo?", answer: "Sí, la mitad." })).rejects.toThrow(

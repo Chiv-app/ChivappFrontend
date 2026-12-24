@@ -108,7 +108,7 @@ describe("detalle de la reserva", () => {
             "href",
             "mailto:soporte@chiv.app",
         );
-        expect(screen.getByText("Pendiente de pago al artista")).toBeInTheDocument();
+        expect(screen.getByText("Pendiente de pago al músico")).toBeInTheDocument();
     });
 
     it("músico con el show terminado: una sola acción para cerrar", () => {

@@ -403,7 +403,7 @@ export default function AssistantHomeTab({
                 title="Cómo atiende"
                 detail={
                   testsItem?.detail ||
-                  "Envía cotización, fotos y link de pago protegido de Chivapp."
+                  "Envía cotización, fotos y enlace de pago protegido de Chivapp."
                 }
                 status={statusOf(testsItem)}
                 pendingLabel="Sin probar"

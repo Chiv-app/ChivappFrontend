@@ -25,7 +25,7 @@ export default function FirstBookingPromoBanner({ savedAmount, compact = false }
             </span>
             <div className="min-w-0 flex-1 space-y-0.5">
                 <p className="text-sm font-bold text-foreground leading-snug">
-                    ¡Regalo de bienvenida! 0% de comisión en tu 1ra contrata
+                    ¡Regalo de bienvenida! 0 % de comisión en tu 1.ª reserva
                 </p>
                 <p className="text-xs sm:text-sm text-default-600 leading-relaxed">
                     Pagas únicamente la tarifa del músico

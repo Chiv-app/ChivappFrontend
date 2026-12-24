@@ -10,6 +10,7 @@ import {
     unlinkOAuthAccount,
     type OAuthAccountsOut,
 } from "@/lib/auth";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const PROVIDER_META = {
     google: { label: "Google", icon: "logos:google-icon" },
@@ -47,6 +48,7 @@ export default function ConnectedAccountsCard() {
     const searchParams = useSearchParams();
     const [data, setData] = useState<OAuthAccountsOut | null>(null);
     const [loading, setLoading] = useState(true);
+    const { confirm, confirmDialog } = useConfirm();
     const [busy, setBusy] = useState<string | null>(null);
 
     const refresh = useCallback(async () => {
@@ -54,7 +56,7 @@ export default function ConnectedAccountsCard() {
             setData(await getOAuthAccounts());
         } catch (error) {
             addToast({
-                title: "Error",
+                title: "No se cargaron tus cuentas conectadas",
                 description:
                     error instanceof Error
                         ? error.message
@@ -104,6 +106,13 @@ export default function ConnectedAccountsCard() {
     }, [searchParams, pathname, router, refresh]);
 
     async function handleUnlink(provider: SocialProvider) {
+        const label = PROVIDER_META[provider].label;
+        const accepted = await confirm({
+            title: `¿Desvincular ${label}?`,
+            description: `Ya no podrás entrar a Chivapp con ${label}. Tendrás que usar tu correo y contraseña.`,
+            confirmLabel: "Desvincular",
+        });
+        if (!accepted) return;
         setBusy(provider);
         try {
             await unlinkOAuthAccount(provider);
@@ -201,6 +210,7 @@ export default function ConnectedAccountsCard() {
                         );
                     })
                 )}
+                {confirmDialog}
             </CardBody>
         </Card>
     );

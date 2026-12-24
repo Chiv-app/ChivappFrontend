@@ -1,5 +1,7 @@
 "use client";
 
+import { formatRate } from "@/lib/booking-labels";
+import { formatClock } from "@/lib/event-duration";
 import type { ReactNode } from "react";
 import { Button, Input, Switch } from "@heroui/react";
 import { Icon } from "@iconify/react";
@@ -259,7 +261,7 @@ export default function PricingSection({
           night || special
             ? [
                 night
-                  ? `S/ ${night} desde las ${draft.night_surcharge_start_hour || "23"}:00`
+                  ? `${formatRate(night)} desde las ${formatClock(`${draft.night_surcharge_start_hour || "23"}:00`)}`
                   : null,
                 special ? `${special} % en fechas especiales` : null,
               ]
@@ -291,7 +293,7 @@ export default function PricingSection({
           discount
             ? `Hasta ${[
                 Number(draft.max_discount_amount)
-                  ? `S/ ${draft.max_discount_amount}`
+                  ? formatRate(draft.max_discount_amount)
                   : null,
                 Number(draft.max_discount_percent)
                   ? `${draft.max_discount_percent} %`

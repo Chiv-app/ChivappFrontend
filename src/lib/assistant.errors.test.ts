@@ -9,7 +9,7 @@ afterEach(() => {
 
 describe("errores del conocimiento del asistente (red simulada)", () => {
     it("un 422 con `detail` en español llega como ApiError con ese mensaje", async () => {
-        const detail = "El pago y la cancelación los define tu contrata; el asistente ya responde desde ahí.";
+        const detail = "El pago y la cancelación los define tu contrato; el asistente ya responde desde ahí.";
         vi.stubGlobal(
             "fetch",
             vi.fn().mockResolvedValue(

@@ -207,7 +207,7 @@ export default function ContractorBookingAccessPage({ params }: Props) {
                             </p>
                         ) : null}
                         <p className="text-xs text-default-600 leading-relaxed">
-                            Para proteger tus datos y permitirte revisar el contrato, completar los detalles pendientes o confirmar la reserva, inicia sesión o crea tu cuenta de contratista en segundos.
+                            Para proteger tus datos y permitirte revisar el contrato, completar los detalles pendientes o confirmar la reserva, inicia sesión o crea tu cuenta de cliente en segundos.
                         </p>
                     </div>
 
@@ -240,7 +240,7 @@ export default function ContractorBookingAccessPage({ params }: Props) {
                                 <Icon icon="material-symbols:person-add-outline" width={20} />
                             }
                         >
-                            Crear cuenta de contratista gratis
+                            Crear cuenta de cliente gratis
                         </Button>
                     </div>
 

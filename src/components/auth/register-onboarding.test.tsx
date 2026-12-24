@@ -105,4 +105,29 @@ describe("RegisterOnboarding", () => {
             );
         });
     });
+
+    it("asks for the emailed code when the address already has guest bookings", async () => {
+        const { ApiError } = await import("@/lib/api");
+        mockSearchParams = new URLSearchParams("role=contractor&email=ana@example.com");
+        mockRegister
+            .mockRejectedValueOnce(
+                new ApiError("/auth/register", 409, "Escribe el código que te enviamos", undefined, "email_code_required"),
+            )
+            .mockResolvedValueOnce({ role: "contractor", is_verified: false, is_ensemble_member: false });
+        const user = userEvent.setup();
+        render(<RegisterOnboarding />);
+
+        await user.type(screen.getByPlaceholderText("Mínimo 8 caracteres"), "Chivapp2026!");
+        await user.type(screen.getByPlaceholderText("Repite tu contraseña"), "Chivapp2026!");
+        await user.click(screen.getByRole("checkbox"));
+        await user.click(screen.getByRole("button", { name: /crear cuenta y continuar/i }));
+
+        await user.type(await screen.findByPlaceholderText("6 dígitos"), "123456");
+        await user.click(screen.getByRole("button", { name: /crear cuenta y continuar/i }));
+        await waitFor(() =>
+            expect(mockRegister).toHaveBeenLastCalledWith(
+                expect.objectContaining({ email: "ana@example.com", otp: "123456" }),
+            ),
+        );
+    });
 });

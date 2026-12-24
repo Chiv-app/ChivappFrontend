@@ -165,9 +165,11 @@ function SetPasswordForm() {
                     </Chip>
                     <h1 className="text-xl font-bold">No pudimos abrir la invitación</h1>
                     <p className="text-sm text-default-600">{previewError}</p>
-                    <p className="text-sm text-default-500">
-                        Pide al líder de tu agrupación que reenvíe el enlace.
-                    </p>
+                    {/l[ií]der/i.test(previewError) ? null : (
+                        <p className="text-sm text-default-500">
+                            Pide al líder de tu agrupación que reenvíe el enlace.
+                        </p>
+                    )}
                 </CardBody>
             </Card>
         );

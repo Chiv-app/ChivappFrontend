@@ -5,6 +5,7 @@ import { Button, Card, CardBody, CardHeader, Chip, addToast } from "@heroui/reac
 import { Icon } from "@iconify/react";
 import { apiFetch } from "@/lib/api";
 import { useAuth } from "@/contexts/auth-context";
+import { useConfirm } from "@/hooks/use-confirm";
 
 export function isSafeGoogleOAuthUrl(url: string): boolean {
     try {
@@ -21,6 +22,7 @@ export function isSafeGoogleOAuthUrl(url: string): boolean {
 export default function CalendarConnectionCard() {
     const { user, refresh } = useAuth();
     const [loading, setLoading] = useState(false);
+    const { confirm, confirmDialog } = useConfirm();
     const [disconnecting, setDisconnecting] = useState(false);
 
     const isConnected = user?.has_connected_calendar;
@@ -45,6 +47,12 @@ export default function CalendarConnectionCard() {
     }
 
     async function handleDisconnect() {
+        const accepted = await confirm({
+            title: "¿Desvincular Google Calendar?",
+            description: "Tus próximas reservas ya no se agregarán a tu calendario ni se enviarán a tus integrantes.",
+            confirmLabel: "Desvincular",
+        });
+        if (!accepted) return;
         setDisconnecting(true);
         try {
             await apiFetch('/calendar-auth/disconnect', { method: "DELETE" });
@@ -114,6 +122,7 @@ export default function CalendarConnectionCard() {
                         </Button>
                     )}
                 </div>
+                {confirmDialog}
             </CardBody>
         </Card>
     );

@@ -146,7 +146,7 @@ export default function BookingEditCommitmentModal({
             addToast({
                 title: isMusician ? "Compromiso actualizado" : "Cambio enviado",
                 description: isMusician
-                    ? "Se notificó al contratista. No requiere validación."
+                    ? "Se notificó al cliente. No requiere validación."
                     : "El músico debe aceptar o rechazar. No se vuelve a firmar.",
                 color: "success",
             });
@@ -187,7 +187,7 @@ export default function BookingEditCommitmentModal({
                             </span>
                             <span className="text-sm font-normal text-default-500">
                                 {isMusician
-                                    ? "Los cambios se aplican de inmediato y se notifican al contratista."
+                                    ? "Los cambios se aplican de inmediato y se notifican al cliente."
                                     : "Tus cambios quedarán pendientes de validación del músico."}
                             </span>
                         </ModalHeader>
@@ -198,7 +198,7 @@ export default function BookingEditCommitmentModal({
                                 className="flex flex-col gap-4"
                             >
                                 <Input
-                                    label="Dirección exacta o link de Maps"
+                                    label="Dirección exacta o enlace de Maps"
                                     labelPlacement="outside"
                                     value={address}
                                     onPaste={(e) => {
@@ -312,7 +312,7 @@ export default function BookingEditCommitmentModal({
                                     minRows={2}
                                     description={
                                         isMusician
-                                            ? "Información adicional para el contratista."
+                                            ? "Información adicional para el cliente."
                                             : "Mensaje que verá el músico al revisar tu solicitud de cambio."
                                     }
                                 />

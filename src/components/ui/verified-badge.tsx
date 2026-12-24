@@ -39,7 +39,7 @@ export default function VerifiedBadge({
                     e.stopPropagation();
                     onOpen();
                 }}
-                aria-label="Artista verificado. ¿Qué significa verificado?"
+                aria-label="Músico verificado. ¿Qué significa verificado?"
                 title="¿Qué significa verificado?"
                 className="inline-flex items-center rounded-full cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
             >
@@ -80,7 +80,7 @@ export default function VerifiedBadge({
                                     className="text-success"
                                     aria-hidden="true"
                                 />
-                                <span>¿Qué significa artista verificado?</span>
+                                <span>¿Qué significa músico verificado?</span>
                             </ModalHeader>
                             <ModalBody className="text-sm text-default-600 space-y-3">
                                 <p>

@@ -3,7 +3,8 @@
  * sin API de pago de Meta, usando enlaces directos con mensaje prellenado.
  */
 
-function normalizePhone(phone?: string | null): string {
+/** Número listo para `wa.me`: a los celulares peruanos guardados sin código se les pone el 51. */
+export function whatsAppDigits(phone?: string | null): string {
     if (!phone) return "";
     const digits = phone.replace(/\D+/g, "");
     if (!digits) return "";
@@ -14,7 +15,7 @@ function normalizePhone(phone?: string | null): string {
 }
 
 export function buildWhatsAppShareUrl(message: string, phone?: string | null): string {
-    const cleanPhone = normalizePhone(phone);
+    const cleanPhone = whatsAppDigits(phone);
     const encoded = encodeURIComponent(message.trim());
     if (cleanPhone) {
         return `https://wa.me/${cleanPhone}?text=${encoded}`;

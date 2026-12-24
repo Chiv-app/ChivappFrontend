@@ -48,7 +48,9 @@ export default function BookingDateProposalCard({ booking, role, onUpdated }: Pr
                         ? result.reason
                         : result.google_busy
                           ? "Ojo: en tu Google Calendar tienes algo a esa hora."
-                          : null,
+                          : result.outside_hours
+                            ? "Ojo: está fuera de tu horario publicado."
+                            : null,
                 );
             })
             .catch(() => {});
@@ -62,7 +64,7 @@ export default function BookingDateProposalCard({ booking, role, onUpdated }: Pr
     const before = `${formatShortDate(booking.event_date)}, ${formatTimeRange(booking.start_time, booking.end_time)}`;
     const after = `${formatShortDate(date)}, ${formatTimeRange(start, end)}`;
     const note = refundReferenceNote(booking, role);
-    const other = role === "musician" ? "al cliente" : "al artista";
+    const other = role === "musician" ? "al cliente" : "al músico";
 
     const dialogs: Record<Action, { title: string; description: string; confirm: string; color: "primary" | "danger"; done: string }> = {
         accept: {

@@ -1,5 +1,6 @@
 "use client";
 
+import LoadFailed from "@/components/ui/load-failed";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -181,7 +182,7 @@ function getDebtStateMeta(item: MusicianDebtItem): {
             };
         case "disputed":
             return {
-                label: "En disputa",
+                label: "En reclamo",
                 color: "danger",
                 badgeClass: "bg-danger/15 text-danger-text border-danger/30",
             };
@@ -284,7 +285,7 @@ function getTransactionStatusMeta(status: string): {
                 shortLabel: "Reembolsado",
                 detailLabel: "Reembolsado al cliente",
                 explanation:
-                    "Transacción devuelta al contratista según la liquidación o cancelación.",
+                    "Transacción devuelta al cliente según la liquidación o cancelación.",
                 color: "danger",
                 badgeClass: "bg-danger/15 text-danger-text border-danger/30",
                 icon: "material-symbols:undo",
@@ -388,7 +389,6 @@ export default function MusicianEarningsView() {
                             description: msg,
                             color: "danger",
                         });
-                        setSummary(emptySummary());
                     }),
             );
         }
@@ -411,7 +411,6 @@ export default function MusicianEarningsView() {
                             description: msg,
                             color: "danger",
                         });
-                        setMemberIncome(emptyMemberIncome());
                     }),
             );
         }
@@ -702,6 +701,15 @@ export default function MusicianEarningsView() {
         );
     }
 
+    if (loadError) {
+        return (
+            <div className="flex w-full flex-col gap-4">
+                <DashboardModuleHeader title="Ingresos" subNav={FINANZAS_SUB_NAV} subNavAriaLabel="Secciones de Finanzas" />
+                <LoadFailed title="No se pudieron cargar tus ingresos" message={loadError} onRetry={() => setReloadTick((n) => n + 1)} />
+            </div>
+        );
+    }
+
     const showPlatform = isVerified;
     const showMember = isEnsembleMember;
 
@@ -771,7 +779,7 @@ export default function MusicianEarningsView() {
         },
         {
             key: "disputed",
-            label: "En disputa",
+            label: "En reclamo",
             badgeText: formatCurrency(summary.total_disputed ?? 0),
             dotClass: "bg-danger",
             activeClass:
@@ -930,27 +938,7 @@ export default function MusicianEarningsView() {
                 }
             />
 
-            {loadError ? (
-                <div className="rounded-2xl border border-danger/30 bg-danger/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                        <p className="text-sm font-semibold text-danger">
-                            Error al cargar tus ingresos
-                        </p>
-                        <p className="text-xs text-default-600">{loadError}</p>
-                    </div>
-                    <Button
-                        size="sm"
-                        color="danger"
-                        variant="flat"
-                        onPress={() => setReloadTick((n) => n + 1)}
-                    >
-                        Reintentar
-                    </Button>
-                </div>
-            ) : null}
-
             {showPlatform &&
-            !loadError &&
             payoutDestination == null &&
             (summary.total_app_debt ?? 0) > 0 ? (
                 <div className="flex items-start gap-3 rounded-2xl border border-warning/40 bg-warning/10 p-4">
@@ -2240,7 +2228,7 @@ function DebtFinancialDetailContent({
                         }
                     >
                         {item.debt_state === "disputed"
-                            ? "Ver queja / descargo"
+                            ? "Ver reclamo / descargo"
                             : isClosedBooking
                               ? "Ver expediente y contrato"
                               : "Gestionar presentación"}
@@ -2334,7 +2322,7 @@ function PaymentFinancialDetailContent({
                     value={formatDateTime(item.retained_at)}
                 />
                 <DetailField
-                    label="Transferido al artista"
+                    label="Transferido al músico"
                     value={formatDateTime(item.released_at)}
                 />
                 <DetailField label="ID de transacción" value={item.payment_id} />

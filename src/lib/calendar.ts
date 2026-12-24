@@ -1,4 +1,5 @@
 import { apiFetch } from "@/lib/api";
+import { formatClock } from "@/lib/event-duration";
 
 export type CalendarEvent = {
     id: string;
@@ -150,7 +151,7 @@ export function eventsOnDay<T extends { start: string; end: string }>(events: T[
 
 export function formatTime(iso: string): string {
     const d = new Date(iso);
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    return formatClock(`${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`);
 }
 
 export function formatRange(event: { start: string; end: string }): string {

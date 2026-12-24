@@ -18,10 +18,10 @@ export default function ContractorDashboardPage() {
         user?.is_verified ?? false,
     );
     const { notifications, unreadCount } = useNotifications();
-    const [activeBookings, setActiveBookings] = useState(0);
-    const [pendingOperations, setPendingOperations] = useState(0);
-    const [netOut, setNetOut] = useState(0);
-    const [retainedExpenses, setRetainedExpenses] = useState(0);
+    const [activeBookings, setActiveBookings] = useState<number | null>(null);
+    const [pendingOperations, setPendingOperations] = useState<number | null>(null);
+    const [netOut, setNetOut] = useState<number | null>(null);
+    const [retainedExpenses, setRetainedExpenses] = useState<number | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
 
     const loadDashboard = useCallback(async () => {

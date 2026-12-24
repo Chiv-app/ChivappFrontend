@@ -37,7 +37,7 @@ describe("validateContractorStep", () => {
         expect(validateContractorStep("donde", { ...emptyContractorData(), city: "Lima", address: "Jr. Cusco 120" })).toBeNull();
     });
 
-    it("el documento es opcional para contratistas", () => {
+    it("el documento es opcional para clientes", () => {
         expect(validateContractorStep("documento", emptyContractorData())).toBeNull();
         expect(validateContractorStep("documento", complete())).toBeNull();
     });

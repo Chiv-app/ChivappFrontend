@@ -88,16 +88,15 @@ export default function CookieConsentBanner() {
             aria-label="Preferencias de cookies"
             className="fixed inset-x-0 bottom-0 z-[60] border-t border-default-200/70 bg-content1/95 backdrop-blur-md shadow-elevated"
         >
-            <div className="container mx-auto px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-start gap-2 text-sm text-foreground max-w-3xl">
+            <div className="container mx-auto px-4 pt-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom,0px))] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div className="flex items-start gap-2 text-xs sm:text-sm text-foreground max-w-3xl">
                     <Icon
                         icon="material-symbols:cookie-outline"
                         className="text-lg text-primary-text shrink-0 mt-0.5"
                     />
                     <p>
-                        Usamos una cookie esencial para mantener tu sesión iniciada y, si
-                        aceptas, cookies de analítica (Google Analytics y Microsoft Clarity)
-                        para mejorar el servicio.{" "}
+                        Usamos una cookie para tu sesión y, si aceptas, otras de analítica
+                        (Google Analytics y Microsoft Clarity).{" "}
                         <Link
                             href="/legal/privacidad#cookies"
                             className="underline underline-offset-2 hover:text-primary-text"
@@ -106,7 +105,7 @@ export default function CookieConsentBanner() {
                         </Link>
                     </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2 max-w-full min-w-0">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 shrink-0">
                     <Button
                         size="md"
                         variant="bordered"

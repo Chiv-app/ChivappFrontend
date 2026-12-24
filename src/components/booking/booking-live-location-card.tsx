@@ -12,10 +12,8 @@ import {
     requestLiveLocation,
     shareLiveLocation,
     stopLiveLocation,
-    stopLiveLocationBeacon,
-    updateLiveLocation,
-    watchDevicePosition,
 } from "@/lib/booking-location";
+import { endSharing, startSharing, subscribeSharingSession } from "@/lib/live-sharing";
 import { searchPlaces } from "@/lib/geocoding";
 import type {
     LiveLocationParticipantOut,
@@ -53,7 +51,7 @@ const PARTICIPANT_COLORS = [
 function roleLabel(role: string): string {
     if (role === "leader") return "Líder";
     if (role === "member") return "Integrante";
-    if (role === "contractor") return "Contratista";
+    if (role === "contractor") return "Cliente";
     return role;
 }
 
@@ -74,12 +72,10 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
         durationMinutes: number;
     } | null>(null);
     const lastEtaKeyRef = useRef<string | null>(null);
-    const sharingRef = useRef(false);
 
     const loadSession = useCallback(async () => {
         const data = await getLiveLocation(bookingId);
         setSession(data);
-        sharingRef.current = data.me.sharing;
         return data;
     }, [bookingId]);
 
@@ -127,52 +123,20 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
         return () => window.clearInterval(id);
     }, [sharingCount, loadSession]);
 
-    // Heartbeat GPS mientras yo comparto (mantiene viva la sesión).
+    // El GPS se lee fuera de esta tarjeta para que cerrar el mapa no corte la ubicación.
+    const isSharing = session?.me.sharing;
     useEffect(() => {
-        if (!session?.me.sharing) return;
-        let lastSentAt = 0;
-        const stopWatch = watchDevicePosition(
-            (coords) => {
-                const now = Date.now();
-                if (now - lastSentAt < 10000) return;
-                lastSentAt = now;
-                void updateLiveLocation(bookingId, coords)
-                    .then((data) => {
-                        setSession(data);
-                        sharingRef.current = data.me.sharing;
-                    })
-                    .catch(() => undefined);
-            },
-            () => undefined,
-        );
-        return () => stopWatch();
-    }, [session?.me.sharing, bookingId]);
+        if (isSharing === true) startSharing(bookingId);
+        else if (isSharing === false) endSharing(bookingId);
+    }, [isSharing, bookingId]);
 
-    // Al cerrar pestaña/app: detener compartir (hay que volver a solicitar).
-    useEffect(() => {
-        function handleUnload() {
-            if (!sharingRef.current) return;
-            stopLiveLocationBeacon(bookingId);
-            sharingRef.current = false;
-        }
-        function handleVisibility() {
-            if (document.visibilityState === "hidden" && sharingRef.current) {
-                // Soft reset on long background; beacon on pagehide is stronger.
-            }
-        }
-        window.addEventListener("pagehide", handleUnload);
-        window.addEventListener("beforeunload", handleUnload);
-        document.addEventListener("visibilitychange", handleVisibility);
-        return () => {
-            window.removeEventListener("pagehide", handleUnload);
-            window.removeEventListener("beforeunload", handleUnload);
-            document.removeEventListener("visibilitychange", handleVisibility);
-            if (sharingRef.current) {
-                stopLiveLocationBeacon(bookingId);
-                sharingRef.current = false;
-            }
-        };
-    }, [bookingId]);
+    useEffect(
+        () =>
+            subscribeSharingSession((updated) => {
+                if (updated.booking_id === bookingId) setSession(updated);
+            }),
+        [bookingId],
+    );
 
     const [fallbackEventCoords, setFallbackEventCoords] = useState<{
         query: string;
@@ -265,11 +229,10 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
                 const coords = await readDevicePosition();
                 const data = await shareLiveLocation(bookingId, coords);
                 setSession(data);
-                sharingRef.current = data.me.sharing;
                 addToast({
                     title: "Ubicación compartida",
                     description:
-                        "Tu posición aparece en el mapa. Si cierras la app, deberás compartir de nuevo.",
+                        "Puedes seguir usando Chivapp. Se detiene cuando tú quieras o al cerrar la página.",
                     color: "success",
                 });
             } catch (error) {
@@ -310,7 +273,6 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
             try {
                 const data = await stopLiveLocation(bookingId);
                 setSession(data);
-                sharingRef.current = false;
                 addToast({
                     title: "Dejaste de compartir",
                     description: "Tu ubicación ya no es visible en el mapa.",
@@ -338,7 +300,6 @@ export default function BookingLiveLocationCard({ bookingId }: Props) {
                     data = await getLiveLocation(bookingId);
                 }
                 setSession(data);
-                sharingRef.current = data.me.sharing;
                 addToast({
                     title: "Ubicaciones actualizadas",
                     description: `${data.sharing_count} participante(s) compartiendo.`,

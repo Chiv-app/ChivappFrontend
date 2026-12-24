@@ -11,17 +11,17 @@ function buildFaqs(cancelAnswer: string) {
         {
             key: "pago",
             question: "¿Cómo funciona el pago protegido?",
-            answer: "Al reservar, tu pago se guarda en una cuenta segura. El artista solo recibe el dinero una vez que el evento ha finalizado satisfactoriamente. Si el artista no se presenta, se te devuelve el 100% de la tarifa del músico.",
+            answer: "Al reservar, tu pago se guarda en una cuenta segura. El músico solo recibe el dinero una vez que el evento ha finalizado satisfactoriamente. Si el músico no se presenta, se te devuelve el 100% de la tarifa del músico.",
         },
         {
             key: "respuesta",
             question: "¿Qué pasa si el músico no responde a mi solicitud?",
-            answer: "Si un artista tarda en responder, no pierdes nada: puedes pedir cotización a otros artistas desde el listado. Con la opción de cotización múltiple puedes pedir cotización a varios artistas a la vez y comparar sus respuestas sin compromiso.",
+            answer: "Si un músico tarda en responder, no pierdes nada: puedes pedir cotización a otros músicos desde el listado. Con la opción de cotización múltiple puedes pedir cotización a varios músicos a la vez y comparar sus respuestas sin compromiso.",
         },
         {
             key: "comision",
             question: "¿Cuánto cobra la plataforma y qué incluye el total?",
-            answer: "El músico recibe el 100% de su tarifa acordada (0% de comisión para el artista). Antes de pagar verás el desglose completo: tarifa del músico, comisión de servicio de Chivapp y cargo de pasarela de Mercado Pago.",
+            answer: "El músico recibe el 100% de su tarifa acordada (0% de comisión para el músico). Antes de pagar verás el desglose completo: tarifa del músico, comisión de servicio de Chivapp y cargo de pasarela de Mercado Pago.",
         },
         {
             key: "metodos-pago",
@@ -36,7 +36,7 @@ function buildFaqs(cancelAnswer: string) {
         {
             key: "cotizar",
             question: "¿Cómo cotizo sin compromiso?",
-            answer: "Navega por la lista de artistas y presiona 'Pedir cotización' en el que te guste. Si quieres comparar precios, usa 'Cotización múltiple' en el listado: eliges hasta 5 artistas, ingresas los detalles de tu evento una sola vez y cada uno te envía su cotización. Es totalmente gratis.",
+            answer: "Navega por la lista de músicos y presiona 'Pedir cotización' en el que te guste. Si quieres comparar precios, usa 'Cotización múltiple' en el listado: eliges hasta 5 músicos, ingresas los detalles de tu evento una sola vez y cada uno te envía su cotización. Es totalmente gratis.",
         },
         {
             key: "verificado",
@@ -92,7 +92,7 @@ export default function FaqSection() {
                         Preguntas frecuentes
                     </h2>
                     <p className="text-default-500 text-lg text-pretty">
-                        Lo que más preguntan contratistas y músicos antes de empezar.
+                        Lo que más preguntan clientes y músicos antes de empezar.
                     </p>
                 </motion.div>
 

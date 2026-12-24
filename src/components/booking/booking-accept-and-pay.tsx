@@ -68,6 +68,7 @@ export default function BookingAcceptAndPay({
     const policy = useCancellationPolicy();
     const [contract, setContract] = useState<ContractOut | null>(null);
     const [isLoadingContract, setIsLoadingContract] = useState(true);
+    const [contractFailed, setContractFailed] = useState(false);
     const [termsAccepted, setTermsAccepted] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isPaymentPending, setIsPaymentPending] = useState(false);
@@ -93,12 +94,19 @@ export default function BookingAcceptAndPay({
         return loaded;
     }, [booking.id]);
 
+    const showContract = useCallback(
+        () =>
+            Promise.resolve()
+                .then(loadContract)
+                .then(() => setContractFailed(false))
+                .catch(() => setContractFailed(true))
+                .finally(() => setIsLoadingContract(false)),
+        [loadContract],
+    );
+
     useEffect(() => {
-        void Promise.resolve()
-            .then(loadContract)
-            .catch(() => setContract(null))
-            .finally(() => setIsLoadingContract(false));
-    }, [loadContract]);
+        void showContract();
+    }, [showContract]);
 
     /** Acepta el acuerdo (si falta) y deja la reserva lista para confirmar. */
     async function prepare(): Promise<PreparedPayment | null> {
@@ -179,18 +187,18 @@ export default function BookingAcceptAndPay({
         <div className="flex flex-col gap-4">
             <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4 sm:p-5">
                 <h3 className="text-lg font-bold text-foreground">
-                    {booking.musician_name?.trim() || "El artista"} te cotizó
+                    {booking.musician_name?.trim() || "El músico"} te cotizó
                 </h3>
                 <p className="mt-0.5 text-sm text-default-600">
                     {booking.event_type} · {formatBookingDate(booking.event_date)} · {formatBookingTime(booking.start_time)}
                     {booking.end_time ? ` – ${formatBookingTime(booking.end_time)}` : ""}
                 </p>
                 <dl className="mt-4 flex flex-col gap-2">
-                    <Row label="Tarifa del artista" value={price != null ? formatCurrency(price) : "—"} />
+                    <Row label="Tarifa del músico" value={price != null ? formatCurrency(price) : "—"} />
                     {isDirect ? (
                         <Row label="Comisión Chivapp" value={formatCurrency(0)} />
                     ) : booking.first_booking_promo_applied ? (
-                        <Row label="Comisión y pasarela (gratis en tu 1.ª contrata)" value={formatCurrency(0)} />
+                        <Row label="Comisión y pasarela (gratis en tu 1.ª reserva)" value={formatCurrency(0)} />
                     ) : (
                         <>
                             {appFee > 0 ? <Row label="Comisión de servicio" value={formatCurrency(appFee)} /> : null}
@@ -201,7 +209,7 @@ export default function BookingAcceptAndPay({
                         </>
                     )}
                     <div className="mt-1 flex items-baseline justify-between gap-3 border-t border-default-200 pt-3">
-                        <dt className="font-bold text-foreground">{isDirect ? "Pagas directo al artista" : "Total a pagar"}</dt>
+                        <dt className="font-bold text-foreground">{isDirect ? "Pagas directo al músico" : "Total a pagar"}</dt>
                         <dd className="whitespace-nowrap text-2xl font-extrabold tabular-nums text-primary-text">
                             {formatCurrency(total)}
                         </dd>
@@ -221,7 +229,7 @@ export default function BookingAcceptAndPay({
 
             {booking.musician_quote_notes ? (
                 <div className="rounded-2xl border border-default-200 bg-content1 p-4">
-                    <p className="text-sm font-semibold text-foreground">Mensaje del artista</p>
+                    <p className="text-sm font-semibold text-foreground">Mensaje del músico</p>
                     <p className="mt-1 whitespace-pre-wrap text-sm text-default-700">{booking.musician_quote_notes}</p>
                 </div>
             ) : null}
@@ -240,12 +248,12 @@ export default function BookingAcceptAndPay({
             <Fold title="Ver acuerdo y cancelación">
                 <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm text-default-600">
                     {isDirect ? (
-                        <li>El pago y cualquier devolución los coordinas directamente con el artista.</li>
+                        <li>El pago y cualquier devolución los coordinas directamente con el músico.</li>
                     ) : (
                         <>
                             <li>Tu dinero queda protegido por Chivapp hasta que termine el show.</li>
                             <li>
-                                Si el artista cancela, recuperas el {policy.musician_fault_refund_percent} % de la tarifa. La
+                                Si el músico cancela, recuperas el {policy.musician_fault_refund_percent} % de la tarifa. La
                                 comisión de servicio y la pasarela no se devuelven.
                             </li>
                             <li>
@@ -267,6 +275,11 @@ export default function BookingAcceptAndPay({
                     contract={contract}
                     bookingId={booking.id}
                     isLoading={isLoadingContract}
+                    loadFailed={contractFailed}
+                    onRetry={() => {
+                        setIsLoadingContract(true);
+                        void showContract();
+                    }}
                     title="Acuerdo de servicio"
                     description="Al aceptar se guarda en PDF con fecha, hora, IP y huella digital."
                 />
@@ -282,7 +295,7 @@ export default function BookingAcceptAndPay({
                         maxLength={300}
                     />
                     <Textarea
-                        label="Indicaciones para el artista (opcional)"
+                        label="Indicaciones para el músico (opcional)"
                         value={description}
                         onValueChange={setDescription}
                         variant="bordered"
@@ -345,7 +358,7 @@ export default function BookingAcceptAndPay({
                 />
             )}
 
-            {isPaymentPending || isSigned ? null : (
+            {isPaymentPending ? null : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <Button
                         variant="flat"
@@ -355,17 +368,15 @@ export default function BookingAcceptAndPay({
                     >
                         Editar solicitud
                     </Button>
-                    {booking.status === "accepted" ? (
-                        <Button
-                            color="danger"
-                            variant="light"
-                            radius="full"
-                            className="min-h-11 font-semibold"
-                            onPress={() => setIsRejectOpen(true)}
-                        >
-                            Rechazar
-                        </Button>
-                    ) : null}
+                    <Button
+                        color="danger"
+                        variant="light"
+                        radius="full"
+                        className="min-h-11 font-semibold"
+                        onPress={() => setIsRejectOpen(true)}
+                    >
+                        Rechazar
+                    </Button>
                 </div>
             )}
 
@@ -373,7 +384,7 @@ export default function BookingAcceptAndPay({
                 isOpen={isRejectOpen}
                 onOpenChange={setIsRejectOpen}
                 title="¿Rechazar esta cotización?"
-                description="La solicitud se cerrará sin costo y le avisaremos al artista."
+                description="La solicitud se cerrará sin costo y le avisaremos al músico."
                 confirmLabel="Rechazar cotización"
                 cancelLabel="Volver"
                 color="danger"

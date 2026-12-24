@@ -11,11 +11,15 @@ import {
 import { resolveUploadUrl } from "@/lib/uploads";
 import { parseDetails } from "@/lib/profile-details";
 import type { MusicianCard, MusicianDetail } from "@/types/ui/musician";
+import { formatRate } from "@/lib/booking-labels";
 
 function resolveGenre(genres: string[] | null | undefined): string {
     if (genres?.length) return genres[0];
     return "Sin género";
 }
+
+/** Lo que se lee cuando el perfil no tiene tarifa visible. */
+export const NO_PRICE_LABEL = "Consultar tarifa";
 
 function toNullableNumber(val: number | string | null | undefined): number | null {
     if (val == null || val === "") return null;
@@ -35,12 +39,12 @@ function formatPriceLabel(
     );
     const parts: string[] = [];
     if (visible.pricePerHour != null) {
-        parts.push(`S/ ${visible.pricePerHour}/h`);
+        parts.push(`${formatRate(visible.pricePerHour)}/h`);
     }
     if (visible.pricePerEvent != null) {
-        parts.push(`S/ ${visible.pricePerEvent}/evento`);
+        parts.push(`${formatRate(visible.pricePerEvent)}/evento`);
     }
-    if (parts.length === 0) return "Consultar tarifa";
+    if (parts.length === 0) return NO_PRICE_LABEL;
     if (parts.length === 1) return `Desde ${parts[0]}`;
     return parts.join(" · ");
 }
@@ -132,8 +136,11 @@ export function toMusicianCardFromSearch(
         city: result.city,
         zone: result.zone,
         price,
-        priceLabel:
-            price != null ? `Desde S/ ${price}/evento` : "Consultar tarifa",
+        priceLabel: formatPriceLabel(
+            result.availability_type ?? null,
+            result.price_per_hour,
+            result.price_per_event,
+        ),
         image,
         images: image ? [image] : [],
         rating: result.rating_avg,

@@ -133,11 +133,11 @@ export function moneyStateSummary(
             return { label: "Pago retenido: el caso está en revisión", toneClass: waiting };
         case "payout_pending":
             return {
-                label: role === "musician" ? "Pendiente de pago a tu cuenta" : "Pendiente de pago al artista",
+                label: role === "musician" ? "Pendiente de pago a tu cuenta" : "Pendiente de pago al músico",
                 toneClass: waiting,
             };
         case "paid_to_artist":
-            return { label: role === "musician" ? "Pagado a tu cuenta" : "Pagado al artista", toneClass: ok };
+            return { label: role === "musician" ? "Pagado a tu cuenta" : "Pagado al músico", toneClass: ok };
         case "refund_pending":
             return {
                 label: role === "musician" ? "Devolución al cliente en trámite" : "Tu devolución está en trámite",

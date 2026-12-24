@@ -54,7 +54,7 @@ export default function BookingPaidSummary({
                 <h3 className="text-xl font-bold text-foreground">Reserva confirmada</h3>
                 <p className="text-sm text-default-600">
                     {isDirect
-                        ? "Tu fecha quedó separada. El pago lo coordinas directamente con el artista."
+                        ? "Tu fecha quedó separada. El pago lo coordinas directamente con el músico."
                         : "Tu pago queda protegido hasta que termine el show."}
                 </p>
             </div>

@@ -98,7 +98,7 @@ describe("posición de los eventos", () => {
 
 describe("textos", () => {
     it("formatea el rango y explica cada estado", () => {
-        expect(formatRange({ start: "2026-11-15T09:05:00", end: "2026-11-15T10:00:00" })).toBe("09:05 – 10:00");
+        expect(formatRange({ start: "2026-11-15T09:05:00", end: "2026-11-15T10:00:00" })).toBe("9:05 a. m. – 10:00 a. m.");
         expect(describeState({ kind: "booking", state: "confirmed" })).toContain("retenido");
         expect(describeState({ kind: "booking", state: "tentative" })).toContain("sin pago");
         expect(describeState({ kind: "convocation", state: "tentative" })).toContain("Respóndela");

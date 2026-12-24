@@ -84,6 +84,8 @@ import {
     updateMusicianProfile,
 } from "@/lib/profiles";
 import { resolveUploadUrl, uploadFile, uploadSignatureDataUrl } from "@/lib/uploads";
+import { formatRate } from "@/lib/booking-labels";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const FOCUS_SELECTORS: Record<GuideField, string> = {
     kind: "#guide-kind button",
@@ -124,7 +126,7 @@ const STEP_FEEDS: Partial<Record<GuideStepId, string>> = {
     show: "Alimenta «Sobre el show»",
     reservas: "Alimenta «Sobre el show»",
     foto: "Alimenta la portada de tu perfil",
-    bio: "Alimenta «Sobre el artista»",
+    bio: "Alimenta «Sobre el músico»",
 };
 
 const FOCUS_RING = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -242,6 +244,7 @@ export default function MusicianGuidedOnboarding({
     /** Ya publicó: la guía solo pide lo que falta y no vuelve a publicar. */
     const [improving, setImproving] = useState(false);
     const [currentProfileId, setCurrentProfileId] = useState<string | null>(null);
+    const { confirm, confirmDialog } = useConfirm();
     const [cancelling, setCancelling] = useState(false);
     const isMember = data.isEnsembleOnly && !isAdditional;
     const flow = useMemo(() => flowFor(isAdditional, isMember, improving), [isAdditional, isMember, improving]);
@@ -407,6 +410,8 @@ export default function MusicianGuidedOnboarding({
                     });
                 } else {
                     await updateMusicianProfile({
+                        // Quien antes eligió «integrante» y cambió de idea debe volver a salir en las búsquedas.
+                        is_ensemble_only: false,
                         profile_type: data.profileType ?? "solo",
                         group_size: data.profileType === "group" ? data.groupSize : null,
                         details: data.details,
@@ -499,6 +504,13 @@ export default function MusicianGuidedOnboarding({
     /** Cancela explícitamente la creación del perfil adicional eliminando el borrador y regresando a la vista anterior. */
     async function cancelAdditionalProfile() {
         if (cancelling || busy) return;
+        const accepted = await confirm({
+            title: "¿Cancelar este perfil nuevo?",
+            description: "Se borrará lo que escribiste y las fotos que subiste para este perfil. Tu perfil anterior no cambia.",
+            confirmLabel: "Sí, cancelar",
+            cancelLabel: "Seguir creándolo",
+        });
+        if (!accepted) return;
         setCancelling(true);
         try {
             if (currentProfileId) {
@@ -1675,8 +1687,8 @@ export default function MusicianGuidedOnboarding({
                         <details className="text-sm text-default-500">
                             <summary className={`${FOCUS_RING} min-h-11 cursor-pointer text-primary-text underline underline-offset-4`}>Ver un resumen del contrato</summary>
                             <div className="grid max-w-[46ch] gap-2 pb-2">
-                                <p>1. Objeto: el artista presta servicios musicales en la fecha, hora y lugar acordados.</p>
-                                <p>2. Tarifa: la acordada con el contratante; el pago queda resguardado hasta el evento.</p>
+                                <p>1. Objeto: el músico presta servicios musicales en la fecha, hora y lugar acordados.</p>
+                                <p>2. Tarifa: la acordada con el cliente; el pago queda resguardado hasta el evento.</p>
                                 <p>3. Cancelación: reembolso según la anticipación de la cancelación.</p>
                                 <p>Podrás personalizarlo después desde tu perfil.</p>
                             </div>
@@ -1721,7 +1733,7 @@ export default function MusicianGuidedOnboarding({
                           { label: "Nombre", value: data.name.trim() || "—", go: "nombre" },
                           { label: "Toca", value: `${data.genres.join(", ")} · ${data.instruments.join(", ")}`, go: "toca" },
                           { label: "Eventos", value: events || SIN_COMPLETAR, go: "eventos", optional: true },
-                          { label: "Ciudad", value: `${data.city || "—"} · S/ ${data.price || "—"} por evento`, go: "donde" },
+                          { label: "Ciudad", value: `${data.city || "—"} · ${data.price ? formatRate(data.price) : "—"} por evento`, go: "donde" },
                           { label: "Tu show", value: showText || SIN_COMPLETAR, go: "show", optional: true },
                           { label: "Reservas", value: bookingText || SIN_COMPLETAR, go: "reservas", optional: true },
                           {
@@ -2142,6 +2154,8 @@ export default function MusicianGuidedOnboarding({
                     </ModalContent>
                 </Modal>
             ) : null}
+
+            {confirmDialog}
 
             <CameraCaptureModal
                 open={cameraTarget !== null}

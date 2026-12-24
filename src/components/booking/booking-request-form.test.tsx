@@ -209,7 +209,7 @@ describe("BookingRequestForm", () => {
         mockRefresh.mockImplementation(async () => {
             mockUser = { id: "c", email: "ana@test.com", fullname: "Ana", role: "contractor", is_verified: true };
         });
-        vi.mocked(createBooking).mockRejectedValueOnce(new Error("El artista ya tiene un show a esa hora."));
+        vi.mocked(createBooking).mockRejectedValueOnce(new Error("El músico ya tiene un show a esa hora."));
 
         const view = render(<BookingRequestForm musician={musician} />);
         expect(await screen.findByText(/Termina a las 11:00 p. m./)).toBeInTheDocument();

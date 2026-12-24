@@ -90,7 +90,7 @@ describe("Por pagar", () => {
         render(<AdminPayoutQueue onOpenComplaint={onOpenComplaint} />);
 
         expect(await screen.findByText("Yape / Plin 987654321")).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", { name: "Ver queja" }));
+        fireEvent.click(screen.getByRole("button", { name: "Ver reclamo" }));
         expect(onOpenComplaint).toHaveBeenCalledWith("b3");
 
         fireEvent.click(screen.getByRole("button", { name: "Registrar pago" }));

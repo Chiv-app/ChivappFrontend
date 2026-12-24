@@ -58,26 +58,26 @@ export function formatCancellationSummaryShort(
     policy: CancellationPolicy = DEFAULT_CANCELLATION_POLICY
 ): string {
     const maxPartial = getPartialRefundMaxDays(policy);
-    return `Tu pago queda protegido hasta finalizar el evento. Si cancelas con ${policy.full_refund_min_days} días calendario o más de anticipación se reembolsa el 100 % de la tarifa del artista, y el ${policy.partial_refund_percent} % entre ${policy.partial_refund_min_days} y ${maxPartial} días. ${NON_REFUNDABLE_NOTE}`;
+    return `Tu pago queda protegido hasta finalizar el evento. Si cancelas con ${policy.full_refund_min_days} días calendario o más de anticipación se reembolsa el 100 % de la tarifa del músico, y el ${policy.partial_refund_percent} % entre ${policy.partial_refund_min_days} y ${maxPartial} días. ${NON_REFUNDABLE_NOTE}`;
 }
 
 export function formatClientCancellationRules(
     policy: CancellationPolicy = DEFAULT_CANCELLATION_POLICY
 ): string {
     const maxPartial = getPartialRefundMaxDays(policy);
-    return `${policy.full_refund_min_days} días calendario o más de anticipación: 100 % de la tarifa del artista; entre ${policy.partial_refund_min_days} y ${maxPartial} días: ${policy.partial_refund_percent} % de la tarifa; menos de ${policy.no_refund_below_days} días: sin reembolso (salvo caso fortuito o fuerza mayor acreditado). ${NON_REFUNDABLE_NOTE}`;
+    return `${policy.full_refund_min_days} días calendario o más de anticipación: 100 % de la tarifa del músico; entre ${policy.partial_refund_min_days} y ${maxPartial} días: ${policy.partial_refund_percent} % de la tarifa; menos de ${policy.no_refund_below_days} días: sin reembolso (salvo caso fortuito o fuerza mayor acreditado). ${NON_REFUNDABLE_NOTE}`;
 }
 
 export function formatFaqCancellationAnswer(
     policy: CancellationPolicy = DEFAULT_CANCELLATION_POLICY
 ): string {
     const maxPartial = getPartialRefundMaxDays(policy);
-    return `Sí, puedes cancelar desde tu panel. Si cancelas con ${policy.full_refund_min_days} días calendario o más de anticipación recibes el 100 % de la tarifa del artista; entre ${policy.partial_refund_min_days} y ${maxPartial} días recibes el ${policy.partial_refund_percent} % de la tarifa; y con menos de ${policy.no_refund_below_days} días no aplica reembolso salvo cancelación o inasistencia del músico (${policy.musician_fault_refund_percent} % de la tarifa) o fuerza mayor acreditada. ${NON_REFUNDABLE_NOTE} Puedes consultar el detalle en /legal/reembolsos.`;
+    return `Sí, puedes cancelar desde tu panel. Si cancelas con ${policy.full_refund_min_days} días calendario o más de anticipación recibes el 100 % de la tarifa del músico; entre ${policy.partial_refund_min_days} y ${maxPartial} días recibes el ${policy.partial_refund_percent} % de la tarifa; y con menos de ${policy.no_refund_below_days} días no aplica reembolso salvo cancelación o inasistencia del músico (${policy.musician_fault_refund_percent} % de la tarifa) o fuerza mayor acreditada. ${NON_REFUNDABLE_NOTE} Puedes consultar el detalle en /legal/reembolsos.`;
 }
 
 export function formatContractCancellationClause(
     policy: CancellationPolicy = DEFAULT_CANCELLATION_POLICY
 ): string {
     const maxPartial = getPartialRefundMaxDays(policy);
-    return `Las cancelaciones y reembolsos se rigen por la política de Chivapp: si EL CLIENTE cancela con ${policy.full_refund_min_days} días calendario o más de anticipación se le reembolsa el 100 % de la tarifa del artista (la comisión de servicio y el costo de la pasarela de pagos no son reembolsables); entre ${policy.partial_refund_min_days} y ${maxPartial} días, el ${policy.partial_refund_percent} % de la tarifa; y con menos de ${policy.no_refund_below_days} días no hay reembolso. Los reembolsos son revisados y aprobados por Chivapp.`;
+    return `Las cancelaciones y reembolsos se rigen por la política de Chivapp: si EL CLIENTE cancela con ${policy.full_refund_min_days} días calendario o más de anticipación se le reembolsa el 100 % de la tarifa del músico (la comisión de servicio y el costo de la pasarela de pagos no son reembolsables); entre ${policy.partial_refund_min_days} y ${maxPartial} días, el ${policy.partial_refund_percent} % de la tarifa; y con menos de ${policy.no_refund_below_days} días no hay reembolso. Los reembolsos son revisados y aprobados por Chivapp.`;
 }

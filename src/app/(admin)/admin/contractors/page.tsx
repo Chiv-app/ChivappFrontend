@@ -100,7 +100,7 @@ export default function AdminContractorsPage() {
             setLoadError(
                 err instanceof Error
                     ? err.message
-                    : "No se pudieron cargar los perfiles de contratistas.",
+                    : "No se pudieron cargar los perfiles de clientes.",
             );
         } finally {
             setLoading(false);
@@ -187,7 +187,7 @@ export default function AdminContractorsPage() {
             });
             addToast({
                 title: action === "unpublish" ? "Perfil despublicado" : "Reenvío solicitado",
-                description: "Se notificó al contratista por correo y en la app.",
+                description: "Se notificó al cliente por correo y en la app.",
                 color: "warning",
             });
             setSelected(null);
@@ -216,7 +216,7 @@ export default function AdminContractorsPage() {
     return (
         <div className="flex flex-col gap-6">
             <AdminPageHeader
-                title="Moderación de contratistas"
+                title="Moderación de clientes"
                 description="Valida identidad, publica o retira perfiles y controla quién puede reservar."
                 actions={
                     <Chip color="primary" variant="flat">
@@ -337,7 +337,7 @@ export default function AdminContractorsPage() {
                                             onPress={() =>
                                                 setConfirmAction({
                                                     id: profile.id,
-                                                    name: profile.user_fullname || profile.user_email || "este contratista",
+                                                    name: profile.user_fullname || profile.user_email || "este cliente",
                                                     type: "approve",
                                                 })
                                             }
@@ -355,7 +355,7 @@ export default function AdminContractorsPage() {
                                                 setRejectionReason("");
                                                 setRejectTarget({
                                                     id: profile.id,
-                                                    name: profile.user_fullname || profile.user_email || "este contratista",
+                                                    name: profile.user_fullname || profile.user_email || "este cliente",
                                                 });
                                             }}
                                         >
@@ -371,7 +371,7 @@ export default function AdminContractorsPage() {
                                                 setModerateReason("");
                                                 setModerateTarget({
                                                     id: profile.id,
-                                                    name: profile.user_fullname || profile.user_email || "este contratista",
+                                                    name: profile.user_fullname || profile.user_email || "este cliente",
                                                     action: "unpublish",
                                                 });
                                             }}
@@ -457,7 +457,7 @@ export default function AdminContractorsPage() {
                                                     setModerateReason("");
                                                     setModerateTarget({
                                                         id: selected.id,
-                                                        name: selected.user_fullname || selected.user_email || "este contratista",
+                                                        name: selected.user_fullname || selected.user_email || "este cliente",
                                                         action: "unpublish",
                                                     });
                                                 }}
@@ -472,7 +472,7 @@ export default function AdminContractorsPage() {
                                                     setModerateReason("");
                                                     setModerateTarget({
                                                         id: selected.id,
-                                                        name: selected.user_fullname || selected.user_email || "este contratista",
+                                                        name: selected.user_fullname || selected.user_email || "este cliente",
                                                         action: "request_resubmit",
                                                     });
                                                 }}
@@ -497,7 +497,7 @@ export default function AdminContractorsPage() {
                     <ModalBody>
                         <Textarea
                             label="Motivo del rechazo (obligatorio)"
-                            placeholder="Explica claramente qué debe corregir el contratista..."
+                            placeholder="Explica claramente qué debe corregir el cliente..."
                             value={rejectionReason}
                             onValueChange={setRejectionReason}
                             variant="bordered"
@@ -528,7 +528,7 @@ export default function AdminContractorsPage() {
                 <ModalContent>
                     <ModalHeader>
                         {moderateTarget?.action === "unpublish"
-                            ? "Despublicar perfil de contratista"
+                            ? "Despublicar perfil de cliente"
                             : "Solicitar correcciones y reenvío"}
                     </ModalHeader>
                     <ModalBody className="gap-3">
@@ -583,8 +583,8 @@ export default function AdminContractorsPage() {
                 onOpenChange={(open) => {
                     if (!open) setConfirmAction(null);
                 }}
-                title="¿Aprobar perfil de contratista?"
-                description={`El perfil de ${confirmAction?.name ?? "este contratista"} quedará verificado y aprobado.`}
+                title="¿Aprobar perfil de cliente?"
+                description={`El perfil de ${confirmAction?.name ?? "este cliente"} quedará verificado y aprobado.`}
                 confirmLabel="Aprobar perfil"
                 color="success"
                 isLoading={confirmBusy}

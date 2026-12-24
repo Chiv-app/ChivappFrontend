@@ -13,6 +13,8 @@ export type RegisterRequest = {
     role: UserRole;
     phone?: string | null;
     accepted_terms: boolean;
+    /** Código enviado al correo cuando ese correo ya tiene reservas de invitado. */
+    otp?: string;
 };
 
 /** El token de sesión solo viaja en la cookie httponly `access_token`. */
@@ -30,6 +32,8 @@ export type UserOut = {
     profile_picture_url: string | null;
     is_verified: boolean;
     is_active?: boolean;
+    /** El equipo de Chivapp retiró el acceso de la cuenta. */
+    access_revoked?: boolean;
     is_email_verified?: boolean;
     has_connected_calendar?: boolean;
     has_password?: boolean;

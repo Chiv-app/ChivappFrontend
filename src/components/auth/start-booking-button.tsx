@@ -54,7 +54,7 @@ export default function StartBookingButton() {
                     Comenzar reserva
                 </Button>
                 <p className="text-sm text-default-600 text-pretty px-1">
-                    Solo los contratistas pueden enviar solicitudes. Puedes seguir
+                    Solo los clientes pueden enviar solicitudes. Puedes seguir
                     explorando perfiles libremente.
                 </p>
             </div>

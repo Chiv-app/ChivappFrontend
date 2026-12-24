@@ -43,29 +43,29 @@ export type BookingLayoutMode = "cards" | "list";
 type Role = Extract<UserRole, "musician" | "contractor">;
 
 const COMPLAINT_STATUS_LABEL: Record<string, string> = {
-    open: "Queja pendiente",
-    musician_accepted: "Queja aceptada",
+    open: "Reclamo pendiente",
+    musician_accepted: "Reclamo aceptado",
     musician_responded: "Con descargo",
-    settled: "Queja liquidada",
+    settled: "Reclamo liquidado",
 };
 
 function complaintHint(booking: BookingOut, role: Role): string | null {
     if (!booking.complaint_status) return null;
     if (booking.complaint_status === "settled") {
-        return "Esta reserva tuvo una queja ya liquidada por el administrador.";
+        return "Esta reserva tuvo un reclamo ya liquidado por el administrador.";
     }
     if (role === "musician" && booking.complaint_status === "open") {
         return booking.complaint_reason
-            ? `Hay una queja abierta: “${booking.complaint_reason}”. Entra para aceptar o presentar descargo.`
-            : "Hay una queja abierta. Entra para aceptar o presentar descargo.";
+            ? `Hay un reclamo abierto: “${booking.complaint_reason}”. Entra para aceptar o presentar descargo.`
+            : "Hay un reclamo abierto. Entra para aceptar o presentar descargo.";
     }
     if (role === "musician") {
-        return "La disputa está en revisión del administrador.";
+        return "El reclamo está en revisión del administrador.";
     }
     if (booking.complaint_status === "open") {
-        return "Tu queja está esperando respuesta del músico.";
+        return "Tu reclamo está esperando respuesta del músico.";
     }
-    return "Tu queja está en revisión del administrador para liquidar.";
+    return "Tu reclamo está en revisión del administrador para liquidar.";
 }
 
 type Props = {
@@ -145,7 +145,7 @@ function StatusChip({
                 ? roleAgnosticComplaintLabel(booking)
                 : inDispute
                   ? COMPLAINT_STATUS_LABEL[booking.complaint_status || ""] ||
-                    "En disputa"
+                    "En reclamo"
                   : urgent
                     ? `Por atender · ${getBookingStatusLabel(booking.status, role)}`
                     : getBookingStatusLabel(booking.status, role)}
@@ -227,7 +227,7 @@ function StageHint({ status }: { status: BookingStatus }) {
 }
 
 function roleAgnosticComplaintLabel(booking: BookingOut) {
-    return COMPLAINT_STATUS_LABEL[booking.complaint_status || ""] || "Queja";
+    return COMPLAINT_STATUS_LABEL[booking.complaint_status || ""] || "Reclamo";
 }
 
 function FactRow({
@@ -337,7 +337,7 @@ function PriceDetailButton({ booking }: { booking: BookingOut }) {
                         ) : null}
                         {contractorTotal != null && fee > 0 ? (
                             <div className="flex items-center justify-between gap-3 border-t border-default-200/70 pt-1.5 mt-0.5">
-                                <dt className="text-default-500">Total contratista</dt>
+                                <dt className="text-default-500">Total del cliente</dt>
                                 <dd className="font-semibold tabular-nums text-foreground">
                                     {formatCurrency(contractorTotal)}
                                 </dd>

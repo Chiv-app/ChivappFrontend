@@ -42,7 +42,7 @@ const shortDate = (value: string) =>
 const countShows = (count: number) => (count === 1 ? "1 show" : `${count} shows`);
 
 const HELD_LABEL: Record<string, string> = {
-    complaint: "Queja abierta",
+    complaint: "Reclamo abierto",
     mediation: "Mercado Pago revisa el cobro",
     refund_review: "Reembolso en revisión",
     claim_window: "En plazo de reclamo",
@@ -536,7 +536,7 @@ export default function AdminPayoutQueue({
                                                     className="min-h-11"
                                                     onPress={() => onOpenComplaint(show.booking_id)}
                                                 >
-                                                    Ver queja
+                                                    Ver reclamo
                                                 </Button>
                                             ) : (
                                                 <Button

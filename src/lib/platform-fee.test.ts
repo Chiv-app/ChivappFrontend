@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+    parseDirectBookingAdvance,
     contractorPayableTotal,
     estimateNormalServiceFee,
     isDirectExternalBooking,
@@ -42,5 +43,20 @@ describe("platform-fee 1st booking 0% promo", () => {
         const normalFee = estimateNormalServiceFee(500, 2);
         expect(normalFee).toBeGreaterThan(20);
         expect(estimateNormalServiceFee(0, 2)).toBe(0);
+    });
+});
+
+describe("adelanto guardado en las notas", () => {
+    it.each([
+        ["Monto abonado: S/ 1200.50 · en efectivo", 1200.5, "en efectivo"],
+        ["Monto abonado: S/ 1,200.50 · en efectivo", 1200.5, "en efectivo"],
+        ["S/ 1,000.00", 1000, null],
+        ["150,50", 150.5, null],
+    ])("lee %s", (notes, amount, note) => {
+        expect(parseDirectBookingAdvance(notes, 3000)).toEqual({
+            advanceAmount: amount,
+            remainingBalance: 3000 - amount,
+            cleanNote: note,
+        });
     });
 });

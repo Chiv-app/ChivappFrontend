@@ -30,6 +30,8 @@ import {
 import { formatCurrency } from "@/lib/booking-labels";
 import { parseUtcDate } from "@/lib/date-utils";
 import { formatDateTime, formatPeruDate } from "@/lib/date-utils";
+import { formatClock } from "@/lib/event-duration";
+import { useConfirm } from "@/hooks/use-confirm";
 
 const FUNNEL_STEPS = [
     { step: 1, short: "Evento", label: "Datos del evento" },
@@ -118,6 +120,7 @@ export default function MusicianLinksView() {
     const [isLoading, setIsLoading] = useState(true);
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [renewingToken, setRenewingToken] = useState<string | null>(null);
+    const { confirm, confirmDialog } = useConfirm();
     const [switchingToken, setSwitchingToken] = useState<string | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -147,7 +150,7 @@ export default function MusicianLinksView() {
                         : "No se pudieron cargar los enlaces de pago.";
                 setLoadError(message);
                 addToast({
-                    title: "Error",
+                    title: "No se pudieron cargar los enlaces",
                     description: message,
                     color: "danger",
                 });
@@ -198,6 +201,23 @@ export default function MusicianLinksView() {
         token: string,
         nextMode: "platform" | "direct",
     ) {
+        const accepted = await confirm(
+            nextMode === "direct"
+                ? {
+                      title: "¿Cobrar este enlace por fuera?",
+                      description:
+                          "El cliente confirmará solo con firmar y te pagará directamente a ti. Chivapp no cobra comisión, pero tampoco protege ese pago.",
+                      confirmLabel: "Cobrar por fuera",
+                      color: "warning",
+                  }
+                : {
+                      title: "¿Cobrar este enlace por Chivapp?",
+                      description: "El cliente tendrá que pagar con tarjeta o Yape al firmar el contrato.",
+                      confirmLabel: "Cobrar por Chivapp",
+                      color: "primary",
+                  },
+        );
+        if (!accepted) return;
         setSwitchingToken(token);
         try {
             const updated = await switchBookingLinkMode(token, {
@@ -373,7 +393,7 @@ export default function MusicianLinksView() {
                             className="mx-auto text-default-400"
                         />
                         <p className="font-semibold text-foreground">
-                            No has creado ningún link todavía
+                            No has creado ningún enlace todavía
                         </p>
                         <p className="text-sm text-default-500">
                             Genera un enlace pre-llenado para que tu cliente revise el contrato y pague con tarjeta o Yape.
@@ -664,7 +684,7 @@ export default function MusicianLinksView() {
                                                         📅{" "}
                                                         {[
                                                             mergedEventDate ? formatPeruDate(mergedEventDate) : null,
-                                                            mergedStartTime?.slice(0, 5),
+                                                            mergedStartTime ? formatClock(mergedStartTime) : null,
                                                         ]
                                                             .filter(Boolean)
                                                             .join(" a las ")}
@@ -772,7 +792,7 @@ export default function MusicianLinksView() {
                                                     color={isDirectMode ? "primary" : "secondary"}
                                                     variant="flat"
                                                     radius="lg"
-                                                    className="w-full font-semibold"
+                                                    className="h-auto min-h-11 w-full whitespace-normal py-2 font-semibold"
                                                     isLoading={switchingToken === link.token}
                                                     onPress={() =>
                                                         void handleSwitchLinkMode(
@@ -821,6 +841,7 @@ export default function MusicianLinksView() {
                     })}
                 </div>
             )}
+            {confirmDialog}
         </div>
     );
 }

@@ -16,6 +16,7 @@ import {
 } from "@/lib/ensemble-members";
 import { UI } from "@/lib/ui-classes";
 import type { BookingMemberInvitePreviewOut } from "@/types/api";
+import { formatClock } from "@/lib/event-duration";
 
 type Props = {
     params: Promise<{ token: string }>;
@@ -158,7 +159,7 @@ export default function MemberInviteRespondPage({ params }: Props) {
                                 <span>
                                     {formatPeruDate(preview.event_date)}
                                     {preview.start_time
-                                        ? ` · ${String(preview.start_time).slice(0, 5)}`
+                                        ? ` · ${formatClock(String(preview.start_time))}`
                                         : ""}
                                 </span>
                             </div>

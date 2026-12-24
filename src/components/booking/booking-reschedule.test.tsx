@@ -64,7 +64,7 @@ describe("Proponer otra fecha", () => {
         expect(screen.getByText(/fecha original: .*10 ene/)).toBeInTheDocument();
 
         await setTime("18:00");
-        expect(await screen.findByText("El artista tiene libre esa fecha.")).toBeInTheDocument();
+        expect(await screen.findByText("El músico tiene libre esa fecha.")).toBeInTheDocument();
         await userEvent.dblClick(send);
         await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(proposal));
         expect(api.proposeBookingReschedule).toHaveBeenCalledTimes(1);
@@ -79,12 +79,12 @@ describe("Proponer otra fecha", () => {
     it("no deja enviar una fecha ocupada y dice por qué", async () => {
         api.checkBookingReschedule.mockResolvedValue({
             available: false,
-            reason: "El músico ya tiene una reserva activa en ese horario.",
+            reason: "El músico ya tiene una reserva a esa hora.",
             google_busy: false,
         });
         open("musician");
         await setTime("18:00");
-        expect(await screen.findByText(/ya tiene una reserva activa/)).toBeInTheDocument();
+        expect(await screen.findByText(/ya tiene una reserva/)).toBeInTheDocument();
         expect(screen.getByRole("button", { name: "Enviar propuesta" })).toBeDisabled();
     });
 });
@@ -159,5 +159,5 @@ it("el historial muestra la fecha original y cada cambio", () => {
     );
     expect(screen.getByText(/Fecha original: .*10 ene/)).toBeInTheDocument();
     expect(screen.getByText(/Aceptado/)).toBeInTheDocument();
-    expect(screen.getByText(/Lo propuso: el artista/)).toBeInTheDocument();
+    expect(screen.getByText(/Lo propuso: el músico/)).toBeInTheDocument();
 });

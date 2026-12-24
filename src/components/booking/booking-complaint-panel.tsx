@@ -15,9 +15,12 @@ import {
 import { formatCurrency } from "@/lib/booking-labels";
 import { resolveUploadUrl } from "@/lib/uploads";
 import type { BookingComplaint } from "@/types/api";
+import { useConfirm } from "@/hooks/use-confirm";
 
 type Props = {
     bookingId: string;
+    /** El cliente le pagó al músico por fuera: Chivapp no tiene dinero que repartir. */
+    isDirect?: boolean;
     role: "musician" | "contractor" | "admin" | string;
     onUpdated?: () => void;
 };
@@ -39,7 +42,7 @@ const REFUND_STATUS_LABEL: Record<string, string> = {
     needs_attention: "Requiere atención",
 };
 
-export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Props) {
+export default function BookingComplaintPanel({ bookingId, role, isDirect = false, onUpdated }: Props) {
     const [complaint, setComplaint] = useState<BookingComplaint | null>(null);
     const [isLoading, setIsLoading] = useState(true);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -47,6 +50,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
     const [response, setResponse] = useState("");
     const [evidence, setEvidence] = useState<string | null>(null);
     const [rejectReason, setRejectReason] = useState("");
+    const { confirm, confirmDialog } = useConfirm();
     const [busy, setBusy] = useState<
         "accept" | "respond" | "validate" | "reject" | null
     >(null);
@@ -111,13 +115,24 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
     if (!complaint) return null;
 
     async function handleAccept() {
+        const accepted = await confirm({
+            title: "¿Aceptar el reclamo?",
+            description: isDirect
+                ? "Al aceptarlo reconoces lo que indica el cliente. Como el pago fue directo entre ustedes, cualquier devolución la acuerdan ustedes. No podrás presentar tu descargo después."
+                : "Al aceptarlo reconoces lo que indica el cliente y Chivapp definirá cuánto se le devuelve de tu pago. No podrás presentar tu descargo después.",
+            confirmLabel: "Aceptar reclamo",
+            color: "warning",
+        });
+        if (!accepted) return;
         setBusy("accept");
         try {
             const updated = await acceptBookingComplaint(bookingId);
             setComplaint(updated);
             addToast({
                 title: "Reclamo aceptado",
-                description: "El equipo de Chivapp definirá los montos.",
+                description: isDirect
+                    ? "El equipo de Chivapp cerrará el caso."
+                    : "El equipo de Chivapp definirá los montos.",
                 color: "success",
             });
             onUpdated?.();
@@ -236,7 +251,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
                 <div className="flex flex-wrap items-center gap-2">
                     <Icon icon="material-symbols:report" width={22} className="text-danger" />
                     <h3 className="text-lg font-bold text-foreground">
-                        Reserva en disputa
+                        Reserva en reclamo
                     </h3>
                     <Chip size="sm" color="danger" variant="flat">
                         {STATUS_LABEL[complaint.status] || complaint.status}
@@ -304,9 +319,9 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
                     <div className="rounded-xl border border-success/30 bg-success/10 p-3 text-sm">
                         <p className="font-semibold text-foreground">Resolución de Chivapp</p>
                         <p className="text-default-600 mt-1">
-                            Músico: {formatCurrency(Number(complaint.admin_musician_amount ?? 0))}
-                            {" · "}
-                            Devolución contratista: {formatCurrency(refundAmount)}
+                            {isDirect
+                                ? "Caso cerrado. El pago fue directo entre ustedes, así que Chivapp no movió dinero."
+                                : `Músico: ${formatCurrency(Number(complaint.admin_musician_amount ?? 0))} · Devolución al cliente: ${formatCurrency(refundAmount)}`}
                         </p>
                         {complaint.admin_notes ? (
                             <p className="text-default-500 mt-1">{complaint.admin_notes}</p>
@@ -447,6 +462,7 @@ export default function BookingComplaintPanel({ bookingId, role, onUpdated }: Pr
                         </form>
                     </div>
                 ) : null}
+                {confirmDialog}
             </CardBody>
         </Card>
     );

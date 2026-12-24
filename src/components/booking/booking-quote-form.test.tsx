@@ -10,6 +10,11 @@ vi.mock("@/lib/bookings", async (importOriginal) => ({
     quoteBooking,
 }));
 
+vi.mock("@/lib/payments", () => ({
+    getPlatformPaymentInstructions: vi.fn().mockResolvedValue({ platform_fee_percent: 2 }),
+}));
+vi.mock("@/lib/availability", () => ({ getMyAvailability: vi.fn().mockResolvedValue([]) }));
+
 const booking = {
     id: "b1",
     status: "requested",

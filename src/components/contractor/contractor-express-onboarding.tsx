@@ -139,7 +139,7 @@ export default function ContractorExpressOnboarding({
             <div className="space-y-2">
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-xs font-bold text-primary-text">
                     <Icon icon="material-symbols:celebration-outline" width={15} aria-hidden="true" />
-                    Contratante
+                    Cliente
                 </span>
                 <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-foreground">
                     Completa tu perfil

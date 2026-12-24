@@ -58,7 +58,7 @@ beforeEach(() => {
 
 const PROFILE = "11111111-1111-4111-8111-111111111111";
 const CONTRACT_DETAIL =
-  "El pago y la cancelación los define tu contrata; el asistente ya responde desde ahí.";
+  "El pago y la cancelación los define tu contrato; el asistente ya responde desde ahí.";
 
 function assistantMessage(overrides: Partial<AssistantMessageItem> = {}): AssistantMessageItem {
   return {
@@ -106,7 +106,7 @@ describe("«¿Por qué respondió esto?» y «Enseñarle esta respuesta»", () =
 
     expect(screen.getByText("Revisó tu agenda")).toBeInTheDocument();
     expect(screen.getByText("Calculó el precio con tus reglas")).toBeInTheDocument();
-    expect(screen.getByText("Tu contrata")).toBeInTheDocument();
+    expect(screen.getByText("Tu contrato")).toBeInTheDocument();
     expect(screen.getByText("Respuesta que le enseñaste")).toBeInTheDocument();
     // Un identificador interno no se muestra al músico.
     expect(screen.queryByText(/22222222/)).not.toBeInTheDocument();

@@ -98,6 +98,7 @@ export default function RoleDashboardShell({
         // y regresó a una vista del panel (p. ej. con el botón Atrás del navegador).
         if (
             role === "musician" &&
+            !user.access_revoked &&
             status?.status === "draft" &&
             !isEnsembleOnlyUser &&
             pathname !== "/musician/onboarding"

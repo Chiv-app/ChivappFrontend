@@ -12,7 +12,7 @@ import { BOOKING_STATUS_LABELS, PAYMENT_STATUS_LABELS } from "@/lib/booking-labe
 const TYPE_LABEL: Record<string, string> = {
     user_registered: "Usuario",
     musician_submitted: "Músico",
-    contractor_submitted: "Contratista",
+    contractor_submitted: "Cliente",
     booking_updated: "Reserva",
     payment_event: "Pago",
 };
@@ -46,7 +46,7 @@ const TARGET_TYPE_OPTIONS = [
     { key: "payment", label: "Pagos" },
     { key: "user", label: "Usuarios" },
     { key: "musician_profile", label: "Perfiles de músico" },
-    { key: "contractor_profile", label: "Perfiles de contratista" },
+    { key: "contractor_profile", label: "Perfiles de cliente" },
     { key: "support_ticket", label: "Tickets de soporte" },
 ];
 

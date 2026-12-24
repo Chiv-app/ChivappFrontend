@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { translateValidationItem } from "./api";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { apiFetch, translateValidationItem } from "./api";
 
 describe("translateValidationItem (FE6-09 / FE5-09)", () => {
     it("translates string_too_short with field label", () => {
@@ -69,5 +69,26 @@ describe("translateValidationItem (FE6-09 / FE5-09)", () => {
                 msg: "String should match pattern",
             }),
         ).toBe("Teléfono: tiene un formato no válido");
+    });
+});
+
+describe("errores del servidor en español", () => {
+    afterEach(() => vi.unstubAllGlobals());
+    const answer = (body: string, status: number) =>
+        vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(body, { status })));
+
+    it.each([
+        ["Internal Server Error", 500],
+        ["<html>Bad Gateway</html>", 502],
+        ['{"detail":"Not Found"}', 404],
+        ['{"error":"Rate limit exceeded: 5 per 1 minute"}', 429],
+    ])("no muestra «%s»", async (body, status) => {
+        answer(body, status);
+        await expect(apiFetch("/x")).rejects.toThrow(/Tuvimos un problema|No encontramos|Hiciste muchos intentos/);
+    });
+
+    it("respeta los mensajes escritos para la persona", async () => {
+        answer('{"detail":"Esa fecha ya está ocupada."}', 409);
+        await expect(apiFetch("/x")).rejects.toThrow("Esa fecha ya está ocupada.");
     });
 });

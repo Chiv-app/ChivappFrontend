@@ -58,6 +58,11 @@ export function estimateNormalServiceFee(price: number, normalFeePercent = 2): n
     return roundCurrency(Math.max(0, normalTotal - price));
 }
 
+/** «1,200.50», «1200.50» y «1200,50» son el mismo monto. */
+function parseAmountText(text: string): number {
+    return Number(text.replace(/,(?=\d{3}(?!\d))/g, "").replace(",", "."));
+}
+
 export function parseDirectBookingAdvance(
     notes: string | null | undefined,
     totalAgreed: number | null,
@@ -76,9 +81,9 @@ export function parseDirectBookingAdvance(
     }
 
     // Caso 1: el músico ingresó directamente un monto numérico (ej. "150" o "S/ 150.00")
-    const pureNumberMatch = raw.match(/^(?:s\/\.?\s*)?(\d+(?:[.,]\d{1,2})?)$/i);
+    const pureNumberMatch = raw.match(/^(?:s\/\.?\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d{1,2})?)$/i);
     if (pureNumberMatch) {
-        const val = Number(pureNumberMatch[1].replace(",", "."));
+        const val = parseAmountText(pureNumberMatch[1]);
         if (Number.isFinite(val) && val >= 0) {
             return {
                 advanceAmount: roundCurrency(val),
@@ -93,10 +98,10 @@ export function parseDirectBookingAdvance(
 
     // Caso 2: "Monto abonado: S/ 150.00 · ..." o legacy "Adelanto recibido: S/ 150.00 · ..."
     const prefixMatch = raw.match(
-        /^(?:Monto abonado|Adelanto recibido):\s*S\/\.?\s*(\d+(?:[.,]\d{1,2})?)(?:\s*·\s*(.*))?$/i,
+        /^(?:Monto abonado|Adelanto recibido):\s*S\/\.?\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d{1,2})?)(?:\s*·\s*(.*))?$/i,
     );
     if (prefixMatch) {
-        const val = Number(prefixMatch[1].replace(",", "."));
+        const val = parseAmountText(prefixMatch[1]);
         const extra = (prefixMatch[2] ?? "").trim() || null;
         if (Number.isFinite(val) && val >= 0) {
             return {
@@ -111,10 +116,10 @@ export function parseDirectBookingAdvance(
     }
 
     const inlineMatch = raw.match(
-        /adelant[oó]\s*(?:de\s*)?(?:s\/\.?\s*)?(\d+(?:[.,]\d{1,2})?)/i,
+        /adelant[oó]\s*(?:de\s*)?(?:s\/\.?\s*)?((?:\d{1,3}(?:,\d{3})+|\d+)(?:[.,]\d{1,2})?)/i,
     );
     if (inlineMatch) {
-        const val = Number(inlineMatch[1].replace(",", "."));
+        const val = parseAmountText(inlineMatch[1]);
         if (Number.isFinite(val) && val >= 0) {
             return {
                 advanceAmount: roundCurrency(val),

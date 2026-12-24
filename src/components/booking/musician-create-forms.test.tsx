@@ -4,19 +4,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import MusicianCreateBookingForm from "./musician-create-booking-form";
 import MusicianCreateLinkForm from "./musician-create-link-form";
 
-const { createBooking, getProfile, listMembers, apiFetch, autocomplete } = vi.hoisted(() => ({
+const { createBooking, getProfile, listMembers, apiFetch, autocomplete, getAvailability, getFee } = vi.hoisted(() => ({
     createBooking: vi.fn(),
     getProfile: vi.fn(),
     listMembers: vi.fn(),
     apiFetch: vi.fn(),
     autocomplete: vi.fn(),
+    getAvailability: vi.fn(),
+    getFee: vi.fn(),
 }));
 
 vi.mock("@/lib/bookings", () => ({ createMusicianBooking: createBooking }));
+vi.mock("@/lib/availability", () => ({ getMyAvailability: getAvailability }));
 vi.mock("@/lib/profiles", () => ({ getMusicianProfile: getProfile }));
 vi.mock("@/lib/ensemble-members", () => ({ listEnsembleMembers: listMembers }));
 vi.mock("@/lib/booking-links", () => ({ autocompleteBookingLink: autocomplete }));
-vi.mock("@/lib/payments", () => ({ getPlatformPaymentInstructions: vi.fn().mockResolvedValue({ platform_fee_percent: 2 }) }));
+vi.mock("@/lib/payments", () => ({ getPlatformPaymentInstructions: getFee }));
 vi.mock("@/lib/api", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/lib/api")>()), apiFetch }));
 vi.mock("@/lib/geocoding", async (importOriginal) => ({
     ...(await importOriginal<typeof import("@/lib/geocoding")>()),
@@ -42,6 +45,8 @@ const agreement = {
 
 beforeEach(() => {
     vi.clearAllMocks();
+    getAvailability.mockResolvedValue([]);
+    getFee.mockResolvedValue({ platform_fee_percent: 2 });
     getProfile.mockResolvedValue({ profile_type: "group" });
     listMembers.mockResolvedValue([
         { id: "m1", fullname: "Rosa Medina", status: "active", specialties: ["Voz"] },
@@ -86,6 +91,31 @@ describe("nueva contrata", () => {
         });
         expect(await screen.findByText("Contrata guardada")).toBeTruthy();
         expect(onCreated).toHaveBeenCalledWith({ id: "b1" });
+    });
+});
+
+describe("horario y comisión", () => {
+    it("avisa que está fuera del horario publicado sin impedir guardar", async () => {
+        // 2099-01-21 es miércoles (3); solo publicó los lunes.
+        getAvailability.mockResolvedValue([{ id: "s", day_of_week: 1, start_time: "18:00", end_time: "23:00" }]);
+        createBooking.mockResolvedValue({ id: "b1" });
+        const user = userEvent.setup();
+        render(<MusicianCreateBookingForm />);
+        await dictate(user);
+        expect(await screen.findByText(/fuera de tu horario publicado/)).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Guardar contrata" }));
+        await waitFor(() => expect(createBooking).toHaveBeenCalledTimes(1));
+    });
+
+    it("si no se conoce la comisión lo dice en lugar de mostrar 0 %", async () => {
+        getFee.mockRejectedValueOnce(new Error("sin red"));
+        const user = userEvent.setup();
+        render(<MusicianCreateLinkForm onCreated={vi.fn()} onClose={vi.fn()} />);
+        await user.type(screen.getByRole("textbox", { name: /Monto acordado/ }), "500");
+        expect(await screen.findByText(/No pudimos calcular la tarifa/)).toBeTruthy();
+        await user.click(screen.getByRole("button", { name: "Reintentar" }));
+        await waitFor(() => expect(screen.queryByText(/No pudimos calcular la tarifa/)).toBeNull());
+        expect(getFee).toHaveBeenCalledTimes(2);
     });
 });
 

@@ -24,6 +24,18 @@ import { getPostLoginPath } from "@/lib/profiles";
 import { UI } from "@/lib/ui-classes";
 import type { UserRole } from "@/types/api";
 
+/** Adónde iba la persona antes de entrar con Google o Facebook. Solo rutas de esta web. */
+function pendingRedirect(): string | null {
+    let target: string | null = null;
+    try {
+        target = window.sessionStorage.getItem(ONBOARDING_REDIRECT_STORAGE_KEY);
+    } catch {
+        // Sin almacenamiento queda la dirección.
+    }
+    target ??= new URLSearchParams(window.location.search).get("redirect");
+    return target && target.startsWith("/") && !target.startsWith("//") ? target : null;
+}
+
 export default function CompleteRolePage() {
     const router = useRouter();
     const { refresh } = useAuth();
@@ -143,6 +155,8 @@ export default function CompleteRolePage() {
                     step: "profile",
                     role: user.role,
                 });
+                const target = pendingRedirect();
+                if (target) params.set("redirect", target);
                 router.replace(`/register?${params.toString()}`);
             } else {
                 router.replace(getPostLoginPath(user.role, user.is_verified, user.is_ensemble_member));

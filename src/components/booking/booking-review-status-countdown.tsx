@@ -109,7 +109,7 @@ export default function BookingReviewStatusCountdown({
                                     ? "Caso en revisión"
                                     : isUnlocked
                                       ? booking.money_state === "paid_to_artist"
-                                          ? "Pagado al artista"
+                                          ? "Pagado al músico"
                                           : "El plazo para reclamar terminó"
                                       : isEventFinished
                                         ? "Plazo del cliente para calificar o reclamar"
@@ -140,15 +140,15 @@ export default function BookingReviewStatusCountdown({
                                 ? "El dinero sigue retenido mientras el equipo de Chivapp revisa el caso."
                                 : isUnlocked
                                   ? booking.money_state === "paid_to_artist"
-                                      ? "Chivapp ya transfirió la tarifa al artista."
+                                      ? "Chivapp ya transfirió la tarifa al músico."
                                       : role === "musician"
                                         ? "Tu pago ya se puede transferir. Las calificaciones que falten todavía se pueden registrar."
-                                        : `El pago ya se puede transferir al artista. Si necesitas ayuda, escríbenos a ${SUPPORT_EMAIL}.`
+                                        : `El pago ya se puede transferir al músico. Si necesitas ayuda, escríbenos a ${SUPPORT_EMAIL}.`
                                   : isEventFinished
                                     ? role === "musician"
                                         ? `Tu pago se habilita cuando el cliente califica conforme o cuando vence el plazo, el ${deadlineLabel}.`
-                                        : `Tienes hasta el ${deadlineLabel}. Si todo salió bien, al calificar se habilita el pago al artista.`
-                                    : "Cuando termine el show, el cliente tiene 24 horas para calificar o reclamar antes de que se pague al artista."}
+                                        : `Tienes hasta el ${deadlineLabel}. Si todo salió bien, al calificar se habilita el pago al músico.`
+                                    : "Cuando termine el show, el cliente tiene 24 horas para calificar o reclamar antes de que se pague al músico."}
                         </p>
                     </div>
                 </div>

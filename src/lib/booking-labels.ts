@@ -1,4 +1,5 @@
 import type { BookingStatus } from "@/types/api";
+import { formatClock } from "@/lib/event-duration";
 
 export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
     requested: "Solicitud enviada",
@@ -8,7 +9,7 @@ export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
     payment_retained: "Reserva confirmada",
     change_pending: "Cambio por confirmar",
     in_progress: "Evento en curso",
-    payment_released: "Pagado al artista",
+    payment_released: "Pagado al músico",
     completed: "Evento finalizado",
     cancelled: "Cancelada",
 };
@@ -37,17 +38,17 @@ export function getBookingStatusLabel(
 }
 
 export const BOOKING_STATUS_HINTS: Record<BookingStatus, string> = {
-    requested: "Espera la cotización del artista. Si tarda, puedes pedir cotización a otros artistas.",
-    accepted: "El artista envió su cotización: revisa el precio, acepta el acuerdo y paga para confirmar tu fecha.",
+    requested: "Espera la cotización del músico. Si tarda, puedes pedir cotización a otros músicos.",
+    accepted: "El músico envió su cotización: revisa el precio, acepta el acuerdo y paga para confirmar tu fecha.",
     contract_pending: "Aceptaste la cotización. Falta el pago para confirmar tu fecha.",
     contract_signed: "Ya aceptaste el acuerdo. Falta el pago para confirmar tu fecha.",
     payment_retained:
-        "Tu fecha está confirmada. Chatea con el artista y mira por dónde viene el día del evento.",
+        "Tu fecha está confirmada. Chatea con el músico y mira por dónde viene el día del evento.",
     change_pending:
         "Hay una solicitud de cambio de datos del evento pendiente de respuesta.",
     in_progress:
         "El show está en marcha. Cuando termine, cuéntanos cómo te fue.",
-    payment_released: "El pago ya fue entregado al artista.",
+    payment_released: "El pago ya fue entregado al músico.",
     completed: "El show terminó y la reserva está cerrada.",
     cancelled: "Esta reserva fue cancelada.",
 };
@@ -209,12 +210,21 @@ export function formatBookingDate(date: string): string {
 }
 
 export function formatBookingTime(time: string): string {
-    return time.slice(0, 5);
+    return formatClock(time);
 }
 
 export function formatCurrency(amount: number | string | null | undefined): string {
     return `S/ ${toAmount(amount).toLocaleString("es-PE", {
         minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    })}`;
+}
+
+/** Precio de referencia de un perfil («Desde S/ 1,200»): sin céntimos cuando son cero. */
+export function formatRate(amount: number | string | null | undefined): string {
+    const value = toAmount(amount);
+    return `S/ ${value.toLocaleString("es-PE", {
+        minimumFractionDigits: Number.isInteger(value) ? 0 : 2,
         maximumFractionDigits: 2,
     })}`;
 }
@@ -227,8 +237,9 @@ export function formatQuotedAt(date: string | null): string | null {
         day: "numeric",
         month: "short",
         year: "numeric",
-        hour: "2-digit",
+        hour: "numeric",
         minute: "2-digit",
+        hour12: true,
     });
 }
 
@@ -243,7 +254,7 @@ export function isEventUpcoming(eventDate: string, startTime: string): boolean {
 export const PAYMENT_STATUS_LABELS: Record<string, string> = {
     initiated: "Iniciado",
     retained: "Pago protegido",
-    released: "Pagado al artista",
+    released: "Pagado al músico",
     failed: "Fallido",
     refunded: "Reembolsado",
     rejected: "Rechazado",

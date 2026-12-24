@@ -14,6 +14,7 @@ import {
     respondMyBookingMemberInvite,
 } from "@/lib/ensemble-members";
 import type { EnsembleMemberOut, BookingMemberInviteOut } from "@/types/api";
+import { formatClock } from "@/lib/event-duration";
 
 export default function MusicianOnboardingOverlay() {
     const [ensembleInvites, setEnsembleInvites] = useState<EnsembleMemberOut[]>([]);
@@ -179,7 +180,7 @@ export default function MusicianOnboardingOverlay() {
                                                     <span>
                                                         {formatPeruDate(currentCall.event_date)}
                                                         {currentCall.start_time
-                                                            ? ` · ${String(currentCall.start_time).slice(0, 5)}`
+                                                            ? ` · ${formatClock(String(currentCall.start_time))}`
                                                             : ""}
                                                     </span>
                                                 </div>

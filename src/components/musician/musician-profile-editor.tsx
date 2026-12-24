@@ -1,5 +1,6 @@
 "use client";
 
+import LoadFailed from "@/components/ui/load-failed";
 import { useEffect, useState } from "react";
 import MusicianProfileWizard from "@/components/musician/musician-profile-wizard";
 import EnsembleMemberProfileEditor from "@/components/musician/ensemble-member-profile-editor";
@@ -35,7 +36,15 @@ export default function MusicianProfileEditor() {
     }
 
     if (!profile) {
-        return <div className="p-8 text-center text-default-500">Error al cargar perfil.</div>;
+        return (
+            <LoadFailed
+                title="No se pudo cargar tu perfil"
+                onRetry={() => {
+                    setIsLoading(true);
+                    void loadProfile();
+                }}
+            />
+        );
     }
 
     // Si es un integrante que aún no convierte su perfil a pro

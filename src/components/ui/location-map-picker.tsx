@@ -355,13 +355,13 @@ export default function LocationMapPicker({
     const handleFinalError = (err: GeolocationPositionError) => {
       console.error("Ubicación error", err);
       let errMsg =
-        "Permite el acceso a la ubicación desde el ícono junto a la barra de direcciones, o pega el link de WhatsApp / Google Maps.";
+        "Permite el acceso a la ubicación desde el ícono junto a la barra de direcciones, o pega el enlace de WhatsApp / Google Maps.";
       if (err.code === err.TIMEOUT) {
         errMsg =
-          "Se agotó el tiempo buscando el GPS. Puedes tocar el mapa o pegar el link de WhatsApp.";
+          "Se agotó el tiempo buscando el GPS. Puedes tocar el mapa o pegar el enlace de WhatsApp.";
       } else if (err.code === err.POSITION_UNAVAILABLE) {
         errMsg =
-          "Tu dispositivo no reportó señal GPS. Toca el mapa o pega el link de ubicación de WhatsApp.";
+          "Tu dispositivo no reportó señal GPS. Toca el mapa o pega el enlace de ubicación de WhatsApp.";
       }
 
       addToast({
@@ -571,7 +571,7 @@ export default function LocationMapPicker({
             className="text-success shrink-0"
             width={15}
           />
-          Puedes pegar un link de WhatsApp / Google Maps
+          Puedes pegar un enlace de WhatsApp / Google Maps
         </span>
         <div className="flex flex-wrap items-center gap-1.5">
           <Button
@@ -612,9 +612,9 @@ export default function LocationMapPicker({
       <div className="relative z-30 flex gap-2 items-start">
         <div className="flex-1 min-w-0 relative">
           <Input
-            label="Dirección exacta o link de Maps"
+            label="Dirección exacta o enlace de Maps"
             labelPlacement="outside"
-            placeholder="Ej. Av. Mariscal Cáceres 820, Ayacucho o pega link de Maps"
+            placeholder="Ej. Av. Mariscal Cáceres 820, Ayacucho o pega enlace de Maps"
             description="Escribe la calle, pega la ubicación compartida de WhatsApp o toca el mapa para fijar el pin."
             value={searchQuery}
             onPaste={(e) => {

@@ -49,7 +49,7 @@ export function SelectableCard({
                     selected
                         ? `Quitar a ${name} de la cotización múltiple`
                         : blocked
-                          ? `Límite de ${MULTI_QUOTE_MAX} artistas alcanzado`
+                          ? `Límite de ${MULTI_QUOTE_MAX} músicos alcanzado`
                           : `Agregar a ${name} a la cotización múltiple`
                 }
                 disabled={blocked}
@@ -97,14 +97,14 @@ export function MultiQuoteBar({ selected, eventDate, onClear }: BarProps) {
         >
             <div className="min-w-0">
                 <p className="text-sm font-semibold text-foreground">
-                    {count} de {MULTI_QUOTE_MAX} artistas elegidos
+                    {count} de {MULTI_QUOTE_MAX} músicos elegidos
                 </p>
                 <p className="truncate text-xs text-default-600">
                     {count === 0
-                        ? `Toca las tarjetas para elegir entre ${MULTI_QUOTE_MIN} y ${MULTI_QUOTE_MAX} artistas.`
+                        ? `Toca las tarjetas para elegir entre ${MULTI_QUOTE_MIN} y ${MULTI_QUOTE_MAX} músicos.`
                         : ready
                           ? selected.map((item) => item.name).join(" · ")
-                          : `Elige al menos ${MULTI_QUOTE_MIN} artistas para continuar.`}
+                          : `Elige al menos ${MULTI_QUOTE_MIN} músicos para continuar.`}
                 </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">

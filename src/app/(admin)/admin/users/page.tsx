@@ -32,7 +32,7 @@ import type { AdminUserOut } from "@/types/api";
 
 const ROLE_LABELS: Record<string, string> = {
     musician: "Músico",
-    contractor: "Contratista",
+    contractor: "Cliente",
     admin: "Admin",
 };
 
@@ -170,7 +170,7 @@ export default function AdminUsersPage() {
                 >
                     <SelectItem key="all">Todos</SelectItem>
                     <SelectItem key="musician">Músicos</SelectItem>
-                    <SelectItem key="contractor">Contratistas</SelectItem>
+                    <SelectItem key="contractor">Clientes</SelectItem>
                     <SelectItem key="admin">Admins</SelectItem>
                 </Select>
                 <Button color="primary" radius="lg" className="sm:self-end" onPress={load}>
@@ -194,7 +194,7 @@ export default function AdminUsersPage() {
                         <TableColumn>Registro</TableColumn>
                     </TableHeader>
                     <TableBody
-                        emptyContent={loading ? "Cargando…" : "Sin usuarios"}
+                        emptyContent={loading ? "Cargando…" : loadError ? "No se pudieron cargar los usuarios." : "Sin usuarios"}
                         isLoading={loading}
                         items={users}
                     >

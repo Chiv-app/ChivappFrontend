@@ -16,7 +16,7 @@ type Props = {
 export default function SignaturePad({
   value,
   onChange,
-  label = "Firma del contratista",
+  label = "Firma del cliente",
   helperText = "Firma con el mouse o el dedo, o escribe tu nombre como firma. Se incorporará al contrato PDF.",
   isInvalid = false,
   errorMessage,

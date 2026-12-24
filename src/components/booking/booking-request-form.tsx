@@ -320,7 +320,7 @@ export default function BookingRequestForm({ musician, initialDate, onSuccess }:
       addToast({
         title: "Cuenta no habilitada para reservar",
         description:
-          "Solo las cuentas de cliente/contratista pueden enviar solicitudes de reserva. Usa la opción para continuar como cliente.",
+          "Solo las cuentas de cliente pueden enviar solicitudes de reserva. Usa la opción para continuar como cliente.",
         color: "warning",
       });
       return;
@@ -1147,7 +1147,7 @@ export default function BookingRequestForm({ musician, initialDate, onSuccess }:
               Sesión activa como {user.role === "musician" ? "músico" : "administrador"} ({user.email})
             </p>
             <p className="text-default-600 m-0">
-              Para enviar una solicitud de cotización necesitas usar una cuenta de cliente/contratista.
+              Para enviar una solicitud de cotización necesitas usar una cuenta de cliente.
             </p>
           </div>
           <Button

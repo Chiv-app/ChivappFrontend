@@ -6,6 +6,7 @@ import { Icon } from "@iconify/react";
 import StarRating from "@/components/booking/star-rating";
 import { closeShow, reportShowProblem } from "@/lib/bookings";
 import { formatCurrency } from "@/lib/booking-labels";
+import { isDirectExternalBooking } from "@/lib/platform-fee";
 import type { BookingOut, ShowProblemKind } from "@/types/api";
 
 type View = "rate" | "problem" | "closed" | "reported";
@@ -32,6 +33,7 @@ export default function BookingCloseShowCard({
     onShareAchievement: () => void;
     onSplitWithTeam: () => void;
 }) {
+    const isDirect = isDirectExternalBooking(booking);
     const [view, setView] = useState<View>("rate");
     const [rating, setRating] = useState(5);
     const [comment, setComment] = useState("");
@@ -137,7 +139,8 @@ export default function BookingCloseShowCard({
                     <div>
                         <h3 className="text-lg font-bold text-foreground">¿Qué pasó?</h3>
                         <p className="text-sm text-default-600">
-                            El equipo de Chivapp revisará el caso. Mientras tanto, el dinero queda protegido.
+                            El equipo de Chivapp revisará el caso.
+                            {isDirect ? "" : " Mientras tanto, el dinero queda protegido."}
                         </p>
                     </div>
                     <fieldset className="flex flex-col gap-2" disabled={isSaving}>
@@ -208,8 +211,8 @@ export default function BookingCloseShowCard({
                         </p>
                         <p className="text-sm text-default-600">
                             {view === "closed"
-                                ? "Le pedimos al cliente que confirme y te califique. Te avisaremos cuando tu pago esté listo."
-                                : "Revisaremos el caso y te avisaremos. El dinero sigue protegido."}
+                                ? `Le pedimos al cliente que confirme y te califique.${isDirect ? "" : " Te avisaremos cuando tu pago esté listo."}`
+                                : `Revisaremos el caso y te avisaremos.${isDirect ? "" : " El dinero sigue protegido."}`}
                         </p>
                     </div>
                 </div>

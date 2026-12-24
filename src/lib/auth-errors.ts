@@ -13,6 +13,6 @@ export function isMusicianNameTakenError(message: string): boolean {
     if (isUsernameTakenError(message)) {
         return false;
     }
-    return /(nombre de artista|perfil con ese nombre|músico registrado con ese nombre|artista registrado)/i.test(message);
+    return /(nombre artístico|perfil con ese nombre|músico registrado con ese nombre|músico registrado)/i.test(message);
 }
 

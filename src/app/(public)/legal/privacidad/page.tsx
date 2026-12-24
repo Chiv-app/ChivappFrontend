@@ -51,7 +51,7 @@ export default function PrivacyPage() {
                 <p>
                     En {SITE_NAME} valoramos y respetamos tu derecho a la privacidad. Esta Política de
                     Privacidad describe cómo recopilamos, utilizamos, almacenamos, divulgamos y protegemos
-                    la información personal de nuestros usuarios (contratistas y músicos).
+                    la información personal de nuestros usuarios (clientes y músicos).
                 </p>
                 <p>
                     El tratamiento de datos personales en {SITE_NAME} se realiza en estricto cumplimiento de la{" "}
@@ -86,7 +86,7 @@ export default function PrivacyPage() {
                     <li>
                         <strong className="text-foreground">Datos de transacciones y reservas:</strong>{" "}
                         fechas, horarios, ubicaciones de los eventos, requerimientos artísticos, mensajería interna entre
-                        contratista y músico, contratos electrónicos celebrados, importes facturados y comprobantes de pago.
+                        cliente y músico, contratos electrónicos celebrados, importes facturados y comprobantes de pago.
                     </li>
                     <li>
                         <strong className="text-foreground">Datos del asistente de WhatsApp (músicos y sus clientes):</strong>{" "}
@@ -131,7 +131,7 @@ export default function PrivacyPage() {
                 <p>
                     Respecto a los datos de cobro de los músicos (cuentas bancarias, CCI y números de billetera digital), estos se custodian bajo
                     mecanismos de cifrado y se emplean <strong className="text-foreground">únicamente</strong> para transferir el dinero acordado una vez
-                    que el servicio musical ha sido ejecutado satisfactoriamente. Ningún contratista u otro usuario tiene acceso a dicha información financiera.
+                    que el servicio musical ha sido ejecutado satisfactoriamente. Ningún cliente u otro usuario tiene acceso a dicha información financiera.
                 </p>
             </Section>
 
@@ -144,7 +144,7 @@ export default function PrivacyPage() {
                     <li>Responder por WhatsApp, a nombre del músico y solo cuando el cliente escribe primero, consultas de tarifas y disponibilidad mediante el asistente, y entregar el enlace para completar la reserva y el pago.</li>
                     <li>Garantizar la seguridad de la plataforma, prevenir fraudes, usurpación de identidad y actividades ilícitas.</li>
                     <li>Remitir notificaciones transaccionales y operativas (confirmación de reserva, avisos de pago y de cambios en tu reserva) mediante correo electrónico o mensajería.</li>
-                    <li>Atender solicitudes, reclamos, quejas o disputas mediante nuestro centro de soporte y mediación.</li>
+                    <li>Atender solicitudes y reclamos mediante nuestro centro de soporte y mediación.</li>
                     <li>Cumplir con mandatos judiciales, normativas tributarias (SUNAT) y demás obligaciones legales aplicables en el Perú.</li>
                 </ul>
             </Section>

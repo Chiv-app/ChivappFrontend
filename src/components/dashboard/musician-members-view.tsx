@@ -1,5 +1,6 @@
 "use client";
 
+import LoadFailed from "@/components/ui/load-failed";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -840,6 +841,15 @@ export default function MusicianMembersView() {
             <div className="w-full flex flex-col gap-4">
                 <div className="h-14 rounded-2xl bg-content1/60 border border-default-200/70 animate-pulse" />
                 <div className="h-96 rounded-3xl bg-content1/60 border border-default-200/70 animate-pulse" />
+            </div>
+        );
+    }
+
+    if (loadError && members.length === 0) {
+        return (
+            <div className="flex w-full flex-col gap-4">
+                <DashboardModuleHeader title="Integrantes" subNav={EQUIPO_SUB_NAV} subNavAriaLabel="Secciones de Equipo" />
+                <LoadFailed title="No se pudieron cargar los integrantes" message={loadError} onRetry={() => void retryLoad()} />
             </div>
         );
     }

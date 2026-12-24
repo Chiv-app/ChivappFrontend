@@ -46,6 +46,7 @@ import BookingAchievementShareModal from "@/components/booking/booking-achieveme
 import type { BookingOut } from "@/types/api";
 import { contractorPayableTotal, estimateNormalServiceFee, platformFeeAmount } from "@/lib/platform-fee";
 import FirstBookingPromoBanner from "@/components/booking/first-booking-promo-banner";
+import { formatClock } from "@/lib/event-duration";
 
 function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -513,13 +514,13 @@ export default function CheckoutClient({
       location?.city || linkData.musician.location_city || "Por definir";
     const instrumentsLabel = linkData.musician.instruments?.length
       ? linkData.musician.instruments.join(", ")
-      : "Según perfil del artista";
+      : "Según perfil del músico";
     const genresLabel = linkData.musician.genres?.length
       ? linkData.musician.genres.join(", ")
-      : "Según perfil del artista";
+      : "Según perfil del músico";
 
     const replacements: Record<string, string> = {
-      "{{nombre_artista}}": escapeHtml(linkData.musician.stage_name || "Artista"),
+      "{{nombre_artista}}": escapeHtml(linkData.musician.stage_name || "Músico"),
       "{{documento_artista}}": "Visible en el contrato PDF final tras confirmar",
       "{{correo_artista}}": "Visible en el contrato PDF final tras confirmar",
       "{{telefono_artista}}": "Visible en el contrato PDF final tras confirmar",
@@ -561,7 +562,7 @@ export default function CheckoutClient({
         isDirectMode
           ? directAdvanceAmount != null
             ? formatCurrency(directAdvanceAmount)
-            : "Gestionado directamente con el artista"
+            : "Gestionado directamente con el músico"
           : formatCurrency(totalPayable),
       ),
       "{{saldo_pendiente}}": escapeHtml(
@@ -980,7 +981,7 @@ export default function CheckoutClient({
         addToast({
           title: "¡Reserva confirmada!",
           description:
-            "El contrato digital quedó firmado y tu fecha está confirmada en la agenda del artista.",
+            "El contrato digital quedó firmado y tu fecha está confirmada en la agenda del músico.",
           color: "success",
         });
       } else {
@@ -1419,7 +1420,7 @@ export default function CheckoutClient({
                     Acuerdo directo con {linkData.musician.stage_name} · Sin cobro adicional en este enlace
                   </p>
                   <p className="text-default-600 mt-0.5">
-                    Este enlace es únicamente para confirmar la <strong>ubicación exacta en el mapa GPS</strong>, registrar tus <strong>datos de contratista</strong> y <strong>firmar el contrato digital</strong> de tu presentación.
+                    Este enlace es únicamente para confirmar la <strong>ubicación exacta en el mapa GPS</strong>, registrar tus <strong>datos de cliente</strong> y <strong>firmar el contrato digital</strong> de tu presentación.
                   </p>
                 </div>
               </div>
@@ -2227,7 +2228,7 @@ export default function CheckoutClient({
                         </p>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-default-600">
                           <div>
-                            <span className="text-default-500">Artista:</span>{" "}
+                            <span className="text-default-500">Músico:</span>{" "}
                             <strong className="text-foreground">
                               {linkData.musician.stage_name}
                             </strong>
@@ -2238,7 +2239,7 @@ export default function CheckoutClient({
                             </span>{" "}
                             <strong className="text-foreground">
                               {formatPeruDate(booking.event_date || eventDate)} ·{" "}
-                              {(booking.start_time || startTime).slice(0, 5)}
+                              {formatClock(booking.start_time || startTime)}
                             </strong>
                           </div>
                           <div>
@@ -2288,7 +2289,7 @@ export default function CheckoutClient({
                               htmlFor="checkout-postpay-notes"
                               className="block text-xs font-semibold text-default-700 mb-1"
                             >
-                              Referencia o nota para el artista (opcional)
+                              Referencia o nota para el músico (opcional)
                             </label>
                             <textarea
                               id="checkout-postpay-notes"
@@ -2354,7 +2355,7 @@ export default function CheckoutClient({
                                 addToast({
                                   title: "Ubicación guardada",
                                   description:
-                                    "El artista ya puede ver la dirección exacta de tu evento.",
+                                    "El músico ya puede ver la dirección exacta de tu evento.",
                                   color: "success",
                                 });
                               } catch (err) {
@@ -2397,7 +2398,7 @@ export default function CheckoutClient({
                           <li>
                             Desde el panel de tu reserva puedes descargar el
                             contrato firmado en PDF y coordinar detalles con el
-                            artista.
+                            músico.
                           </li>
                           <li>
                             Al finalizar el evento, deja tu reseña para cerrar
@@ -2504,7 +2505,7 @@ export default function CheckoutClient({
                             icon="lucide:handshake"
                             className="w-4 h-4 text-secondary"
                           />
-                          Modalidad de acuerdo directo con el artista (0 % comisión Chivapp)
+                          Modalidad de acuerdo directo con el músico (0 % comisión Chivapp)
                         </p>
                         <p>
                           El pago de los honorarios ({formatCurrency(linkData.price)}) se gestiona directamente con{" "}
@@ -2529,7 +2530,7 @@ export default function CheckoutClient({
                           evento. Si cancelas con{" "}
                           {linkData.cancellation_policy?.full_refund_min_days ?? 15}{" "}
                           días calendario o más de anticipación recibes el 100% de
-                          la tarifa del artista; entre{" "}
+                          la tarifa del músico; entre{" "}
                           {linkData.cancellation_policy?.partial_refund_min_days ?? 7}{" "}
                           y{" "}
                           {(linkData.cancellation_policy?.full_refund_min_days ?? 15) - 1}{" "}
@@ -2628,7 +2629,7 @@ export default function CheckoutClient({
                     <div>
                       <span className="text-xs text-default-500 block font-medium">
                         {isDirectMode
-                          ? "Honorarios acordados directamente con el artista (sin cobro en este enlace):"
+                          ? "Honorarios acordados directamente con el músico (sin cobro en este enlace):"
                           : "Total a pagar ahora:"}
                       </span>
                       <span className="text-3xl font-black text-primary">
@@ -2746,7 +2747,7 @@ export default function CheckoutClient({
                 ) : isFirstBookingPromo ? (
                   <div className="flex justify-between items-center gap-3 text-sm">
                     <span className="text-default-500 min-w-0">
-                      Comisión y pasarela (1ra contrata)
+                      Comisión y pasarela (1.ª reserva)
                     </span>
                     <span className="inline-flex items-center gap-2 shrink-0 whitespace-nowrap tabular-nums">
                       {normalServiceFee > 0 ? (
@@ -2790,15 +2791,15 @@ export default function CheckoutClient({
                 <div className="space-y-1">
                   <span className="text-xs uppercase tracking-wider text-primary font-extrabold block">
                     {isDirectMode
-                      ? "Acuerdo directo con el artista"
+                      ? "Acuerdo directo con el músico"
                       : isFirstBookingPromo
-                        ? "1ra contrata sin comisiones"
+                        ? "1.ª reserva sin comisiones"
                         : "Costo total del evento"}
                   </span>
                   <span className="text-xs text-success font-semibold flex items-center gap-1.5">
                     <Icon icon="lucide:check-circle" className="w-3.5 h-3.5" />{" "}
                     {isDirectMode
-                      ? "Solo firma digital · Sin cobro en este link"
+                      ? "Solo firma digital · Sin cobro en este enlace"
                       : isFirstBookingPromo
                         ? "Solo pagas el precio del músico · Pago protegido"
                         : "Pago único y seguro"}
@@ -2854,17 +2855,17 @@ export default function CheckoutClient({
                 ) : (
                   <>
                     <p>
-                      <strong>Artista / agrupación:</strong>{" "}
+                      <strong>Músico / agrupación:</strong>{" "}
                       {linkData.musician.stage_name}
                     </p>
                     <p>
-                      <strong>Contratista:</strong>{" "}
+                      <strong>Cliente:</strong>{" "}
                       {fullname || "Por completar"} ({email || "sin correo"})
                     </p>
                     <p>
                       <strong>Fecha y hora del evento:</strong>{" "}
                       {eventDate || "Por definir"} a las{" "}
-                      {startTime || "Por definir"}
+                      {formatClock(startTime) || "Por definir"}
                     </p>
                     <p>
                       <strong>Tipo de evento y ubicación:</strong>{" "}

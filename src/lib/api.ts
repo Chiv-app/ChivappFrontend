@@ -175,7 +175,26 @@ export function translateValidationItem(item: {
     return field ? `${field}: ${msg}` : msg;
 }
 
+/** Textos técnicos que ponen el servidor o la red, no escritos para personas. */
+const TECHNICAL_ERROR = /^(internal server error|not found|bad gateway|service unavailable|gateway time-?out|method not allowed|not authenticated|unauthorized|forbidden|error:? \d+)\.?$/i;
+
+export function friendlyStatusMessage(status: number): string {
+    if (status === 401) return "Tu sesión terminó. Inicia sesión de nuevo.";
+    if (status === 403) return "No tienes permiso para hacer esto.";
+    if (status === 404) return "No encontramos lo que buscas.";
+    if (status === 413) return "El archivo pesa demasiado. Prueba con uno más liviano.";
+    if (status === 429) return "Hiciste muchos intentos seguidos. Espera un minuto e inténtalo de nuevo.";
+    if (status >= 500) return "Tuvimos un problema de nuestro lado. Inténtalo de nuevo en un momento.";
+    return "No pudimos completar la acción. Inténtalo de nuevo.";
+}
+
 async function parseErrorMessage(res: Response): Promise<string> {
+    const message = await readServerMessage(res);
+    const isTechnical = !message || TECHNICAL_ERROR.test(message.trim()) || /rate limit exceeded|\d+ per \d+/i.test(message);
+    return isTechnical ? friendlyStatusMessage(res.status) : message;
+}
+
+async function readServerMessage(res: Response): Promise<string | null> {
     try {
         const body = await res.json();
         if (typeof body.detail === "string") return body.detail;
@@ -189,7 +208,7 @@ async function parseErrorMessage(res: Response): Promise<string> {
     } catch {
         // ignore parse errors
     }
-    return `Error ${res.status}`;
+    return null;
 }
 
 function shouldBroadcastUnauthorized(endpoint: string): boolean {

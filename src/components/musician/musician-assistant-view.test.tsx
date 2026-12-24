@@ -198,13 +198,13 @@ describe("Guardado único de «Entrenar la IA»", () => {
     await goSection(user, /Lo que sabe/);
     await user.type(await screen.findByLabelText("Pregunta del cliente"), "¿Piden anticipo?");
     await user.type(screen.getByLabelText("Tu respuesta"), "La mitad.");
-    api.createAssistantKnowledge.mockRejectedValue(new Error("Eso lo define tu contrata."));
+    api.createAssistantKnowledge.mockRejectedValue(new Error("Eso lo define tu contrato."));
 
     await user.click(screen.getByRole("button", { name: "Guardar y probar" }));
 
     const alert = (await screen.findByText(/No se guardó esta parte/)).closest("[role=alert]") as HTMLElement;
     expect(within(alert).getByText(/necesita un nombre/)).toBeInTheDocument();
-    expect(within(alert).getByText(/Eso lo define tu contrata/)).toBeInTheDocument();
+    expect(within(alert).getByText(/Eso lo define tu contrato/)).toBeInTheDocument();
     expect(api.updateAssistantConfig).toHaveBeenCalledTimes(1);
     expect(api.updateAssistantConfig.mock.calls[0][0]).toMatchObject({ tone: "breve" });
     expect(api.updateAssistantConfig.mock.calls[0][0]).not.toHaveProperty("packages");

@@ -77,6 +77,19 @@ describe("listas de reservas", () => {
         expect(screen.getAllByTestId("item").map((el) => el.textContent)).toEqual(["atender", "cercana", "lejana"]);
     });
 
+    it.each([
+        ["cliente", ContractorBookingsView],
+        ["músico", MusicianBookingsView],
+    ])("si falla la carga no dice que no hay reservas y deja reintentar (%s)", async (_, View) => {
+        m.listBookings.mockRejectedValueOnce(new Error("Tuvimos un problema"));
+        render(<View />);
+        expect(await screen.findByText("No se pudieron cargar tus reservas")).toBeInTheDocument();
+        expect(screen.queryByText("Todas")).not.toBeInTheDocument();
+        m.listBookings.mockResolvedValue([booking("b1", "2099-01-01")]);
+        await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+        expect(await screen.findByTestId("item")).toHaveTextContent("b1");
+    });
+
     it("sigue el pago pendiente hasta que se aprueba y recarga la reserva", async () => {
         m.params = "id=b1&mp_status=pending&payment_id=9";
         m.listBookings.mockResolvedValue([booking("b1", "2099-01-01", { status: "contract_pending" })]);

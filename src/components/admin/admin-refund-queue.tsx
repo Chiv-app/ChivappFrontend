@@ -32,7 +32,7 @@ import type { AdminRefundKind, AdminRefundTask } from "@/types/api";
 const KIND_LABEL: Record<AdminRefundKind, string> = {
     cancellation_approval: "Cancelación",
     cancellation_transfer: "Cancelación",
-    complaint_transfer: "Queja resuelta",
+    complaint_transfer: "Reclamo resuelto",
     payment_return: "Cobro por devolver",
 };
 

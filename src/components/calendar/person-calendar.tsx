@@ -222,7 +222,7 @@ export default function PersonCalendar({ role }: Props) {
                         <div className="relative" aria-hidden="true">
                             {HOURS.map((h) => (
                                 <div key={h} className="pr-2 text-right text-[11px] tabular-nums text-default-400" style={{ height: HOUR_PX }}>
-                                    {h === 0 ? "" : `${String(h).padStart(2, "0")}:00`}
+                                    {h === 0 ? "" : `${h % 12 || 12} ${h < 12 ? "a. m." : "p. m."}`}
                                 </div>
                             ))}
                         </div>

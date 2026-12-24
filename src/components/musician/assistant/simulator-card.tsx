@@ -38,7 +38,7 @@ const TOUGH_CLIENT_SCENARIOS = [
   },
   {
     id: "address_link",
-    label: "📍 Dirección y link",
+    label: "📍 Dirección y enlace",
     prompt: "Será en Av. Mariscal Cáceres 820, Huamanga. Soy Carlos Pérez",
   },
 ] as const;

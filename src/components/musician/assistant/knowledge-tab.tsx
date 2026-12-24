@@ -55,7 +55,7 @@ const SOURCES: { title: string; hint: string }[] = [
   { title: "Tu agenda", hint: "Chivapp y Google Calendar." },
   { title: "Tu perfil", hint: "Biografía, repertorio, qué incluye y video." },
   {
-    title: "Tu contrata y la política de Chivapp",
+    title: "Tu contrato y la política de Chivapp",
     hint: "Pago, cancelación, llegada y equipo.",
   },
   {
@@ -116,15 +116,15 @@ function ContractCard() {
   const facts = [
     "Pago: 100 % en un solo pago por Chivapp",
     `Cancelación: ${policy.full_refund_min_days} días o más, 100 %; de ${policy.partial_refund_min_days} a ${getPartialRefundMaxDays(policy)} días, ${policy.partial_refund_percent} %`,
-    "Llegada y montaje: según tu contrata",
-    "Equipo y logística: según tu contrata",
+    "Llegada y montaje: según tu contrato",
+    "Equipo y logística: según tu contrato",
   ];
 
   return (
     <SectionCard
-      title="De tu contrata"
+      title="De tu contrato"
       icon="material-symbols:contract-outline"
-      subtitle="El asistente lee tu contrata y la política de Chivapp tal cual. Si cambias tu contrata, cambia lo que responde. No hay que copiarla aquí."
+      subtitle="El asistente lee tu contrato y la política de Chivapp tal cual. Si cambias tu contrato, cambia lo que responde. No hay que copiarlo aquí."
       action={
         <Button
           as={Link}
@@ -135,7 +135,7 @@ function ContractCard() {
             <Icon icon="material-symbols:edit-outline" width={16} />
           }
         >
-          Editar mi contrata
+          Editar mi contrato
         </Button>
       }
     >

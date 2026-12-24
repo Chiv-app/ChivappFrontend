@@ -208,9 +208,9 @@ export default function ContractorProfileWizard() {
             const message =
                 error instanceof Error
                     ? error.message
-                    : "No se pudo cargar tu perfil de contratista.";
+                    : "No se pudo cargar tu perfil de cliente.";
             setLoadError(message);
-            addToast({ title: "Error", description: message, color: "danger" });
+            addToast({ title: "No se pudo cargar tu perfil", description: message, color: "danger" });
         } finally {
             setIsLoading(false);
         }
@@ -259,7 +259,7 @@ export default function ContractorProfileWizard() {
                 if (updated.status === "published") {
                     addToast({
                         title: "Cambios guardados",
-                        description: "Tu cuenta de contratista está activa y verificada.",
+                        description: "Tu cuenta de cliente está activa y verificada.",
                         color: "success",
                     });
                 } else {
@@ -316,7 +316,7 @@ export default function ContractorProfileWizard() {
             await refreshValidation();
             addToast({
                 title: "¡Perfil verificado!",
-                description: "Tu perfil de contratista quedó verificado automáticamente.",
+                description: "Tu perfil de cliente quedó verificado automáticamente.",
                 color: "success",
             });
         } catch (error) {

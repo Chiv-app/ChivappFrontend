@@ -55,7 +55,7 @@ export const MUSICIAN_NAV: DashboardNavItem[] = [
         label: "Agenda",
         icon: "material-symbols:calendar-month-rounded",
         category: "Operación",
-        description: "Reservas, calendario y links de pago",
+        description: "Reservas, calendario y enlaces de pago",
         matchPrefixes: ["/musician/bookings", "/musician/calendar", "/musician/links"],
         requiresVerification: true,
         subItems: [
@@ -78,7 +78,7 @@ export const MUSICIAN_NAV: DashboardNavItem[] = [
                 href: "/musician/links",
                 label: "Enlaces de pago",
                 icon: "material-symbols:add-link-rounded",
-                description: "Links rápidos de contratación y firma",
+                description: "Enlaces rápidos de contratación y firma",
                 requiresVerification: true,
             },
         ],
@@ -160,7 +160,7 @@ export const ADMIN_NAV: DashboardNavItem[] = [
     },
     {
         href: "/admin/contractors",
-        label: "Contratistas",
+        label: "Clientes",
         icon: "material-symbols:business-center",
     },
     {
@@ -202,8 +202,8 @@ export const ADMIN_MODULES: DashboardModule[] = [
     },
     {
         href: "/admin/contractors",
-        title: "Moderación de contratistas",
-        description: "Controla identidad y publicación de perfiles contratistas.",
+        title: "Moderación de clientes",
+        description: "Controla identidad y publicación de los perfiles de clientes.",
         icon: "material-symbols:business-center",
     },
     {
@@ -215,7 +215,7 @@ export const ADMIN_MODULES: DashboardModule[] = [
     {
         href: "/admin/payments",
         title: "Pagos",
-        description: "Paga a los músicos, transfiere reembolsos y resuelve quejas.",
+        description: "Paga a los músicos, transfiere reembolsos y resuelve reclamos.",
         icon: "material-symbols:payments",
     },
     {
@@ -396,7 +396,7 @@ export const CONTRACTOR_MODULES: DashboardModule[] = [
         href: "/contractor/operations",
         title: "Pagos y Gastos",
         description:
-            "Sigue tus pagos en garantía, liberaciones, disputas y reembolsos en un solo lugar.",
+            "Sigue tus pagos en garantía, liberaciones, reclamos y reembolsos en un solo lugar.",
         icon: "material-symbols:receipt-long-rounded",
     },
     {

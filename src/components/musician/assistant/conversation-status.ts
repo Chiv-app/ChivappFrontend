@@ -14,8 +14,9 @@ export type ConversationAiState = {
 
 function shortTime(value: string): string {
   return parseUtcDate(value).toLocaleTimeString("es-PE", {
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
+    hour12: true,
   });
 }
 
@@ -113,8 +114,9 @@ export function replyWindowNotice(
   const date = parseUtcDate(conv.reply_window_expires_at);
   const text = date.toLocaleString("es-PE", {
     weekday: "short",
-    hour: "2-digit",
+    hour: "numeric",
     minute: "2-digit",
+    hour12: true,
   });
   return {
     expired: false,

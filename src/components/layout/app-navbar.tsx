@@ -46,7 +46,7 @@ import { isScrollRevealRoute } from "@/lib/scroll-reveal-routes";
 import type { MusicianProfileSummary } from "@/types/api";
 
 const roleLabels = {
-    contractor: "Contratista",
+    contractor: "Cliente",
     musician: "Músico",
     admin: "Administrador",
 } as const;

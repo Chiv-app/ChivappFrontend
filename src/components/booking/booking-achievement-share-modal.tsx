@@ -303,7 +303,7 @@ async function renderAchievementCanvas({
     ctx.fillStyle = isDark ? "#94A3B8" : "#475569";
     ctx.font = "600 32px system-ui, -apple-system, sans-serif";
     ctx.fillText(
-        `${formattedTime} hrs  ·  ${cityLabel}`,
+        `${formattedTime}  ·  ${cityLabel}`,
         centerX,
         cursorY + (aspect === "story" ? 166 : 126),
     );
@@ -410,7 +410,7 @@ export default function BookingAchievementShareModal({
             ? isCompleted
                 ? `🎶 ¡Show completado con éxito! Gracias por confiar en ${musicianName} para este ${eventType} en ${cityLabel}. Reserva tu próxima fecha en https://${shortProfileUrl}`
                 : `🎶 ¡Nueva fecha confirmada! Estaremos llevando nuestra música en vivo a un ${eventType} este ${formattedDate} en ${cityLabel}. Cotiza con ${musicianName} en https://${shortProfileUrl}`
-            : `🎶 ¡Música en vivo confirmada! ${musicianName} estará en nuestro ${eventType} este ${formattedDate}. Descubre más artistas en https://${shortProfileUrl}`;
+            : `🎶 ¡Música en vivo confirmada! ${musicianName} estará en nuestro ${eventType} este ${formattedDate}. Descubre más músicos en https://${shortProfileUrl}`;
 
     async function handleDownloadOrShare(mode: "download" | "share") {
         setIsSharing(true);
@@ -507,7 +507,7 @@ export default function BookingAchievementShareModal({
                             </span>
                             <span className="text-xs font-normal text-default-500">
                                 {role === "musician"
-                                    ? "Publica en tus historias o estados con tu foto y tu link directo de Chivapp (sin mostrar dirección exacta ni datos privados del cliente)."
+                                    ? "Publica en tus historias o estados con tu foto y tu enlace directo de Chivapp (sin mostrar dirección exacta ni datos privados del cliente)."
                                     : "Comparte en tus historias que ya tienes música en vivo confirmada."}
                             </span>
                         </ModalHeader>
@@ -727,7 +727,7 @@ export default function BookingAchievementShareModal({
                                                 {formattedDate}
                                             </p>
                                             <p className="text-[11px] opacity-85 mt-0.5">
-                                                {formattedTime} hrs · {cityLabel}
+                                                {formattedTime} · {cityLabel}
                                             </p>
                                         </div>
                                     </div>

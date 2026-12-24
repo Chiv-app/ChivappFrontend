@@ -231,7 +231,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
             });
             addToast({
                 title: "Reembolso registrado",
-                description: "Le avisamos al contratante por la app y por correo.",
+                description: "Le avisamos al cliente por la app y por correo.",
                 color: "success",
             });
             setRefundReference("");
@@ -474,7 +474,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                                         <p className="text-xs text-default-600">
                                             Revisa el monto antes de aprobar. Al aprobar, el
                                             reembolso queda pendiente de que lo transfieras tú
-                                            al contratante; después registras la transferencia
+                                            al cliente; después registras la transferencia
                                             aquí. Lo que no se reembolse queda retenido para
                                             liquidar al músico.
                                             {toAmount(booking.amount_paid) > 0
@@ -717,7 +717,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
             {booking.complaint ? (
                 <Card className="border border-danger/30 shadow-soft">
                     <CardBody className="gap-3 p-6">
-                        <h3 className="text-lg font-bold text-danger">Queja</h3>
+                        <h3 className="text-lg font-bold text-danger">Reclamo</h3>
                         <p className="text-sm">
                             <span className="text-default-500">Estado: </span>
                             {COMPLAINT_STATUS_LABELS[booking.complaint.status] ?? "En revisión"}
@@ -798,7 +798,7 @@ export default function AdminBookingDetailPage({ params }: Props) {
                                 <p className="text-sm text-default-600 leading-relaxed">
                                     Esta acción marca la reserva como <strong>completada</strong>{" "}
                                     cuando el evento ya finalizó hace al menos 48 horas y no existe
-                                    una queja abierta. Quedará registrada en la auditoría administrativa.
+                                    un reclamo abierto. Quedará registrada en la auditoría administrativa.
                                 </p>
                             </ModalBody>
                             <ModalFooter>

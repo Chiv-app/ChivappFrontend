@@ -28,6 +28,7 @@ import {
     isEventUpcoming,
 } from "@/lib/booking-labels";
 import type { BookingOut, UserRole } from "@/types/api";
+import { isDirectExternalBooking } from "@/lib/platform-fee";
 
 type Role = Extract<UserRole, "musician" | "contractor">;
 
@@ -108,7 +109,7 @@ export default function BookingDetailView({ bookingId, role }: Props) {
                         : "No se pudo cargar la reserva.";
                 setLoadError(message);
                 addToast({
-                    title: "Error",
+                    title: "No se pudo cargar la reserva",
                     description: message,
                     color: "danger",
                 });
@@ -443,6 +444,7 @@ export default function BookingDetailView({ bookingId, role }: Props) {
 
                     {!isMemberView ? (
                         <BookingComplaintPanel
+                            isDirect={isDirectExternalBooking(booking)}
                             bookingId={booking.id}
                             role={role}
                         />
@@ -458,7 +460,7 @@ export default function BookingDetailView({ bookingId, role }: Props) {
                                 />
                                 <div>
                                     <p className="text-sm font-semibold text-foreground">
-                                        El contratista solicitó cambios en la reserva
+                                        El cliente solicitó cambios en la reserva
                                     </p>
                                     <p className="text-xs text-default-600 mt-0.5">
                                         Revisa la nueva fecha, horario o ubicación propuesta para aceptar o rechazar el cambio.
@@ -517,7 +519,7 @@ export default function BookingDetailView({ bookingId, role }: Props) {
                                 startContent={<Icon icon="lucide:link" width={18} />}
                                 onPress={handleCopyPaymentLink}
                             >
-                                Copiar link de pago para el cliente
+                                Copiar enlace de pago para el cliente
                             </Button>
                         </div>
                     ) : null}
@@ -528,7 +530,7 @@ export default function BookingDetailView({ bookingId, role }: Props) {
                         <BookingDocumentsCard
                             booking={booking}
                             title="Contrato firmado"
-                            description="La firma del contratista ya está registrada. Esperando la confirmación del pago."
+                            description="La firma del cliente ya está registrada. Esperando la confirmación del pago."
                         />
                     ) : null}
 

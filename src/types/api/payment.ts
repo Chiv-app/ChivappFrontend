@@ -331,6 +331,8 @@ export type AdminSettlementOut = {
     contractor_name: string | null;
     booking_status: string;
     settlement_state: string;
+    /** Pago directo: Chivapp no tiene dinero que repartir. */
+    is_direct?: boolean;
     complaint: BookingComplaint | null;
     musician_payout_info?: MusicianPayoutInfoOut | null;
     payout_reference?: string | null;

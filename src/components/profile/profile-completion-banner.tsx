@@ -171,7 +171,7 @@ export default function ProfileCompletionBanner({
                         <p className="font-semibold text-foreground text-sm sm:text-base">
                             {user.role === "musician"
                                 ? "Completa tu perfil de músico (0 % comisión — cobras el 100 % de tu tarifa)"
-                                : "Completa tu verificación de contratista"}
+                                : "Completa tu verificación de cliente"}
                         </p>
                         <p className="text-sm text-default-600 mt-1 text-pretty">
                             Llevas {completed} de {total} pasos listos.

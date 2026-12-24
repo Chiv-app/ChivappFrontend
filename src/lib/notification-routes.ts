@@ -382,10 +382,10 @@ export function getNotificationActionLabel(
     if (type === "booking_review") return "Ver reacciones";
     if (type === "booking_event_started") return "Ver evento";
     if (type === "booking_complaint_opened" && role === "musician") {
-        return "Responder queja";
+        return "Responder reclamo";
     }
     if (type === "booking_complaint_opened" || type === "booking_complaint_musician_update") {
-        return "Ver disputa";
+        return "Ver reclamo";
     }
     if (type === "booking_settled" && role === "musician") return "Ver ingresos";
     if (type === "booking_refund_transfer" && role === "contractor") {

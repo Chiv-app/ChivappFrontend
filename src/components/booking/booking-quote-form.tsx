@@ -1,5 +1,5 @@
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import type { BookingOut } from "@/types/api";
 import { Icon } from "@iconify/react";
 import {
@@ -15,6 +15,9 @@ import {
     addToast,
 } from "@heroui/react";
 import { quoteBooking, rejectBooking, updateBooking } from "@/lib/bookings";
+import FeeUnknownNote from "@/components/booking/fee-unknown-note";
+import OutsideHoursNotice from "@/components/booking/outside-hours-notice";
+import { usePlatformFee } from "@/hooks/use-platform-fee";
 import CancelBookingModal from "@/components/booking/cancel-booking-modal";
 import {
     contractorPayableTotal,
@@ -22,7 +25,7 @@ import {
     platformFeeAmount,
 } from "@/lib/platform-fee";
 import { parseSoles, priceError } from "@/lib/money-input";
-import { getPlatformPaymentInstructions } from "@/lib/payments";
+import { formatCurrency } from "@/lib/booking-labels";
 
 const DRAFT_STORAGE_PREFIX = "chivapp_quote_draft_";
 
@@ -92,20 +95,7 @@ export default function BookingQuoteForm({
     const [isRejectOpen, setIsRejectOpen] = useState(false);
     const [rejectionReason, setRejectionReason] = useState("");
 
-    // Default to the booking's fee, but fetch the live one to show accurate preview
-    const [livePlatformFeePercent, setLivePlatformFeePercent] = useState<number>(
-        booking.platform_fee_percent != null ? Number(booking.platform_fee_percent) || 0 : 0
-    );
-
-    useEffect(() => {
-        getPlatformPaymentInstructions()
-            .then(res => {
-                if (res.platform_fee_percent != null) {
-                    setLivePlatformFeePercent(res.platform_fee_percent);
-                }
-            })
-            .catch(() => {});
-    }, []);
+    const { percent: feePercent, failed: feeFailed, retry: retryFee } = usePlatformFee();
 
     const [isPendingSubmit, startSubmit] = useTransition();
     const [isPendingReject, startReject] = useTransition();
@@ -116,7 +106,8 @@ export default function BookingQuoteForm({
     const priceProblem = priceError(priceAgreed);
     const visiblePriceProblem = showPriceError ? priceProblem : null;
     const priceNum = parseSoles(priceAgreed) ?? 0;
-    const effectiveFeePercent = isDirectMode ? 0 : livePlatformFeePercent;
+    const isFeeUnknown = !isDirectMode && feePercent == null;
+    const effectiveFeePercent = isDirectMode ? 0 : (feePercent ?? 0);
 
     const contractorTotalPreview = contractorPayableTotal({
         price_agreed: priceNum,
@@ -306,6 +297,8 @@ export default function BookingQuoteForm({
                     </div>
                 </div>
 
+                <OutsideHoursNotice eventDate={booking.event_date} startTime={booking.start_time} />
+
                 {/* PRECIO SECTION */}
                 <div className="flex flex-col gap-2">
                     <div className="flex justify-between items-end">
@@ -360,21 +353,27 @@ export default function BookingQuoteForm({
                             />
                         </div>
 
+                        {isFeeUnknown ? (
+                            <div className="border-t border-default-200/70 pt-3">
+                                <FeeUnknownNote failed={feeFailed} onRetry={retryFee} />
+                            </div>
+                        ) : (
                         <div className="border-t border-default-200/70 pt-3 flex flex-col gap-1">
                             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-2">
                                 <p className="text-sm font-medium text-default-600">
-                                    {isDirectMode ? "Monto acordado por fuera:" : "El contratista pagará:"}{" "}
+                                    {isDirectMode ? "Monto acordado por fuera:" : "El cliente pagará:"}{" "}
                                     <span className="text-foreground font-bold text-base tracking-wide">
-                                        S/ {contractorTotalPreview?.toFixed(2) || "0.00"}
+                                        {formatCurrency(contractorTotalPreview)}
                                     </span>
                                 </p>
                             </div>
                             <p className="text-xs text-default-500">
                                 {isDirectMode
                                     ? "Sin cobro en Chivapp (0% comisión · pago acordado directamente con el cliente)."
-                                    : `Servicio (S/ ${priceNum.toFixed(2)})${feePreview > 0 ? ` + comisión plataforma y pasarela (S/ ${feePreview.toFixed(2)})` : " — sin comisiones adicionales"}`}
+                                    : `Servicio (${formatCurrency(priceNum)})${feePreview > 0 ? ` + comisión plataforma y pasarela (${formatCurrency(feePreview)})` : " — sin comisiones adicionales"}`}
                             </p>
                         </div>
+                        )}
                     </div>
                 </div>
 

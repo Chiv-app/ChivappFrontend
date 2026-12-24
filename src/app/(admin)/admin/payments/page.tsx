@@ -98,8 +98,8 @@ const SETTLEMENT_LABEL: Record<string, string> = {
     payable: "Por pagar",
     awaiting_reviews: "En plazo de reclamo",
     needs_attention: "Requiere atención",
-    disputed: "Queja abierta",
-    awaiting_admin: "Queja por resolver",
+    disputed: "Reclamo abierto",
+    awaiting_admin: "Reclamo por resolver",
     refund_review: "Reembolso en revisión",
     refund_pending_transfer: "Reembolso por transferir",
     refund_pending_validation: "Falta que el cliente confirme",
@@ -471,13 +471,19 @@ function AdminPaymentsContent() {
 
     async function handleSettle() {
         if (!settleTarget) return;
-        const musician = Number(musicianAmount);
-        const refund = Number(contractorRefund);
+        const isDirect = Boolean(settleTarget.is_direct);
+        if (isDirect && !settleNotes.trim()) {
+            addToast({ title: "Escribe cómo se resolvió", color: "warning" });
+            return;
+        }
+        const musician = isDirect ? 0 : Number(musicianAmount);
+        const refund = isDirect ? 0 : Number(contractorRefund);
         if (
-            musicianAmount.trim() === "" ||
+            !isDirect &&
+            (            musicianAmount.trim() === "" ||
             contractorRefund.trim() === "" ||
             Number.isNaN(musician) ||
-            Number.isNaN(refund)
+            Number.isNaN(refund))
         ) {
             addToast({ title: "Escribe los dos montos", color: "warning" });
             return;
@@ -492,7 +498,7 @@ function AdminPaymentsContent() {
                 payout_evidence_url: payoutEvidenceUrl || null,
             });
             addToast({
-                title: "Queja resuelta",
+                title: "Reclamo resuelto",
                 description:
                     refund > 0
                         ? "Falta transferir el reembolso al cliente. Está en Reembolsos."
@@ -503,7 +509,7 @@ function AdminPaymentsContent() {
             await load();
         } catch (error) {
             addToast({
-                title: "No se pudo resolver la queja",
+                title: "No se pudo resolver el reclamo",
                 description: error instanceof Error ? error.message : "Intenta de nuevo.",
                 color: "danger",
             });
@@ -542,7 +548,7 @@ function AdminPaymentsContent() {
         <div className="flex flex-col gap-6">
             <AdminPageHeader
                 title="Pagos"
-                description="Paga a los músicos, transfiere reembolsos, resuelve quejas y consulta el historial."
+                description="Paga a los músicos, transfiere reembolsos, resuelve reclamos y consulta el historial."
             />
 
             {loadError ? (
@@ -603,7 +609,7 @@ function AdminPaymentsContent() {
                     key="settlements"
                     title={
                         <div className="flex items-center gap-2">
-                            <span>Quejas y liquidaciones</span>
+                            <span>Reclamos y liquidaciones</span>
                             {complaintCount > 0 ? (
                                 <Chip size="sm" color="warning" variant="flat">
                                     {complaintCount}
@@ -881,10 +887,10 @@ function AdminPaymentsContent() {
             <div className="flex flex-col gap-3">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                        <h2 className="text-lg font-bold">Quejas y liquidaciones</h2>
+                        <h2 className="text-lg font-bold">Reclamos y liquidaciones</h2>
                         <p className="text-sm text-default-500">
-                            Aquí decides cómo se reparte el dinero de un show con queja. Los shows
-                            sin queja se pagan en «Por pagar».
+                            Aquí decides cómo se reparte el dinero de un show con reclamo. Los shows
+                            sin reclamo se pagan en «Por pagar».
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Qué mostrar">
@@ -899,7 +905,7 @@ function AdminPaymentsContent() {
                                 goToTab("settlements");
                             }}
                         >
-                            Con queja ({withComplaint.length})
+                            Con reclamo ({withComplaint.length})
                         </Button>
                         <Button
                             className="min-h-11"
@@ -933,7 +939,7 @@ function AdminPaymentsContent() {
                                 ? "Cargando…"
                                 : listAll
                                   ? "Todavía no hay liquidaciones."
-                                  : "No hay quejas."}
+                                  : "No hay reclamos."}
                         </CardBody>
                     </Card>
                 ) : (
@@ -1002,12 +1008,18 @@ function AdminPaymentsContent() {
                                             </p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-xl font-bold">
-                                                {formatCurrency(item.retained_total)}
-                                            </p>
-                                            <p className="text-xs text-default-500">
-                                                para el músico, sin comisión
-                                            </p>
+                                            {item.is_direct ? (
+                                                <p className="text-sm font-semibold">Pago directo al músico</p>
+                                            ) : (
+                                                <>
+                                                    <p className="text-xl font-bold">
+                                                        {formatCurrency(item.retained_total)}
+                                                    </p>
+                                                    <p className="text-xs text-default-500">
+                                                        para el músico, sin comisión
+                                                    </p>
+                                                </>
+                                            )}
                                             {(item.retained_gross ?? 0) > 0 ? (
                                                 <p className="text-xs text-default-500 mt-1">
                                                     Pagó el cliente{" "}
@@ -1054,7 +1066,7 @@ function AdminPaymentsContent() {
 
                                     {item.complaint ? (
                                         <div className="rounded-xl border border-danger/20 bg-danger/5 p-3 text-sm">
-                                            <p className="font-semibold text-danger">Queja</p>
+                                            <p className="font-semibold text-danger">Reclamo</p>
                                             <p className="text-default-600 mt-1">
                                                 {item.complaint.reason}
                                             </p>
@@ -1070,7 +1082,9 @@ function AdminPaymentsContent() {
                                                     El músico aún no responde. Puedes resolverla igual.
                                                 </p>
                                             )}
-                                            {item.complaint.status === "settled" ? (
+                                            {item.complaint.status === "settled" && item.is_direct ? (
+                                                <p className="mt-2 text-default-600">Caso cerrado sin dinero de por medio.</p>
+                                            ) : item.complaint.status === "settled" ? (
                                                 <p className="text-default-600 mt-2">
                                                     Músico:{" "}
                                                     {formatCurrency(
@@ -1102,7 +1116,7 @@ function AdminPaymentsContent() {
                                             className="min-h-11 font-semibold w-fit"
                                             onPress={() => openSettle(item)}
                                         >
-                                            Resolver queja
+                                            Resolver reclamo
                                         </Button>
                                     ) : null}
                                     {item.settlement_state === "payable" ? (
@@ -1224,7 +1238,7 @@ function AdminPaymentsContent() {
                         <TableColumn>Comprobante</TableColumn>
                     </TableHeader>
                     <TableBody
-                        emptyContent={loading ? "Cargando…" : "Sin pagos"}
+                        emptyContent={loading ? "Cargando…" : loadError ? "No se pudieron cargar los pagos." : "Sin pagos"}
                         isLoading={loading}
                         items={payments}
                     >
@@ -1358,8 +1372,12 @@ function AdminPaymentsContent() {
                     {(onClose) => (
                         <>
                             <ModalHeader className="flex flex-col gap-1">
-                                Resolver queja
+                                Resolver reclamo
                                 <span className="text-sm font-normal text-default-500">
+                                    {settleTarget?.is_direct ? (
+                                        "El cliente pagó directo al músico: Chivapp no tiene dinero que repartir. Escribe cómo se resolvió y se cierra el caso."
+                                    ) : (
+                                        <>
                                     Reparte {formatCurrency(settleTarget?.retained_total ?? 0)} entre
                                     el músico y el cliente. La comisión no se reparte.
                                     {(settleTarget?.retained_gross ?? 0) > 0
@@ -1369,6 +1387,8 @@ function AdminPaymentsContent() {
                                               : "") +
                                           "."
                                         : ""}
+                                        </>
+                                    )}
                                 </span>
                             </ModalHeader>
                             <ModalBody className="gap-4">
@@ -1381,7 +1401,7 @@ function AdminPaymentsContent() {
 
                                 {settleTarget?.complaint ? (
                                     <div className="rounded-xl border border-danger/20 bg-danger/5 p-3 text-sm">
-                                        <p className="font-semibold">Queja del cliente</p>
+                                        <p className="font-semibold">Reclamo del cliente</p>
                                         <p className="mt-1">{settleTarget.complaint.reason}</p>
                                         {settleTarget.complaint.musician_response ? (
                                             <p className="mt-2">
@@ -1412,6 +1432,8 @@ function AdminPaymentsContent() {
                                         </p>
                                     </div>
                                 ) : null}
+                                {settleTarget?.is_direct ? null : (
+                                    <>
                                 <Input
                                     label="Monto al músico (S/)"
                                     type="number"
@@ -1448,8 +1470,10 @@ function AdminPaymentsContent() {
                                     accept="image/jpeg,image/png,image/webp,application/pdf"
                                     privateUpload
                                 />
+                                    </>
+                                )}
                                 <Textarea
-                                    label="Notas internas (opcional)"
+                                    label={settleTarget?.is_direct ? "Cómo se resolvió" : "Notas internas (opcional)"}
                                     value={settleNotes}
                                     onValueChange={setSettleNotes}
                                     variant="bordered"
@@ -1467,7 +1491,7 @@ function AdminPaymentsContent() {
                                     isLoading={settling}
                                     onPress={handleSettle}
                                 >
-                                    Resolver queja
+                                    Resolver reclamo
                                 </Button>
                             </ModalFooter>
                         </>

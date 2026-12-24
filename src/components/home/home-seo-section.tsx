@@ -158,7 +158,7 @@ export default function HomeSeoSection() {
                             Contratar músicos por ciudad en el Perú
                         </h3>
                         <p className="text-xs sm:text-sm text-default-500">
-                            Artistas y bandas disponibles para presentaciones presenciales en las principales ciudades:
+                            Músicos y bandas disponibles para presentaciones presenciales en las principales ciudades:
                         </p>
                         <ul className="flex flex-wrap gap-2 pt-1">
                             {CITY_LINKS.map((item) => (

@@ -62,8 +62,8 @@ describe("estado que ve cada parte", () => {
     it("dice la verdad del dinero según quien mira", () => {
         const at = (money_state: BookingOut["money_state"]) => booking("a", "2026-12-22", { money_state });
         expect(moneyStateSummary(at("in_review"), "contractor")?.label).toMatch(/en revisión/);
-        expect(moneyStateSummary(at("payout_pending"), "contractor")?.label).toBe("Pendiente de pago al artista");
-        expect(moneyStateSummary(at("paid_to_artist"), "contractor")?.label).toBe("Pagado al artista");
+        expect(moneyStateSummary(at("payout_pending"), "contractor")?.label).toBe("Pendiente de pago al músico");
+        expect(moneyStateSummary(at("paid_to_artist"), "contractor")?.label).toBe("Pagado al músico");
         expect(moneyStateSummary(at("paid_to_artist"), "musician")?.label).toBe("Pagado a tu cuenta");
         expect(moneyStateSummary(at(null), "contractor")).toBeNull();
     });

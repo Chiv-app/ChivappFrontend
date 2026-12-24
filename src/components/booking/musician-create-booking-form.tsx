@@ -16,6 +16,7 @@ import { formatLocationReference, getMinEventDate, normalizeStartTime, searchPla
 import { advanceError, parseSoles, priceError } from "@/lib/money-input";
 import { getMusicianProfile } from "@/lib/profiles";
 import { SELECT_IN_MODAL } from "@/lib/select-in-modal";
+import OutsideHoursNotice from "@/components/booking/outside-hours-notice";
 import type { BookingOut, EnsembleMemberOut } from "@/types/api";
 
 const DOCUMENT_TYPES = ["DNI", "CE", "Pasaporte", "RUC", "Otro"];
@@ -173,6 +174,7 @@ export default function MusicianCreateBookingForm({ onCreated, onClose }: Props)
                 const [match] = await searchPlaces([address, city].filter(Boolean).join(", ")).catch(() => []);
                 if (match) reference = formatLocationReference(match.lat, match.lng);
             }
+            // Texto que se guarda y se vuelve a leer (parseDirectBookingAdvance): sin separador de miles, igual que el servidor.
             const notes = [paid > 0 ? `Monto abonado: S/ ${paid.toFixed(2)}` : "", paymentNote.trim()].filter(Boolean).join(" · ");
             const booking = await createMusicianBooking({
                 contractor_fullname: fullname.trim() || null,
@@ -326,6 +328,7 @@ export default function MusicianCreateBookingForm({ onCreated, onClose }: Props)
                     clearError("endTime");
                 }}
             />
+            <OutsideHoursNotice eventDate={eventDate} startTime={startTime} />
 
             <EventPlaceField
                 inputId={FIELD_IDS.place}

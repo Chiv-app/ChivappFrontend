@@ -13,6 +13,7 @@ import {
     type PreviewFocus,
 } from "@/components/musician/onboarding-preview/types";
 import type { MusicianDetail } from "@/types/ui/musician";
+import { formatRate } from "@/lib/booking-labels";
 
 const FOCUS_SELECTORS: Record<Exclude<PreviewFocus, null>, string[]> = {
     name: ['[data-preview="name"]'],
@@ -44,7 +45,7 @@ function toDetail(draft: PreviewDraft): MusicianDetail {
         city: draft.city || null,
         zone: null,
         price,
-        priceLabel: price ? `S/ ${price}` : "",
+        priceLabel: price ? formatRate(price) : "",
         image: draft.photo,
         images: draft.photo ? [draft.photo] : [],
         rating: null,
