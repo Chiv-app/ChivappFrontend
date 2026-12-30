@@ -48,6 +48,16 @@ function extractClientIp(forwardedFor: string | null): string | undefined {
 const UPSTREAM_TIMEOUT_MS = 30_000;
 /** Un cobro puede tardar más: el navegador espera 45 s (PAYMENT_TIMEOUT_MS). */
 const PAYMENT_UPSTREAM_TIMEOUT_MS = 42_000;
+/** La IA lee todo el chat antes de retomarlo: el navegador espera 80 s (AI_RESUME_TIMEOUT_MS). */
+const AI_RESUME_UPSTREAM_TIMEOUT_MS = 75_000;
+
+function upstreamTimeout(targetUrl: string): number {
+    if (targetUrl.includes("/api/v1/payments/")) return PAYMENT_UPSTREAM_TIMEOUT_MS;
+    if (/\/api\/v1\/assistant\/conversations\/[^/?]+\/resume/.test(targetUrl)) {
+        return AI_RESUME_UPSTREAM_TIMEOUT_MS;
+    }
+    return UPSTREAM_TIMEOUT_MS;
+}
 
 async function fetchUpstream(
     targetUrl: string,
@@ -57,11 +67,7 @@ async function fetchUpstream(
     return fetch(targetUrl, {
         ...init,
         redirect: "manual",
-        signal: AbortSignal.timeout(
-            targetUrl.includes("/api/v1/payments/")
-                ? PAYMENT_UPSTREAM_TIMEOUT_MS
-                : UPSTREAM_TIMEOUT_MS,
-        ),
+        signal: AbortSignal.timeout(upstreamTimeout(targetUrl)),
     });
 }
 

@@ -47,6 +47,7 @@ import BookingReviewsTimeline from "@/components/booking/booking-reviews-timelin
 import BookingShareCard from "@/components/booking/booking-share-card";
 import CancellationRefundNotice from "@/components/booking/cancellation-refund-notice";
 import RecommendContractorCard from "@/components/booking/recommend-contractor-card";
+import { DANGER_MENU_ITEM } from "@/components/ui/danger-menu-item";
 import LocationMapPreview from "@/components/ui/location-map-preview";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
 import { useAuth } from "@/contexts/auth-context";
@@ -2098,14 +2099,9 @@ export function BookingDetailPreviewContent({
                                     {(menuItem) => (
                                         <DropdownItem
                                             key={menuItem.key}
-                                            color={
-                                                menuItem.danger
-                                                    ? "danger"
-                                                    : "default"
-                                            }
                                             className={
                                                 menuItem.danger
-                                                    ? "text-danger"
+                                                    ? DANGER_MENU_ITEM
                                                     : undefined
                                             }
                                             startContent={

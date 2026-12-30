@@ -589,13 +589,15 @@ describe("Estado de la IA en cada chat", () => {
       ...overrides,
     }) as AssistantConversationOut;
   const now = Date.parse("2026-12-23T10:00:00Z");
-  const detail = (conv: AssistantConversationOut) => {
+  const detail = (conv: AssistantConversationOut, extra: { busyId?: string; resumingId?: string } = {}) => {
     const actions = {
       busyId: null,
       onToggleAi: vi.fn().mockResolvedValue(undefined),
       onBlock: vi.fn().mockResolvedValue(undefined),
       onUnblock: vi.fn().mockResolvedValue(undefined),
       onReply: vi.fn().mockResolvedValue(false),
+      onResumeAi: vi.fn().mockResolvedValue(undefined),
+      ...extra,
     };
     render(<ConversationDetail conv={conv} aiOff={false} fallbackProfileName="Los Test" actions={actions} />);
     return actions;
@@ -624,8 +626,29 @@ describe("Estado de la IA en cada chat", () => {
   it("con el enlace enviado el botón pausa; tras derivar, reactiva", async () => {
     const user = userEvent.setup();
     const actions = detail(chat({ status: "link_sent" }));
-    await user.click(screen.getByRole("button", { name: "Pausar IA" }));
+    await user.click(screen.getByRole("button", { name: "Pausar IA aquí" }));
     expect(actions.onToggleAi).toHaveBeenCalled();
+  });
+
+  it("con la IA apagada en general lo explica y deja encenderla desde el chat", async () => {
+    const user = userEvent.setup();
+    const onTurnOnAi = vi.fn();
+    const actions = { busyId: null, onToggleAi: vi.fn(), onBlock: vi.fn(), onUnblock: vi.fn(), onReply: vi.fn(), onTurnOnAi };
+    render(<ConversationDetail conv={chat()} aiOff fallbackProfileName="Los Test" actions={actions} />);
+    expect(screen.getByText(/apagada para todos tus chats/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Pausar IA|Reactivar IA/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Encender IA" }));
+    expect(onTurnOnAi).toHaveBeenCalled();
+  });
+
+  it("bloquear y eliminar se leen también con el mouse encima", async () => {
+    const user = userEvent.setup();
+    detail(chat());
+    await user.click(screen.getByRole("button", { name: "Más acciones del chat" }));
+    const block = await screen.findByRole("menuitem", { name: "Bloquear" });
+    // Sin el fondo rojo sólido de HeroUI: el texto rojo encima no se leía.
+    expect(block.className).toContain("data-[hover=true]:bg-danger/10");
+    expect(block.className.split(" ")).not.toContain("data-[hover=true]:bg-danger");
   });
 
   it("un chat derivado ofrece «Reactivar IA» y explica que calla", () => {
@@ -633,6 +656,83 @@ describe("Estado de la IA en cada chat", () => {
     expect(screen.getByRole("button", { name: "Reactivar IA" })).toBeInTheDocument();
     expect(screen.getByText(/no escribirá más aquí/)).toBeInTheDocument();
     expect(screen.getByText(/está sin responder/)).toBeInTheDocument();
+  });
+
+  const said = (...senders: ("client" | "assistant" | "musician")[]) =>
+    senders.map((sender, i) => ({
+      id: `m-${i}`,
+      sender,
+      text: `Mensaje ${i}`,
+      media_type: "text" as const,
+      created_at: "2026-12-23T10:00:00Z",
+    }));
+
+  it("al reactivar se elige si la IA responde ahora o espera", async () => {
+    const user = userEvent.setup();
+    const paused = chat({ status: "paused_by_musician", messages: said("assistant", "musician", "client") });
+    const actions = detail(paused);
+    await user.click(screen.getByRole("button", { name: "Reactivar IA" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Que responda ahora/ }));
+    expect(actions.onResumeAi).toHaveBeenCalledWith(paused);
+    expect(actions.onToggleAi).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Reactivar IA" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Esperar al próximo mensaje/ }));
+    expect(actions.onToggleAi).toHaveBeenCalledWith(paused);
+  });
+
+  it.each([
+    ["lo último que recibió el cliente fue de la IA", { messages: said("client", "assistant") }],
+    ["WhatsApp ya no deja escribirle", { messages: said("client"), can_reply: false }],
+  ])("si %s, solo reactiva", async (_case, overrides) => {
+    const user = userEvent.setup();
+    const actions = detail(chat({ status: "paused_by_musician", ...overrides }));
+    await user.click(screen.getByRole("button", { name: "Reactivar IA" }));
+    expect(actions.onToggleAi).toHaveBeenCalled();
+    expect(screen.queryByRole("menuitem")).not.toBeInTheDocument();
+  });
+
+  it("con la IA activa y un mensaje sin responder, un botón la hace responder", async () => {
+    const user = userEvent.setup();
+    const actions = detail(chat({ unanswered: true, messages: said("client") }));
+    await user.click(screen.getByRole("button", { name: "Que la IA responda" }));
+    expect(actions.onResumeAi).toHaveBeenCalled();
+  });
+
+  it("si lo último lo escribió el músico, puede pedirle que siga desde el menú", async () => {
+    const user = userEvent.setup();
+    const actions = detail(chat({ messages: said("client", "musician") }));
+    await user.click(screen.getByRole("button", { name: "Más acciones del chat" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Que la IA siga la conversación" }));
+    expect(actions.onResumeAi).toHaveBeenCalled();
+  });
+
+  it("mientras prepara la respuesta lo dice y no deja pedirla otra vez", () => {
+    detail(chat({ unanswered: true, messages: said("client") }), { busyId: "c-1", resumingId: "c-1" });
+    expect(screen.getByText(/está leyendo la conversación/)).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("button", { name: "Que la IA responda" })).not.toBeInTheDocument();
+  });
+
+  it("muestra las fotos y videos que envió la IA y cuál no salió", () => {
+    const [message] = said("assistant");
+    detail(
+      chat({
+        messages: [
+          {
+            ...message,
+            attachments: [
+              { type: "image", url: "/uploads/a.jpg" },
+              { type: "image", url: "/uploads/b.webp", delivery: "failed" },
+              { type: "video", url: "https://youtu.be/dQw4w9WgXcQ", title: "Cielito lindo" },
+            ],
+          },
+        ],
+      }),
+    );
+    const list = screen.getByRole("list", { name: "Fotos y videos enviados" });
+    expect(list.querySelectorAll("img")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /^Foto 2, no se envió/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /^Cielito lindo/ })).toHaveAttribute("href", "https://youtu.be/dQw4w9WgXcQ");
   });
 
   it("bloquea y desbloquea desde el chat", async () => {

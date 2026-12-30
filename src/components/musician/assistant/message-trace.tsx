@@ -31,7 +31,11 @@ export const TOOL_LABELS: Record<string, string> = {
   handoff_to_musician: "Te pasó la conversación",
   reset_reservation: "Inició una reserva nueva",
   check_booking_status: "Consultó el estado del pago",
-  send_portfolio_photos: "Envió fotos del portafolio",
+  send_portfolio_photos: "Envió fotos de tu perfil",
+  send_videos: "Envió videos de tu perfil",
+  find_song: "Buscó la canción en tu repertorio",
+  follow_path: "Siguió el camino que definiste",
+  request_callback: "Te avisó cuándo llamar",
 };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

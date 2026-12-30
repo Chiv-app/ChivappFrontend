@@ -9,6 +9,8 @@ export type ConversationAiState = {
   active: boolean;
   /** Los chats bloqueados se manejan con «Desbloquear», no con «Reactivar IA». */
   canToggle: boolean;
+  /** Calla por el interruptor general, no por algo propio de este chat. */
+  general?: boolean;
   detail?: string;
 };
 
@@ -59,7 +61,7 @@ export function conversationAiState(
         active: false,
         canToggle: true,
         detail:
-          "La IA está en pausa en este chat hasta que pulses «Reactivar IA».",
+          "La IA está en pausa solo en este chat, hasta que pulses «Reactivar IA». En los demás no cambia nada.",
       };
     }
     if (until > now) {
@@ -69,7 +71,7 @@ export function conversationAiState(
         color: "default",
         active: false,
         canToggle: true,
-        detail: `Escribiste en este chat: la IA vuelve sola a las ${time}. Si quieres que responda antes, pulsa «Reactivar IA».`,
+        detail: `Escribiste en este chat: la IA está en pausa solo aquí y vuelve sola a las ${time}. Si quieres que responda antes, pulsa «Reactivar IA».`,
       };
     }
   }
@@ -79,8 +81,9 @@ export function conversationAiState(
       color: "default",
       active: false,
       canToggle: false,
+      general: true,
       detail:
-        "Apagaste la IA para todos tus chats. Enciéndela para que vuelva a responder aquí.",
+        "La IA está apagada para todos tus chats. Enciéndela para que vuelva a responder.",
     };
   }
   return {
@@ -89,6 +92,14 @@ export function conversationAiState(
     active: true,
     canToggle: true,
   };
+}
+
+/** ¿Se le puede pedir a la IA que escriba ya? No insiste si lo último que recibió el cliente fue de ella. */
+export function canAiSpeakNow(conv: AssistantConversationOut, aiOff = false): boolean {
+  if (conv.channel !== "whatsapp" || conv.can_reply === false || conv.has_contact === false) return false;
+  if (!conversationAiState(conv, aiOff).canToggle || aiOff) return false;
+  const last = conv.messages.findLast((m) => m.delivery !== "failed");
+  return Boolean(last) && last?.sender !== "assistant";
 }
 
 /** Aviso sobre la ventana de 24 horas de WhatsApp; null si no aplica. */

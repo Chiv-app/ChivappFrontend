@@ -11,6 +11,7 @@ import {
   type MusicianAssistantConfigOut,
   type MusicianAssistantConfigUpdate,
 } from "@/lib/assistant";
+import { DEFAULT_REPLY_PATH } from "./path-options";
 import { errorText } from "./shared";
 import {
   EMPTY_KNOWLEDGE,
@@ -74,6 +75,8 @@ export type Training = {
 
 const backupKey = (profileId: string) => `chivapp:entrenar-ia:${profileId}`;
 
+const NEW_DRAFT_FIELDS = { special_dates: [], reply_path: DEFAULT_REPLY_PATH };
+
 type Backup = Pick<TrainingState, "base" | "draft" | "knowledge">;
 
 function readBackup(profileId: string): Backup | null {
@@ -83,8 +86,9 @@ function readBackup(profileId: string): Backup | null {
     const data = JSON.parse(raw) as Partial<Backup>;
     if (!data.base || !data.draft || !data.knowledge) return null;
     return {
-      base: data.base,
-      draft: data.draft,
+      // Un respaldo guardado por una versión anterior de la pantalla no trae los campos nuevos.
+      base: { ...NEW_DRAFT_FIELDS, ...data.base },
+      draft: { ...NEW_DRAFT_FIELDS, ...data.draft },
       knowledge: { ...EMPTY_KNOWLEDGE, ...data.knowledge },
     };
   } catch {

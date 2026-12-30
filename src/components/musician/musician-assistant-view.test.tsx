@@ -28,6 +28,7 @@ const api = vi.hoisted(() => ({
   previewAssistantQuote: vi.fn(),
   previewAssistantCompare: vi.fn(),
   updateAssistantConversationStatus: vi.fn(),
+  resumeAssistantConversation: vi.fn(),
 }));
 const nav = vi.hoisted(() => ({ query: "", push: vi.fn() }));
 const toast = vi.hoisted(() => vi.fn());
@@ -319,10 +320,33 @@ describe("Chats y WhatsApp", () => {
     const user = userEvent.setup();
     render(<MusicianAssistantView />);
 
-    await user.click(await screen.findByRole("button", { name: "Pausar IA" }));
+    await user.click(await screen.findByRole("button", { name: "Pausar IA aquí" }));
 
     expect(api.updateAssistantConversationStatus).toHaveBeenCalledWith("c-1", "paused_by_musician");
     expect(await screen.findByRole("button", { name: "Reactivar IA" })).toBeInTheDocument();
+  });
+
+  it("si la IA no pudo retomar el chat lo explica y muestra cómo quedó", async () => {
+    nav.query = "id=c-1";
+    const waiting = {
+      ...chat,
+      status: "bot_active",
+      can_reply: true,
+      unanswered: true,
+      messages: [{ id: "m", sender: "client", text: "¿Sigues?", media_type: "text", created_at: chat.created_at }],
+    } as AssistantConversationOut;
+    api.getAssistantConversation.mockResolvedValue(waiting);
+    api.listAssistantConversations.mockResolvedValue([waiting]);
+    api.resumeAssistantConversation.mockImplementation(async () => {
+      api.getAssistantConversation.mockResolvedValue({ ...waiting, status: "paused_by_musician" });
+      throw new Error("Escribiste mientras tu asistente preparaba la respuesta: no envió nada.");
+    });
+    const user = userEvent.setup();
+    render(<MusicianAssistantView />);
+    await user.click(await screen.findByRole("button", { name: "Que la IA responda" }));
+    expect(api.resumeAssistantConversation).toHaveBeenCalledWith("c-1");
+    expect(await screen.findByRole("button", { name: "Reactivar IA" })).toBeInTheDocument();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "La IA no respondió" }));
   });
 
   it("muestra los bloqueados con su nombre junto al ajuste de integrantes (I2)", async () => {

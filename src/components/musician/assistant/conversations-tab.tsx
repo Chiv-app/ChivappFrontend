@@ -25,6 +25,7 @@ import {
   StateChip,
   type ConversationActions,
 } from "./conversation-detail";
+import { conversationAiState } from "./conversation-status";
 import { clientLabel, listTime, plainText } from "./conversation-text";
 import { InlineNotice } from "./shared";
 import type { Inbox } from "./use-inbox";
@@ -45,17 +46,25 @@ function ConversationRow({
   conv,
   isOpen,
   aiOff,
+  hideGeneralOff,
+  showProfile,
   checked,
   onPress,
 }: {
   conv: AssistantConversationOut;
   isOpen: boolean;
   aiOff: boolean;
+  /** Ya lo dice el aviso sobre la lista: repetirlo en cada chat tapa lo que sí cambia de uno a otro. */
+  hideGeneralOff: boolean;
+  /** Solo con más de un perfil: con uno, el nombre se repetiría en cada chat. */
+  showProfile: boolean;
   /** null: no se está seleccionando. */
   checked: boolean | null;
   onPress: () => void;
 }) {
   const last = conv.messages[conv.messages.length - 1];
+  const showState =
+    conv.channel === "whatsapp" && !(hideGeneralOff && conversationAiState(conv, aiOff).general);
   const prefix = last?.sender === "musician" ? "Tú: " : last?.sender === "assistant" ? "Asistente: " : "";
   const unread = Boolean(conv.is_unread) && !conv.is_blocked && conv.channel === "whatsapp";
   return (
@@ -99,12 +108,12 @@ function ConversationRow({
           )}
         </span>
         <span className="flex flex-wrap items-center gap-1.5 pt-0.5">
-          {conv.channel === "whatsapp" && <StateChip conv={conv} aiOff={aiOff} />}
+          {showState && <StateChip conv={conv} aiOff={aiOff} />}
           <LinkChip status={conv.last_booking_link_status} />
           {conv.unanswered && !conv.is_blocked && conv.channel === "whatsapp" && (
             <strong className="text-xs text-warning-text">Sin responder</strong>
           )}
-          {conv.profile_stage_name && (
+          {showProfile && conv.profile_stage_name && (
             <span className="truncate text-xs text-default-500">{conv.profile_stage_name}</span>
           )}
         </span>
@@ -152,6 +161,9 @@ export default function ConversationsTab({
   const selected = inbox.chats.find((c) => c.id === selectedId) ?? null;
   const current = VIEWS.find((v) => v.key === view) ?? VIEWS[0];
   const pickedChats = picked ? visible.filter((c) => picked.has(c.id)) : [];
+  const manyProfiles = new Set(visible.map((c) => c.profile_id ?? null)).size > 1;
+  const answerable = visible.filter((c) => c.channel === "whatsapp" && !c.is_blocked);
+  const allOff = answerable.length > 0 && answerable.every(isAiOff);
   const allPicked = visible.length > 0 && pickedChats.length === visible.length;
 
   const changeView = (next: AssistantConversationView) => {
@@ -358,6 +370,28 @@ export default function ConversationsTab({
             </InlineNotice>
           )}
 
+          {allOff && (
+            <div
+              role="status"
+              className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-warning-200 bg-warning-50 py-1 pl-3 pr-1.5 text-xs text-warning-700"
+            >
+              <p>
+                <strong>IA apagada.</strong> No responde en ningún chat.
+              </p>
+              {actions.onTurnOnAi && (
+                <Button
+                  variant="light"
+                  color="success"
+                  radius="full"
+                  className="min-h-11 shrink-0 px-3 font-semibold"
+                  onPress={actions.onTurnOnAi}
+                >
+                  Encender
+                </Button>
+              )}
+            </div>
+          )}
+
           {visible.length === 0 ? (
             <div className="flex flex-col items-center gap-3 py-8 text-center" role="status">
               {inbox.viewFailed ? (
@@ -391,6 +425,8 @@ export default function ConversationsTab({
                       conv={conv}
                       isOpen={conv.id === selectedId}
                       aiOff={isAiOff(conv)}
+                      hideGeneralOff={allOff}
+                      showProfile={manyProfiles}
                       checked={picked ? picked.has(conv.id) : null}
                       onPress={() => (picked ? toggle(conv.id) : onSelect(conv.id))}
                     />

@@ -1,4 +1,4 @@
-import { apiFetch } from "./api";
+import { AI_RESUME_TIMEOUT_MS, apiFetch } from "./api";
 
 export type AssistantTone = "cercano" | "formal" | "breve";
 
@@ -8,6 +8,43 @@ export type AssistantEscalationRules = {
   big_event_guests: number;
   special_date_on: boolean;
   unknown_question_on: boolean;
+};
+
+export type AssistantSpecialDateAction = "quote" | "handoff" | "closed";
+export type AssistantSurchargeKind = "general" | "none" | "percent" | "amount";
+
+/** Fecha especial: una conocida (`holiday`) que el músico ajustó, o un día o rango suyo. */
+export type AssistantSpecialDate = {
+  id: string;
+  name: string;
+  holiday?: string | null;
+  /** "AAAA-MM-DD" */
+  start_date?: string | null;
+  end_date?: string | null;
+  yearly: boolean;
+  action: AssistantSpecialDateAction;
+  surcharge_kind: AssistantSurchargeKind;
+  surcharge_value: number;
+  note?: string | null;
+};
+
+export type AssistantPathAction = "auto" | "message" | "link" | "call" | "callback" | "handoff";
+export type AssistantPathStepKey = "start" | "price" | "discount" | "booking" | "call";
+export type AssistantPathStep = {
+  action: AssistantPathAction;
+  message?: string | null;
+  url?: string | null;
+};
+export type AssistantPathCase = AssistantPathStep & { id: string; when: string };
+
+/** Qué hace el asistente en cada momento de la conversación. */
+export type AssistantReplyPath = {
+  steps: Record<AssistantPathStepKey, AssistantPathStep>;
+  cases: AssistantPathCase[];
+  phone?: string | null;
+  /** "HH:MM" */
+  call_from: string;
+  call_to: string;
 };
 
 export type AssistantNegotiationRules = {
@@ -69,6 +106,10 @@ export type MusicianAssistantConfigOut = {
   coverage_center_lat?: number | null;
   coverage_center_lng?: number | null;
   coverage_rings?: AssistantCoverageRing[];
+  special_dates?: AssistantSpecialDate[];
+  reply_path?: AssistantReplyPath;
+  /** Teléfono de su cuenta, para proponérselo; no se comparte hasta que lo guarde en su camino. */
+  contact_phone?: string | null;
   updated_at: string;
 };
 
@@ -93,6 +134,8 @@ export type MusicianAssistantConfigUpdate = {
   coverage_center_lat?: number | null;
   coverage_center_lng?: number | null;
   coverage_rings?: AssistantCoverageRing[];
+  special_dates?: AssistantSpecialDate[];
+  reply_path?: AssistantReplyPath;
   /** `updated_at` con el que se empezó a editar: si otra pestaña guardó después, el servidor responde 409. */
   base_updated_at?: string;
 };
@@ -152,6 +195,15 @@ export type AssistantTrace = {
   ms: number;
 };
 
+/** Foto o video del perfil que la IA le envió al cliente. */
+export type AssistantAttachment = {
+  type: "image" | "video";
+  url: string;
+  title?: string | null;
+  /** "failed": no salió por WhatsApp. */
+  delivery?: "failed" | null;
+};
+
 export type AssistantMessageItem = {
   id: string;
   sender: "client" | "assistant" | "musician" | string;
@@ -159,6 +211,7 @@ export type AssistantMessageItem = {
   media_type?: "text" | "audio" | string;
   created_at: string;
   booking_link_token?: string | null;
+  attachments?: AssistantAttachment[] | null;
   trace?: AssistantTrace | null;
   /** "failed": WhatsApp no aceptó el envío y el cliente no lo recibió. */
   delivery?: "failed" | null;
@@ -556,6 +609,15 @@ export async function updateAssistantConversationStatus(
   return toConversation(row);
 }
 
+/** Devuelve el chat a la IA y hace que responda ya, con lo que se habló mientras estaba en pausa. */
+export async function resumeAssistantConversation(conversationId: string): Promise<AssistantConversationOut> {
+  const row = await apiFetch<ServerConversation>(`/assistant/conversations/${conversationId}/resume`, {
+    method: "POST",
+    timeoutMs: AI_RESUME_TIMEOUT_MS,
+  });
+  return toConversation(row);
+}
+
 export async function sendManualAssistantReply(
   conversationId: string,
   message: string
@@ -620,6 +682,8 @@ export function configToUpdate(config: MusicianAssistantConfigOut): MusicianAssi
     ...(config.voice_examples ? { voice_examples: config.voice_examples } : {}),
     ...(config.escalation_rules ? { escalation_rules: config.escalation_rules } : {}),
     ...(config.negotiation_rules ? { negotiation_rules: config.negotiation_rules } : {}),
+    ...(config.special_dates ? { special_dates: config.special_dates } : {}),
+    ...(config.reply_path ? { reply_path: config.reply_path } : {}),
     ...(config.coverage_rings
       ? {
           coverage_center_lat: config.coverage_center_lat ?? null,
@@ -787,6 +851,8 @@ export type AssistantQuotePreviewInput = {
   /** "HH:MM" */
   start_time?: string;
   special_date: boolean;
+  /** Día exacto por cotizar, "AAAA-MM-DD". */
+  event_date?: string;
   requested_discount: boolean;
 };
 
@@ -796,6 +862,8 @@ export type AssistantQuotePreview = {
   summary: string;
   lines: { label: string; amount: number }[];
   out_of_coverage: boolean;
+  /** Nombre de la fecha si el músico no atiende ese día. */
+  closed_date?: string | null;
 };
 
 /** No consume IA ni guarda nada. */

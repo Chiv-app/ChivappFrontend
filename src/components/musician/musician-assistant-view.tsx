@@ -23,8 +23,10 @@ import {
   connectWhatsAppEmbeddedSignup,
   disconnectWhatsAppChannel,
   getAssistantConfig,
+  getAssistantConversation,
   getWhatsAppChannel,
   listAssistantPending,
+  resumeAssistantConversation,
   sendManualAssistantReply,
   unblockAssistantContact,
   updateAssistantConfig,
@@ -191,6 +193,7 @@ export default function MusicianAssistantView() {
   }
   const [refreshing, setRefreshing] = useState(false);
   const [busyConvId, setBusyConvId] = useState<string | null>(null);
+  const [resumingId, setResumingId] = useState<string | null>(null);
   const [blockedOpen, setBlockedOpen] = useState(false);
   const [importedContacts, setImportedContacts] = useState<ImportedContact[]>(
     [],
@@ -292,7 +295,7 @@ export default function MusicianAssistantView() {
 
   // --- Interruptor general: cambia solo eso, sin guardar lo que está a medio editar ---
   const toggleEnabled = async (next: boolean) => {
-    if (!config) return;
+    if (!config || togglingEnabled) return;
     setTogglingEnabled(true);
     try {
       // Encender también enciende el canal: si no, el interruptor diría que responde y no lo haría.
@@ -304,8 +307,11 @@ export default function MusicianAssistantView() {
         );
       addToast({
         title: next
-          ? "Tu asistente está activo en este perfil"
-          : "Tu asistente está en pausa en este perfil",
+          ? "IA encendida para todos tus chats"
+          : "IA apagada para todos tus chats",
+        description: next
+          ? "Responderá desde el próximo mensaje. Si un chat quedó sin responder, ábrelo y pulsa «Que la IA responda»."
+          : "Para callarla solo en uno, ábrelo y pulsa «Pausar IA aquí».",
         color: next ? "success" : "warning",
       });
     } catch (err: unknown) {
@@ -436,12 +442,30 @@ export default function MusicianAssistantView() {
         title: pause
           ? "La IA está en pausa en este chat"
           : "La IA volverá a responder en este chat",
+        description: "En tus demás chats no cambia nada.",
         color: "success",
       });
     } catch (err: unknown) {
       failToast("No se pudo cambiar el estado de la IA", err);
     } finally {
       setBusyConvId(null);
+    }
+  };
+
+  const resumeAi = async (conv: AssistantConversationOut) => {
+    setBusyConvId(conv.id);
+    setResumingId(conv.id);
+    try {
+      replaceConversation(await resumeAssistantConversation(conv.id));
+      addToast({ title: "La IA respondió y sigue atendiendo este chat", color: "success" });
+    } catch (err: unknown) {
+      failToast("La IA no respondió", err);
+      // Pudo quedar reactivada o a medio enviar: se muestra cómo quedó de verdad.
+      const { data } = await attempt(getAssistantConversation(conv.id), "");
+      if (data) replaceConversation(data);
+    } finally {
+      setBusyConvId(null);
+      setResumingId(null);
     }
   };
 
@@ -764,7 +788,7 @@ export default function MusicianAssistantView() {
   const selectedPrimary = primaryKey;
   const switchOn = config.enabled && channel?.is_active !== false;
   const status = !switchOn
-    ? "En pausa"
+    ? "IA apagada"
     : channel && (!channel.phone_number_id || channel.needs_reconnect)
       ? "Falta conectar WhatsApp"
       : config.profile_published === false
@@ -870,7 +894,7 @@ export default function MusicianAssistantView() {
         <div className="flex flex-wrap items-center gap-2">
           <AssistantUsageBanner variant="pill" refreshKey={sim.messageCount} />
           <div
-            title={`Perfil activo: ${profileName}`}
+            title={`Enciende o apaga la IA en todos los chats de ${profileName}`}
             className="flex min-h-11 items-center rounded-full border border-default-200/80 bg-content1 px-3 shadow-xs"
           >
             <Switch
@@ -879,7 +903,7 @@ export default function MusicianAssistantView() {
               onValueChange={(next) => void toggleEnabled(next)}
               color="success"
               size="sm"
-              aria-label={`Activar asistente para ${profileName}`}
+              aria-label={`IA en todos los chats de ${profileName}`}
             >
               <span className="whitespace-nowrap text-xs font-bold">
                 {status}
@@ -984,6 +1008,8 @@ export default function MusicianAssistantView() {
             actions={{
               busyId: busyConvId,
               onToggleAi: toggleAi,
+              onResumeAi: resumeAi,
+              resumingId,
               onBlock: (conv) => setConfirmBlock([conv]),
               onUnblock: async (conv) => {
                 await setConversationBlocked(conv, false);
@@ -994,6 +1020,7 @@ export default function MusicianAssistantView() {
               onMarkUnread: (conv) => void applyBulk([conv], "unread"),
               onExport: exportConversation,
               onDelete: (conv) => setConfirmDelete([conv]),
+              onTurnOnAi: () => void toggleEnabled(true),
             }}
           />
         ),

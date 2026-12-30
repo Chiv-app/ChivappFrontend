@@ -10,6 +10,7 @@ import type {
   MusicianAssistantConfigOut,
 } from "@/lib/assistant";
 import { FoldedCard, SectionCard } from "./shared";
+import SpecialDatesCard from "./special-dates-card";
 import {
   ChangesPreviewCard,
   QuotePreviewCard,
@@ -26,7 +27,6 @@ type NumericField =
   | "additional_hour_price"
   | "night_surcharge_amount"
   | "night_surcharge_start_hour"
-  | "special_date_surcharge_percent"
   | "max_discount_amount"
   | "max_discount_percent";
 
@@ -125,7 +125,6 @@ export default function PricingSection({
 
   const payload = previewPayload(draft, config.enabled);
   const night = Number(draft.night_surcharge_amount) || 0;
-  const special = Number(draft.special_date_surcharge_percent) || 0;
   const discount =
     (Number(draft.max_discount_amount) || 0) > 0 ||
     (Number(draft.max_discount_percent) || 0) > 0;
@@ -254,36 +253,23 @@ export default function PricingSection({
         </div>
       </SectionCard>
 
+      <SpecialDatesCard draft={draft} onChange={onChange} />
+
       <FoldedCard
-        title="Horario nocturno y fechas especiales"
-        icon="lucide:calendar-clock"
+        title="Horario nocturno"
+        icon="lucide:moon"
         summary={
-          night || special
-            ? [
-                night
-                  ? `${formatRate(night)} desde las ${formatClock(`${draft.night_surcharge_start_hour || "23"}:00`)}`
-                  : null,
-                special ? `${special} % en fechas especiales` : null,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : "Sin recargos por hora ni por fecha"
+          night
+            ? `${formatRate(night)} desde las ${formatClock(`${draft.night_surcharge_start_hour || "23"}:00`)}`
+            : "Sin recargo por hora"
         }
       >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {numberInput("night_surcharge_amount", "Recargo nocturno (S/)")}
           {numberInput("night_surcharge_start_hour", "Desde qué hora (0 a 23)", {
             max: 23,
           })}
-          {numberInput(
-            "special_date_surcharge_percent",
-            "Recargo por fecha especial (%)",
-            { max: 200 },
-          )}
         </div>
-        <p className="text-xs text-default-500">
-          Las fechas especiales son días como el Día de la Madre o Navidad.
-        </p>
       </FoldedCard>
 
       <FoldedCard
@@ -350,7 +336,11 @@ export default function PricingSection({
         )}
       </FoldedCard>
 
-      <QuotePreviewCard payload={payload} profileId={config.profile_id} />
+      <QuotePreviewCard
+        payload={payload}
+        profileId={config.profile_id}
+        specialDates={draft.special_dates}
+      />
       {pricingDiffersFromSaved(payload, config) && (
         <ChangesPreviewCard payload={payload} profileId={config.profile_id} />
       )}

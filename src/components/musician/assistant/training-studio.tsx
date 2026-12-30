@@ -44,7 +44,7 @@ const SECTIONS: { key: TrainingSectionKey; icon: string; hint: string }[] = [
   {
     key: "flow",
     icon: "lucide:bell-ring",
-    hint: "Cuándo te avisa y a quién atiende.",
+    hint: "Qué hace en cada momento, cuándo te avisa y a quién atiende.",
   },
 ];
 
@@ -318,6 +318,7 @@ export default function TrainingStudio({
               draft={draft}
               onChange={training.setDraft}
               channel={channel}
+              contactPhone={config.contact_phone}
               onChannelChange={onChannelChange}
               onGoTo={onGoTo}
             />

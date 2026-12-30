@@ -4,10 +4,13 @@ import type {
   AssistantKnowledgeEntry,
   AssistantKnowledgeSource,
   AssistantNegotiationRules,
+  AssistantReplyPath,
   AssistantTone,
   MusicianAssistantConfigOut,
   MusicianAssistantConfigUpdate,
 } from "@/lib/assistant";
+import { DEFAULT_REPLY_PATH, buildReplyPath } from "./path-options";
+import { buildSpecialDates, specialDateDrafts, type SpecialDateDraft } from "./special-dates";
 
 /*
  * Borrador de «Entrenar la IA»: todo lo que el músico escribe vive aquí hasta que pulsa «Guardar y probar».
@@ -81,6 +84,7 @@ export type TrainingDraft = {
   night_surcharge_amount: string;
   night_surcharge_start_hour: string;
   special_date_surcharge_percent: string;
+  special_dates: SpecialDateDraft[];
   max_discount_amount: string;
   max_discount_percent: string;
   negotiation_rules: AssistantNegotiationRules;
@@ -98,6 +102,7 @@ export type TrainingDraft = {
   new_voice_example: string;
   escalation_rules: AssistantEscalationRules;
   big_event_guests: string;
+  reply_path: AssistantReplyPath;
 };
 
 const SECTION_FIELDS: Record<ConfigSectionKey, (keyof TrainingDraft)[]> = {
@@ -107,6 +112,7 @@ const SECTION_FIELDS: Record<ConfigSectionKey, (keyof TrainingDraft)[]> = {
     "night_surcharge_amount",
     "night_surcharge_start_hour",
     "special_date_surcharge_percent",
+    "special_dates",
     "max_discount_amount",
     "max_discount_percent",
     "negotiation_rules",
@@ -119,7 +125,7 @@ const SECTION_FIELDS: Record<ConfigSectionKey, (keyof TrainingDraft)[]> = {
     "voice_examples",
     "new_voice_example",
   ],
-  flow: ["escalation_rules", "big_event_guests"],
+  flow: ["escalation_rules", "big_event_guests", "reply_path"],
 };
 
 export const CONFIG_SECTIONS: ConfigSectionKey[] = [
@@ -152,6 +158,7 @@ export function draftFromConfig(cfg: MusicianAssistantConfigOut): TrainingDraft 
     special_date_surcharge_percent: String(
       cfg.special_date_surcharge_percent ?? 0,
     ),
+    special_dates: specialDateDrafts(cfg.special_dates),
     max_discount_amount: String(cfg.max_discount_amount ?? 0),
     max_discount_percent: String(cfg.max_discount_percent ?? 0),
     negotiation_rules: {
@@ -176,6 +183,11 @@ export function draftFromConfig(cfg: MusicianAssistantConfigOut): TrainingDraft 
     new_voice_example: "",
     escalation_rules: rules,
     big_event_guests: String(rules.big_event_guests),
+    reply_path: {
+      ...DEFAULT_REPLY_PATH,
+      ...(cfg.reply_path ?? {}),
+      steps: { ...DEFAULT_REPLY_PATH.steps, ...(cfg.reply_path?.steps ?? {}) },
+    },
   };
 }
 
@@ -250,10 +262,14 @@ function buildTraining(d: TrainingDraft): SectionBuild {
   if (nightHour === null || !Number.isInteger(nightHour))
     issues.push("La hora de inicio nocturno va de 0 a 23.");
 
+  const dates = buildSpecialDates(d.special_dates);
+  issues.push(...dates.issues);
+
   return {
     issues,
     payload: {
       packages,
+      special_dates: dates.items,
       additional_hour_price: extraHour,
       night_surcharge_amount: amountOr0(
         d.night_surcharge_amount,
@@ -340,9 +356,12 @@ function buildFlow(d: TrainingDraft): SectionBuild {
     issues.push(
       `Evento grande: escribe entre ${MIN_GUESTS} y ${MAX_GUESTS} invitados.`,
     );
+  const path = buildReplyPath(d.reply_path);
+  issues.push(...path.issues);
   return {
     issues,
     payload: {
+      reply_path: path.payload,
       escalation_rules: {
         ...d.escalation_rules,
         big_event_guests: valid
@@ -368,9 +387,13 @@ export function previewPayload(
   draft: TrainingDraft,
   enabled: boolean,
 ): MusicianAssistantConfigUpdate {
+  const training = buildTraining(draft).payload;
   return {
     enabled,
-    ...buildTraining(draft).payload,
+    ...training,
+    special_dates: draft.special_dates
+      .filter((d) => buildSpecialDates([d]).issues.length === 0)
+      .flatMap((d) => buildSpecialDates([d]).items),
     ...buildZones(draft).payload,
   };
 }
@@ -629,7 +652,7 @@ export function sectionProgress(
       },
     ]),
     fromChecks("flow", [
-      { ok: buildFlow(draft).issues.length === 0, missing: "Los invitados de «Evento grande»" },
+      { ok: buildFlow(draft).issues.length === 0, missing: "Completar tu camino o los invitados de «Evento grande»" },
     ]),
   ];
 }

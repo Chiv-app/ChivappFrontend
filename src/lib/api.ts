@@ -249,6 +249,9 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 /** Cobrar pasa por Mercado Pago, que puede tardar unos 30 s: cortar antes invita a pagar dos veces. */
 export const PAYMENT_TIMEOUT_MS = 45_000;
 
+/** La IA lee todo el chat (y sus audios) antes de responder. El proxy espera 75 s. */
+export const AI_RESUME_TIMEOUT_MS = 80_000;
+
 type ApiFetchOptions = RequestInit & { timeoutMs?: number };
 
 export async function apiFetchWithHeaders<T>(

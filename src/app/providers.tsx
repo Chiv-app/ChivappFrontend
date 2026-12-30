@@ -29,7 +29,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
             <HeroUIProvider locale="es-PE">
                 <LazyMotion features={domAnimation}>
                     <MotionConfig reducedMotion="user">
-                        <ToastProvider />
+                        {/* La descripción hereda el color del título: el tono claro de HeroUI no se lee sobre el fondo suave. */}
+                        <ToastProvider toastProps={{ classNames: { description: "text-inherit" } }} />
                         <AuthProvider>
                             <NotificationsProvider>
                                 <CookieConsentBanner />

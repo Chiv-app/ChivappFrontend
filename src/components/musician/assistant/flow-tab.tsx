@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { Button, Input } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import type {
@@ -9,7 +9,8 @@ import type {
   MusicianWhatsAppChannelUpdate,
 } from "@/lib/assistant";
 import { SettingSwitch } from "./pricing-section";
-import { FoldedCard, SectionCard, type AssistantTabKey } from "./shared";
+import ReplyPathCard from "./reply-path-card";
+import { SectionCard, type AssistantTabKey } from "./shared";
 import { MAX_GUESTS, MIN_GUESTS, type TrainingDraft } from "./training-draft";
 
 type ProtectionKey = "is_active" | "auto_pause_on_human_reply";
@@ -27,64 +28,18 @@ const PROTECTIONS: { key: ProtectionKey; title: string; hint: string }[] = [
   },
 ];
 
-function Step({
-  index,
-  title,
-  description,
-  last = false,
-  highlight = false,
-  children,
-}: {
-  index: number;
-  title: string;
-  description: string;
-  last?: boolean;
-  highlight?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <li className="grid grid-cols-[34px_minmax(0,1fr)] gap-3">
-      <div className="flex flex-col items-center">
-        <span
-          aria-hidden="true"
-          className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full text-sm font-bold ${
-            highlight
-              ? "border-2 border-warning bg-warning-50 text-warning-700"
-              : "bg-primary text-primary-foreground"
-          }`}
-        >
-          {index}
-        </span>
-        {!last && <span className="min-h-[14px] w-0.5 flex-1 bg-default-200" />}
-      </div>
-      <div className="min-w-0 pb-4">
-        <div
-          className={`rounded-xl border bg-content1 px-4 py-3 ${
-            highlight ? "border-warning-200" : "border-default-200"
-          }`}
-        >
-          <h3 className="text-sm font-bold text-foreground">
-            <span className="sr-only">Paso {index}: </span>
-            {title}
-          </h3>
-          <p className="text-xs text-default-500 sm:text-sm">{description}</p>
-          {children && <div className="mt-3 flex flex-col gap-3">{children}</div>}
-        </div>
-      </div>
-    </li>
-  );
-}
-
 export default function AssistantFlowTab({
   draft,
   onChange,
   channel,
+  contactPhone,
   onChannelChange,
   onGoTo,
 }: {
   draft: TrainingDraft;
   onChange: (patch: Partial<TrainingDraft>) => void;
   channel: MusicianWhatsAppChannelOut | null;
+  contactPhone?: string | null;
   /** Ajustes del canal de WhatsApp: son los mismos de la pestaña WhatsApp y se aplican al instante. */
   onChannelChange: (patch: MusicianWhatsAppChannelUpdate) => Promise<void>;
   onGoTo: (tab: AssistantTabKey) => void;
@@ -111,6 +66,12 @@ export default function AssistantFlowTab({
 
   return (
     <div className="flex flex-col gap-4">
+      <ReplyPathCard
+        path={draft.reply_path}
+        contactPhone={contactPhone}
+        onChange={(reply_path) => onChange({ reply_path })}
+      />
+
       <SectionCard
         title="Cuándo te pasa la conversación"
         icon="lucide:bell-ring"
@@ -152,7 +113,7 @@ export default function AssistantFlowTab({
         </div>
         <SettingSwitch
           title="Fecha especial"
-          hint="Fechas como Navidad o el Día de la Madre pasan a ti antes de cotizar."
+          hint="Las que no ajustaste, como Navidad, pasan a ti antes de cotizar. Las demás siguen lo que definiste en «Precios»."
           selected={rules.special_date_on}
           onChange={(special_date_on) => setRules({ special_date_on })}
         />
@@ -200,65 +161,6 @@ export default function AssistantFlowTab({
           </p>
         )}
       </SectionCard>
-
-      <FoldedCard
-        title="Así atiende paso a paso"
-        icon="material-symbols:support-agent"
-        summary="El recorrido de cada conversación, desde el primer mensaje hasta el enlace de pago."
-      >
-        <ol>
-          <Step
-            index={1}
-            title="El cliente escribe primero"
-            description="El asistente nunca abre una conversación ni usa plantillas: solo responde."
-          />
-          <Step
-            index={2}
-            title="Revisa si debe atender el chat"
-            description="Omite a tus personas bloqueadas y los chats donde ya intervienes tú."
-          />
-          <Step
-            index={3}
-            title="Entiende el pedido"
-            description="Saca fecha, hora, lugar, tipo de evento y datos del cliente de lo que escribe o dicta."
-          />
-          <Step
-            index={4}
-            title="Revisa tu agenda"
-            description="Cruza tu agenda de Chivapp y Google Calendar. Si ese horario está ocupado, propone otro."
-          />
-          <Step
-            index={5}
-            title="Cotiza con tus reglas"
-            description="El precio lo calcula el sistema con tus paquetes, zonas y recargos. La IA no lo inventa."
-          >
-            <div>
-              <Button
-                variant="flat"
-                className="min-h-11"
-                onPress={() => onGoTo("training")}
-                endContent={
-                  <Icon icon="material-symbols:arrow-forward" width={16} />
-                }
-              >
-                Editar precios
-              </Button>
-            </div>
-          </Step>
-          <Step
-            index={6}
-            title="Crea tu enlace de pago"
-            description="Cuando tiene los datos y el horario está libre, genera el enlace con todo precargado."
-          />
-          <Step
-            index={7}
-            title="Te avisa cuando hace falta"
-            description="Se detiene en los casos que elegiste arriba y te pasa la conversación."
-            last
-            highlight
-          />
-        </ol>
-      </FoldedCard>
     </div>
   );
 }

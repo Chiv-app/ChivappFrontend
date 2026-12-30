@@ -92,7 +92,11 @@ export function conversationToText(conv: AssistantConversationOut): string {
       year: "numeric",
     })}, ${formatPeruTime(parseUtcDate(m.created_at))}`;
     const failed = m.delivery === "failed" ? " (no se entregó)" : "";
-    return `[${when}] ${senderLabel(m, conv)}: ${plainText(m.text)}${failed}`;
+    const files = (m.attachments ?? []).map(
+      (a) =>
+        `\n  ${a.type === "video" ? `Video: ${a.title || "sin título"}` : "Foto"} ${a.url}${a.delivery === "failed" ? " (no se envió)" : ""}`,
+    );
+    return `[${when}] ${senderLabel(m, conv)}: ${plainText(m.text)}${failed}${files.join("")}`;
   });
   const contact = extraContact(conv) ? ` (${extraContact(conv)})` : "";
   return [`Chat con ${clientLabel(conv)}${contact}`, "", ...lines].join("\n");

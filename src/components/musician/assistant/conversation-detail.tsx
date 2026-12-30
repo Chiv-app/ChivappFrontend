@@ -8,6 +8,7 @@ import {
   DropdownItem,
   DropdownMenu,
   DropdownTrigger,
+  Spinner,
   Textarea,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
@@ -17,11 +18,13 @@ import type {
   AssistantConversationOut,
   AssistantMessageItem,
 } from "@/lib/assistant";
+import { DANGER_MENU_ITEM } from "@/components/ui/danger-menu-item";
 import { formatCurrency } from "@/lib/booking-labels";
 import { formatPeruDate, formatPeruTime, parseUtcDate } from "@/lib/date-utils";
 import { formatClock } from "@/lib/event-duration";
-import { conversationAiState, replyWindowNotice } from "./conversation-status";
+import { canAiSpeakNow, conversationAiState, replyWindowNotice } from "./conversation-status";
 import { boldParts, clientLabel, dayLabel, extraContact, senderLabel } from "./conversation-text";
+import MessageAttachments from "./message-attachments";
 import AssistantMessageTools from "./message-trace";
 import { InlineNotice } from "./shared";
 
@@ -29,6 +32,10 @@ export type ConversationActions = {
   /** Id del chat con una acción en curso. */
   busyId: string | null;
   onToggleAi: (conv: AssistantConversationOut) => Promise<void>;
+  /** Reactiva la IA y hace que responda ya, con lo que se habló en la pausa. */
+  onResumeAi?: (conv: AssistantConversationOut) => Promise<void>;
+  /** Chat en el que la IA está preparando esa respuesta. */
+  resumingId?: string | null;
   onBlock: (conv: AssistantConversationOut) => Promise<void> | void;
   onUnblock: (conv: AssistantConversationOut) => Promise<void>;
   /** Devuelve true si se envió (y entonces se limpia el texto). */
@@ -37,6 +44,8 @@ export type ConversationActions = {
   onMarkUnread?: (conv: AssistantConversationOut) => void;
   onExport?: (conv: AssistantConversationOut) => void;
   onDelete?: (conv: AssistantConversationOut) => void;
+  /** Enciende la IA en general, cuando calla por el interruptor de arriba. */
+  onTurnOnAi?: () => void;
 };
 
 export const LINK_STATUS: Record<
@@ -125,9 +134,12 @@ function MessageBubble({
   message,
   conv,
   previousClientText,
+  showSender,
 }: {
   message: AssistantMessageItem;
   conv: AssistantConversationOut;
+  /** El nombre va solo en el primero de varios mensajes seguidos de la misma persona. */
+  showSender: boolean;
   previousClientText: string | null;
 }) {
   const [reviewing, setReviewing] = useState(false);
@@ -143,7 +155,7 @@ function MessageBubble({
   return (
     <li className={`flex max-w-[88%] flex-col ${isClient ? "self-start" : "self-end"}`}>
       <div className={`relative whitespace-pre-line break-words rounded-2xl px-3 py-2 text-sm ${tone}`}>
-        <span className={isClient ? "sr-only" : "mb-0.5 block text-xs font-bold"}>
+        <span className={isClient || !showSender ? "sr-only" : "mb-0.5 block text-xs font-bold"}>
           {senderLabel(message, conv)}
         </span>
         {message.media_type === "audio" && (
@@ -151,6 +163,7 @@ function MessageBubble({
             <Icon icon="lucide:mic" width={12} aria-hidden="true" /> Nota de voz
           </span>
         )}
+        <MessageAttachments items={message.attachments} />
         <RichText text={message.text} />
         {failed && (
           <span className="mt-1 flex items-center gap-1 text-xs font-semibold">
@@ -235,10 +248,17 @@ function MessageList({ conv }: { conv: AssistantConversationOut }) {
           {conv.messages.flatMap((message, i, all) => {
             const label = dayLabel(message.created_at);
             const previous = all.slice(0, i).findLast((m) => m.sender === "client")?.text ?? null;
+            const newDay = i === 0 || label !== dayLabel(all[i - 1].created_at);
             const items = [
-              <MessageBubble key={message.id} message={message} conv={conv} previousClientText={previous} />,
+              <MessageBubble
+                key={message.id}
+                message={message}
+                conv={conv}
+                previousClientText={previous}
+                showSender={newDay || all[i - 1].sender !== message.sender}
+              />,
             ];
-            if (i === 0 || label !== dayLabel(all[i - 1].created_at)) {
+            if (newDay) {
               items.unshift(
                 <li key={`dia-${message.id}`} className="self-center rounded-full bg-default-200/70 px-3 py-0.5 text-xs text-default-700">
                   {label}
@@ -291,6 +311,17 @@ export function ConversationDetail({
   const canBlock = isWhatsApp && Boolean(conv.has_contact ?? conv.client_phone);
   const contact = extraContact(conv);
   const busy = actions.busyId === conv.id;
+  const resuming = actions.resumingId === conv.id;
+  const canSpeakNow = Boolean(actions.onResumeAi) && canAiSpeakNow(conv, aiOff);
+  const resumeAi = () => void actions.onResumeAi?.(conv);
+  const toggleButton = {
+    color: state.active ? ("warning" as const) : ("success" as const),
+    variant: "flat" as const,
+    radius: "full" as const,
+    className: "min-h-11 font-semibold",
+    isLoading: busy,
+    startContent: busy ? undefined : <Icon icon={state.active ? "lucide:pause" : "lucide:play"} width={15} />,
+  };
   const needsAttention = !conv.is_blocked && Boolean(conv.unanswered || conv.escalation_reason);
 
   const submit = async () => {
@@ -305,6 +336,9 @@ export function ConversationDetail({
   };
 
   const menu = [
+    canSpeakNow && state.active && !conv.unanswered && !busy
+      ? { key: "resume", label: "Que la IA siga la conversación", icon: "lucide:sparkles", run: resumeAi }
+      : null,
     actions.onMarkUnread && !conv.is_unread && isWhatsApp && !conv.is_blocked
       ? { key: "unread", label: "Marcar como no leído", icon: "lucide:mail", run: () => actions.onMarkUnread?.(conv) }
       : null,
@@ -326,6 +360,8 @@ export function ConversationDetail({
       ? { key: "delete", label: "Eliminar chat", icon: "lucide:trash-2", danger: true, run: () => actions.onDelete?.(conv) }
       : null,
   ].filter((item) => item !== null);
+  const isDanger = (item: (typeof menu)[number]) => "danger" in item && Boolean(item.danger);
+  const lastSafe = menu.some(isDanger) ? menu.findLast((item) => !isDanger(item)) : undefined;
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-3">
@@ -341,20 +377,44 @@ export function ConversationDetail({
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {state.canToggle && isWhatsApp && (
-            <Button
-              color={state.active ? "warning" : "success"}
-              variant="flat"
-              radius="full"
-              className="min-h-11 font-semibold"
-              isLoading={busy}
-              startContent={
-                busy ? undefined : <Icon icon={state.active ? "lucide:pause" : "lucide:play"} width={15} />
-              }
-              onPress={() => void actions.onToggleAi(conv)}
-            >
-              {state.active ? "Pausar IA" : "Reactivar IA"}
+          {state.canToggle && isWhatsApp && (state.active || !canSpeakNow) && (
+            <Button {...toggleButton} onPress={() => void actions.onToggleAi(conv)}>
+              {state.active ? "Pausar IA aquí" : "Reactivar IA"}
             </Button>
+          )}
+          {!state.active && canSpeakNow && (
+            <Dropdown placement="bottom-start">
+              <DropdownTrigger>
+                <Button
+                  {...toggleButton}
+                  endContent={busy ? undefined : <Icon icon="lucide:chevron-down" width={15} />}
+                >
+                  Reactivar IA
+                </Button>
+              </DropdownTrigger>
+              <DropdownMenu aria-label="Cómo reactivar la IA" className="max-w-72">
+                <DropdownItem
+                  key="now"
+                  className="min-h-11"
+                  classNames={{ description: "whitespace-normal" }}
+                  startContent={<Icon icon="lucide:sparkles" width={16} aria-hidden="true" />}
+                  description="Lee lo que hablaron y le escribe al cliente"
+                  onPress={resumeAi}
+                >
+                  Que responda ahora
+                </DropdownItem>
+                <DropdownItem
+                  key="later"
+                  className="min-h-11"
+                  classNames={{ description: "whitespace-normal" }}
+                  startContent={<Icon icon="lucide:clock" width={16} aria-hidden="true" />}
+                  description="Responde cuando el cliente vuelva a escribir"
+                  onPress={() => void actions.onToggleAi(conv)}
+                >
+                  Esperar al próximo mensaje
+                </DropdownItem>
+              </DropdownMenu>
+            </Dropdown>
           )}
           {canBlock && conv.is_blocked && (
             <Button
@@ -400,8 +460,9 @@ export function ConversationDetail({
                 {(item) => (
                   <DropdownItem
                     key={item.key}
-                    className={`min-h-11 ${"danger" in item && item.danger ? "text-danger" : ""}`}
-                    color={"danger" in item && item.danger ? "danger" : "default"}
+                    className={`min-h-11 ${isDanger(item) ? DANGER_MENU_ITEM : ""}`}
+                    // Separa lo que no se deshace fácil del resto.
+                    showDivider={item === lastSafe}
                     startContent={<Icon icon={item.icon} width={16} aria-hidden="true" />}
                     onPress={item.run}
                   >
@@ -424,6 +485,31 @@ export function ConversationDetail({
             )}
             {conv.unanswered && !conv.is_blocked && <p>El último mensaje del cliente está sin responder.</p>}
             {state.detail && <p>{state.detail}</p>}
+            {canSpeakNow && state.active && conv.unanswered && !resuming && (
+              <Button
+                variant="flat"
+                color="success"
+                radius="full"
+                className="mt-2 min-h-11 font-semibold"
+                isDisabled={busy}
+                startContent={<Icon icon="lucide:sparkles" width={15} />}
+                onPress={resumeAi}
+              >
+                Que la IA responda
+              </Button>
+            )}
+            {/* En escritorio el botón está en la lista, a la vista junto al chat. */}
+            {state.general && actions.onTurnOnAi && (
+              <Button
+                variant="flat"
+                color="success"
+                radius="full"
+                className="mt-2 min-h-11 font-semibold lg:hidden"
+                onPress={actions.onTurnOnAi}
+              >
+                Encender IA
+              </Button>
+            )}
           </InlineNotice>
         </div>
       )}
@@ -452,6 +538,15 @@ export function ConversationDetail({
       )}
 
       <MessageList conv={conv} />
+
+      <div role="status" className={resuming ? "flex shrink-0 items-center gap-2 text-xs text-default-600" : "sr-only"}>
+        {resuming && (
+          <>
+            <Spinner size="sm" color="success" aria-hidden="true" />
+            La IA está leyendo la conversación para responder. Puede tardar unos segundos.
+          </>
+        )}
+      </div>
 
       {isWhatsApp && (
         <form
@@ -499,7 +594,7 @@ export function ConversationDetail({
                 </Button>
               </div>
               <p className="text-xs text-default-500">
-                {conv.status === "needs_musician" ? "" : "Al enviar, la IA se pausa en este chat. "}
+                {state.active ? "Al enviar, la IA se pausa solo en este chat. " : ""}
                 {windowNotice?.text ?? ""}
               </p>
             </>

@@ -12,6 +12,7 @@ import {
   type VoiceDictationSession,
 } from "@/lib/voice-dictation";
 import { boldParts } from "./conversation-text";
+import MessageAttachments from "./message-attachments";
 import AssistantMessageTools from "./message-trace";
 
 const TOUGH_CLIENT_SCENARIOS = [
@@ -375,6 +376,7 @@ export default function SimulatorCard({
                     <Icon icon="lucide:mic" width={12} /> Nota de voz transcrita
                   </span>
                 )}
+                <MessageAttachments items={msg.attachments} />
                 <span>
                   {boldParts(msg.text).map((part, i) =>
                     part.bold ? <strong key={i}>{part.text}</strong> : part.text,

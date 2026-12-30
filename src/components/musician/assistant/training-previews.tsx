@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Chip, Input, Spinner, Switch } from "@heroui/react";
+import { Chip, Input, Select, SelectItem, Spinner, Switch } from "@heroui/react";
 import {
   previewAssistantCompare,
   previewAssistantQuote,
@@ -12,6 +12,7 @@ import {
 } from "@/lib/assistant";
 import { formatCurrency } from "@/lib/booking-labels";
 import { InlineNotice, SectionCard, errorText } from "./shared";
+import { HOLIDAYS, newSpecialDate, nextOccurrence, type SpecialDateDraft } from "./special-dates";
 
 /** Pausa corta antes de pedir la vista previa, para no llamar al servidor en cada tecla. */
 const DEBOUNCE_MS = 500;
@@ -35,6 +36,16 @@ function pricingShape(config: Partial<MusicianAssistantConfigUpdate>) {
     nightAmount: Number(config.night_surcharge_amount ?? 0),
     nightStart: Number(config.night_surcharge_start_hour ?? 23),
     specialPercent: Number(config.special_date_surcharge_percent ?? 0),
+    specialDates: (config.special_dates ?? []).map((d) => [
+      d.name,
+      d.holiday ?? null,
+      d.start_date ?? null,
+      d.end_date ?? null,
+      d.yearly,
+      d.action,
+      d.surcharge_kind,
+      Number(d.surcharge_value),
+    ]),
     discountAmount: Number(config.max_discount_amount ?? 0),
     discountPercent: Number(config.max_discount_percent ?? 0),
   };
@@ -70,16 +81,29 @@ function positiveNumber(text: string, max: number): number | undefined {
 export function QuotePreviewCard({
   payload,
   profileId,
+  specialDates = [],
 }: {
   /** Las reglas tal como están en el formulario, sin guardar. */
   payload: MusicianAssistantConfigUpdate;
   profileId: string | null;
+  specialDates?: SpecialDateDraft[];
 }) {
   const [members, setMembers] = useState("");
   const [hours, setHours] = useState("1");
   const [zone, setZone] = useState("");
   const [startTime, setStartTime] = useState("20:00");
-  const [specialDate, setSpecialDate] = useState(false);
+  const [dateKey, setDateKey] = useState("normal");
+  const dateOptions = [
+    { key: "normal", name: "Un día normal", date: null as string | null },
+    ...specialDates.map((d) => ({ key: d.id, name: d.name.trim(), date: nextOccurrence(d) })),
+    ...HOLIDAYS.filter((h) => !specialDates.some((d) => d.holiday === h.key)).map((h) => ({
+      key: h.key,
+      name: h.name,
+      date: nextOccurrence(newSpecialDate({ holiday: h.key })),
+    })),
+  ].filter((o) => o.name && (o.key === "normal" || o.date));
+  const selectedDate = dateOptions.find((o) => o.key === dateKey) ?? dateOptions[0];
+  const eventDate = selectedDate.date;
   const [discount, setDiscount] = useState(false);
 
   const [result, setResult] = useState<AssistantQuotePreview | null>(null);
@@ -92,7 +116,7 @@ export function QuotePreviewCard({
     hours,
     zone,
     startTime,
-    specialDate,
+    eventDate,
     discount,
     profileId,
   });
@@ -107,7 +131,7 @@ export function QuotePreviewCard({
           hours: string;
           zone: string;
           startTime: string;
-          specialDate: boolean;
+          eventDate: string | null;
           discount: boolean;
           profileId: string | null;
         };
@@ -122,7 +146,8 @@ export function QuotePreviewCard({
               start_time: /^\d{1,2}:\d{2}$/.test(req.startTime)
                 ? req.startTime
                 : undefined,
-              special_date: req.specialDate,
+              special_date: false,
+              event_date: req.eventDate ?? undefined,
               requested_discount: req.discount,
             },
             req.profileId,
@@ -191,10 +216,19 @@ export function QuotePreviewCard({
           onValueChange={setStartTime}
         />
       </div>
+      <Select
+        label="Fecha del evento"
+        size="sm"
+        variant="bordered"
+        className="sm:max-w-72"
+        disallowEmptySelection
+        items={dateOptions}
+        selectedKeys={[selectedDate.key]}
+        onSelectionChange={(keys) => setDateKey(String(Array.from(keys)[0] ?? "normal"))}
+      >
+        {(o) => <SelectItem key={o.key}>{o.name}</SelectItem>}
+      </Select>
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <Switch isSelected={specialDate} onValueChange={setSpecialDate} size="sm">
-          <span className="text-xs font-semibold">Es fecha especial</span>
-        </Switch>
         <Switch isSelected={discount} onValueChange={setDiscount} size="sm">
           <span className="text-xs font-semibold">
             El cliente pide descuento
@@ -230,6 +264,13 @@ export function QuotePreviewCard({
               <span>Total para el cliente</span>
               <span>{formatCurrency(result.total)}</span>
             </div>
+            {result.closed_date && (
+              <div className="mt-3">
+                <InlineNotice tone="warning">
+                  Ese día no atiendes ({result.closed_date}): tu asistente ofrecerá otra fecha.
+                </InlineNotice>
+              </div>
+            )}
             {result.out_of_coverage && (
               <div className="mt-3">
                 <InlineNotice tone="warning">
