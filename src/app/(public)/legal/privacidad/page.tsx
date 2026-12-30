@@ -91,8 +91,8 @@ export default function PrivacyPage() {
                     <li>
                         <strong className="text-foreground">Datos del asistente de WhatsApp (músicos y sus clientes):</strong>{" "}
                         si un músico conecta su número de WhatsApp Business, recibimos a través de Meta los mensajes de texto, las notas de voz,
-                        las ubicaciones compartidas y los pies de foto de imágenes que sus clientes le envían, el número de teléfono y el nombre de
-                        perfil de WhatsApp de esos clientes, y las respuestas que genera el asistente. Del músico guardamos el identificador y el número conectados y un token de acceso, almacenado cifrado.
+                        las ubicaciones compartidas y los pies de foto de imágenes que sus clientes le envían, el número de teléfono, el nombre de usuario, el
+                        identificador que Meta les asigna y el nombre de perfil de WhatsApp de esos clientes, y las respuestas que genera el asistente. Del músico guardamos el identificador y el número conectados y un token de acceso, almacenado cifrado.
                         Más detalle en la sección 5.
                     </li>
                     <li>
@@ -160,8 +160,9 @@ export default function PrivacyPage() {
                 <p>
                     <strong className="text-foreground">Datos que recibimos de Meta (WhatsApp Business Platform):</strong> los mensajes de texto,
                     las notas de voz, las ubicaciones compartidas y los pies de foto de las imágenes que los clientes envían al número conectado
-                    (las imágenes en sí no se descargan), su número de teléfono y su nombre de perfil de WhatsApp. Los usamos
-                    únicamente para responder esa consulta, calcular la cotización según las tarifas que el músico configuró en {SITE_NAME} y
+                    (las imágenes en sí no se descargan), su número de teléfono (si lo muestran), su nombre de usuario, el identificador
+                    que Meta les asigna y su nombre de perfil de WhatsApp. Los usamos
+                    únicamente para reconocer que es la misma persona, responder esa consulta, calcular la cotización según las tarifas que el músico configuró en {SITE_NAME} y
                     generar el enlace de reserva y pago. Al conectar una cuenta, Meta puede enviarnos además el historial reciente de chats y
                     la lista de contactos de la app; {SITE_NAME} no los guarda ni los utiliza.
                 </p>
@@ -261,7 +262,7 @@ export default function PrivacyPage() {
                 <p>
                     <strong className="text-foreground">Conversaciones del asistente de WhatsApp:</strong> se conservan mientras el músico mantenga activa su cuenta
                     y se eliminan o anonimizan cuando el músico o el cliente lo solicitan conforme a la sección 10, o al cancelarse la cuenta del músico.
-                    Al desconectar el WhatsApp, el token de acceso y la vinculación del número se eliminan de inmediato.
+                    El músico también puede eliminar conversaciones desde {SITE_NAME}; si las atendía personalmente, se conservan solo el número y el identificador de WhatsApp para que el asistente no vuelva a responder. Los mensajes nuevos de las personas que el músico bloquea no se guardan; solo su número, usuario e identificador, para reconocerlas y respetar el bloqueo. Al desconectar el WhatsApp, el token de acceso y la vinculación del número se eliminan de inmediato.
                 </p>
             </Section>
 

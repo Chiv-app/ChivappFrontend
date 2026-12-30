@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { getAssistantUsage, type AssistantUsage } from "@/lib/assistant";
 
@@ -107,11 +108,13 @@ export default function AssistantUsageBanner({
           : `Consumo este mes — WhatsApp: ${usage.ai_calls_used}/${usage.ai_calls_limit} · Audios: ${usage.audio_used}/${usage.audio_limit} · Simulador: ${simUsed}/${simLimit}. Se reinicia el día 1.`;
 
     return (
-      <div
-        role="status"
-        title={tooltip}
-        className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold shadow-xs tabular-nums whitespace-nowrap ${toneClass}`}
-      >
+      <Popover placement="bottom" showArrow>
+        <PopoverTrigger>
+          <Button
+            variant="bordered"
+            radius="full"
+            className={`min-h-11 gap-1.5 border px-3 text-xs font-semibold shadow-xs tabular-nums ${toneClass}`}
+          >
         <Icon
           icon={adminPaused ? "lucide:shield-alert" : "material-symbols:smart-toy-outline"}
           width={15}
@@ -124,10 +127,10 @@ export default function AssistantUsageBanner({
             <span>
               {usage.ai_calls_used}/{usage.ai_calls_limit} respuestas
             </span>
-            <span aria-hidden="true" className="opacity-45">
+            <span aria-hidden="true" className="hidden opacity-45 sm:inline">
               ·
             </span>
-            <span>
+            <span className="hidden sm:inline">
               {usage.audio_used}/{usage.audio_limit} audios
             </span>
             <span aria-hidden="true" className="hidden sm:inline opacity-45">
@@ -138,7 +141,10 @@ export default function AssistantUsageBanner({
             </span>
           </>
         )}
-      </div>
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="max-w-xs p-3 text-sm">{tooltip}</PopoverContent>
+      </Popover>
     );
   }
 

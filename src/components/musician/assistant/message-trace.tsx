@@ -235,7 +235,7 @@ export default function AssistantMessageTools({
           <Button
             size="sm"
             variant="flat"
-            className="h-7 min-w-0 px-2.5 text-[11px]"
+            className="min-h-11 min-w-0 px-3 text-xs lg:min-h-8"
             aria-expanded={showWhy}
             onPress={() => setShowWhy((v) => !v)}
           >
@@ -245,7 +245,7 @@ export default function AssistantMessageTools({
         <Button
           size="sm"
           variant="flat"
-          className="h-7 min-w-0 px-2.5 text-[11px]"
+          className="min-h-11 min-w-0 px-3 text-xs lg:min-h-8"
           aria-expanded={teaching}
           isDisabled={!previousClientText}
           onPress={() => setTeaching((v) => !v)}

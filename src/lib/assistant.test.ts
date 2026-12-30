@@ -90,7 +90,7 @@ describe("cliente del asistente IA frente al contrato del servidor", () => {
             messages: [{ id: "m1", sender: "client", text: "Hola", created_at: "2026-11-16T10:00:00Z" }],
         });
 
-        const res = await simulateAssistantChat({ message: "Hola", conversation_id: null, reset: true });
+        const res = await simulateAssistantChat({ message: "Hola", conversation_id: null });
 
         const [path, init] = apiFetch.mock.calls[0];
         expect(path).toBe("/assistant/simulate");

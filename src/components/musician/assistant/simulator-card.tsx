@@ -11,6 +11,7 @@ import {
   startVoiceDictation,
   type VoiceDictationSession,
 } from "@/lib/voice-dictation";
+import { boldParts } from "./conversation-text";
 import AssistantMessageTools from "./message-trace";
 
 const TOUGH_CLIENT_SCENARIOS = [
@@ -86,7 +87,7 @@ export function useSimulator({
   const ask = async (
     message: string | null,
     conversationId: string | null,
-    options: { reset?: boolean; audio?: string; mimeType?: string } = {},
+    options: { audio?: string; mimeType?: string } = {},
   ) => {
     const res = await simulateAssistantChat({
       profile_id: profileId,
@@ -94,7 +95,6 @@ export function useSimulator({
       message,
       audio_base64: options.audio || null,
       audio_mime_type: options.mimeType || null,
-      reset: options.reset ?? false,
     });
     setConversation(res.conversation);
     setQuoteSummary(res.quote_summary || null);
@@ -103,18 +103,17 @@ export function useSimulator({
 
   const send = async (
     text?: string,
-    options: { reset?: boolean; audio?: string; mimeType?: string } = {},
+    options: { audio?: string; mimeType?: string } = {},
   ) => {
     if (busyRef.current) return;
     const message = (text ?? input).trim();
-    if (!message && !options.audio && !options.reset) return;
+    if (!message && !options.audio) return;
     busyRef.current = true;
     setSending(true);
     try {
       await ask(
-        message ||
-          (options.reset ? "Hola, quisiera información para un evento" : null),
-        options.reset ? null : (conversation?.id ?? null),
+        message || null,
+        conversation?.id ?? null,
         options,
       );
       // Lo escrito solo se borra si se envió.
@@ -136,7 +135,6 @@ export function useSimulator({
     setRunningBatch(true);
     setBatchProgress(0);
     setBatchSummary(null);
-    let conversationId: string | null = null;
     let handled = 0;
     let escalated = 0;
     try {
@@ -144,10 +142,8 @@ export function useSimulator({
         setBatchProgress(i + 1);
         const chat: AssistantConversationOut = await ask(
           TOUGH_CLIENT_SCENARIOS[i].prompt,
-          conversationId,
-          { reset: i === 0 },
+          null, // cada cliente en su propio chat: las respuestas no se mezclan
         );
-        conversationId = chat.id;
         const tools =
           [...chat.messages].reverse().find((m) => m.sender === "assistant")
             ?.trace?.tools ?? [];
@@ -164,7 +160,6 @@ export function useSimulator({
         handled,
         escalated,
       });
-      onChatChanged();
     } catch (err: unknown) {
       failToast("No se completó la prueba de los 5 clientes", err);
     } finally {
@@ -172,6 +167,7 @@ export function useSimulator({
       setSending(false);
       setRunningBatch(false);
       setBatchProgress(0);
+      onChatChanged();
     }
   };
 
@@ -225,6 +221,8 @@ export function useSimulator({
     runningBatch,
     batchProgress,
     batchSummary,
+    /** Empieza otro chat. No gasta pruebas: el chat nuevo se crea con tu próximo mensaje. */
+    restart: () => load(null),
     clearSummary: () => setBatchSummary(null),
     quoteSummary,
     bookingUrl: conversation?.last_booking_link_url ?? null,
@@ -269,7 +267,7 @@ export default function SimulatorCard({
             <p className="text-sm font-bold leading-tight truncate">
               Simulador en vivo
             </p>
-            <p className="text-[11px] text-emerald-100">
+            <p className="text-xs text-emerald-100">
               {hasUnsaved
                 ? "Responde con lo último guardado"
                 : "Escríbele como si fueras un cliente"}
@@ -282,9 +280,9 @@ export default function SimulatorCard({
           radius="full"
           className="bg-white/15 text-white text-xs font-semibold shrink-0 min-h-11"
           isDisabled={sim.sending}
-          onPress={() => void sim.send("", { reset: true })}
+          onPress={sim.restart}
         >
-          Reiniciar
+          Nuevo chat
         </Button>
       </div>
 
@@ -292,7 +290,7 @@ export default function SimulatorCard({
         {/* 5 clientes difíciles + botón «Probar los 5» */}
         <div className="px-3 py-2 bg-default-100/80 border-b border-default-200 flex flex-col gap-1.5">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-semibold text-default-600">
+            <span className="text-xs font-semibold text-default-600">
               Clientes difíciles
             </span>
             <Button
@@ -307,7 +305,7 @@ export default function SimulatorCard({
             >
               {sim.runningBatch
                 ? `Probando ${sim.batchProgress}/${TOUGH_CLIENT_SCENARIOS.length}...`
-                : "Probar los 5"}
+                : "Probar los 5 (gasta 5 pruebas)"}
             </Button>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -324,7 +322,7 @@ export default function SimulatorCard({
             ))}
           </div>
           {sim.batchSummary && (
-            <div className="flex items-center justify-between gap-2 rounded-lg bg-content1 border border-default-200 px-2.5 py-1.5 text-[11px]">
+            <div className="flex items-center justify-between gap-2 rounded-lg bg-content1 border border-default-200 px-2.5 py-1.5 text-xs">
               <span className="text-default-700">
                 <strong className="text-success">{sim.batchSummary.handled}</strong>{" "}
                 resueltas por tu IA ·{" "}
@@ -373,11 +371,15 @@ export default function SimulatorCard({
                 }`}
               >
                 {msg.media_type === "audio" && (
-                  <span className="text-[10px] uppercase tracking-wider opacity-80 mb-0.5 flex items-center gap-1">
+                  <span className="text-xs opacity-80 mb-0.5 flex items-center gap-1">
                     <Icon icon="lucide:mic" width={12} /> Nota de voz transcrita
                   </span>
                 )}
-                <span>{msg.text}</span>
+                <span>
+                  {boldParts(msg.text).map((part, i) =>
+                    part.bold ? <strong key={i}>{part.text}</strong> : part.text,
+                  )}
+                </span>
                 {!isClientMsg && (
                   <div className="whitespace-normal">
                     <AssistantMessageTools
@@ -422,7 +424,7 @@ export default function SimulatorCard({
             {sim.bookingUrl && (
               <div className="flex items-center justify-between gap-2 bg-content1 rounded-xl p-2 border border-success/40">
                 <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-success">
+                  <p className="text-xs font-bold text-success">
                     ¡Enlace de contrato creado!
                   </p>
                   <p className="text-xs truncate text-default-600">

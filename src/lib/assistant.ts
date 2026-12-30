@@ -45,6 +45,8 @@ export type MusicianAssistantConfigOut = {
   profile_stage_name?: string | null;
   profile_type?: string | null;
   profile_city?: string | null;
+  /** false: el perfil no está publicado y el asistente no atiende a clientes. */
+  profile_published?: boolean;
   enabled: boolean;
   greeting_message?: string | null;
   packages: AssistantPackageItem[];
@@ -162,17 +164,36 @@ export type AssistantMessageItem = {
   delivery?: "failed" | null;
 };
 
+/** Filtros de la bandeja; los bloqueados y las pruebas van aparte de los clientes. */
+export type AssistantConversationView =
+  | "inbox"
+  | "unread"
+  | "needs"
+  | "archived"
+  | "blocked"
+  | "simulator";
+
+export type AssistantConversationCounts = Record<AssistantConversationView, number>;
+
+export type AssistantBulkAction = "archive" | "unarchive" | "read" | "unread" | "block" | "delete";
+
+export type AssistantBookingLinkStatus = "pending" | "paid" | "cancelled" | "expired";
+
 export type AssistantConversationOut = {
   id: string;
   profile_id?: string | null;
   profile_stage_name?: string | null;
   channel: "whatsapp" | "simulator" | string;
   client_phone?: string | null;
+  /** Nombre de usuario de WhatsApp, sin la @. Un cliente puede tenerlo y no mostrar su número. */
+  client_username?: string | null;
+  /** Se le puede responder y bloquear desde Chivapp. */
+  has_contact?: boolean;
   client_name?: string | null;
   status: "bot_active" | "paused_by_musician" | "needs_musician" | "ignored_personal" | "completed" | string;
   /** Si la IA se pausó porque el músico escribió: cuándo vuelve sola (UTC). */
   paused_until?: string | null;
-  /** El número está en la lista de bloqueados del músico. */
+  /** La persona está en la lista de bloqueados del músico. */
   is_blocked?: boolean;
   /** El último mensaje del cliente sigue sin respuesta. */
   unanswered?: boolean;
@@ -185,6 +206,10 @@ export type AssistantConversationOut = {
   last_booking_link_id?: string | null;
   last_booking_link_token?: string | null;
   last_booking_link_url?: string | null;
+  last_booking_link_status?: AssistantBookingLinkStatus | null;
+  /** El cliente escribió después de la última vez que abriste el chat. */
+  is_unread?: boolean;
+  is_archived?: boolean;
   last_message_at: string;
   created_at: string;
 };
@@ -246,6 +271,8 @@ type ServerConversation = {
   profile_name?: string | null;
   channel: string;
   client_phone?: string | null;
+  client_username?: string | null;
+  has_contact?: boolean;
   client_name?: string | null;
   status: string;
   paused_until?: string | null;
@@ -257,6 +284,9 @@ type ServerConversation = {
   extracted_data: Record<string, unknown>;
   messages: AssistantMessageItem[];
   last_booking_link_token?: string | null;
+  last_booking_link_status?: AssistantBookingLinkStatus | null;
+  is_unread?: boolean;
+  is_archived?: boolean;
   last_message_at?: string | null;
   created_at?: string | null;
 };
@@ -290,6 +320,8 @@ function toConversation(row: ServerConversation): AssistantConversationOut {
     profile_stage_name: row.profile_name ?? null,
     channel: row.channel,
     client_phone: row.client_phone ?? null,
+    client_username: row.client_username ?? null,
+    has_contact: row.has_contact ?? Boolean(row.client_phone),
     client_name: row.client_name ?? null,
     status: row.status,
     paused_until: row.paused_until ?? null,
@@ -302,6 +334,9 @@ function toConversation(row: ServerConversation): AssistantConversationOut {
     messages: row.messages ?? [],
     last_booking_link_token: row.last_booking_link_token ?? null,
     last_booking_link_url: payUrl(row.last_booking_link_token),
+    last_booking_link_status: row.last_booking_link_status ?? null,
+    is_unread: row.is_unread ?? false,
+    is_archived: row.is_archived ?? false,
     last_message_at: row.last_message_at ?? now,
     created_at: row.created_at ?? now,
   };
@@ -373,14 +408,11 @@ export async function simulateAssistantChat(payload: {
   audio_mime_type?: string | null;
   client_name?: string | null;
   client_phone?: string | null;
-  reset?: boolean;
 }): Promise<AssistantSimulateChatResponse> {
-  // `reset` solo lo usa la pantalla (conversation_id null abre una conversación nueva): el servidor no lo recibe.
-  const body = { ...payload };
-  delete body.reset;
+  // Con `conversation_id` null el servidor abre un chat nuevo.
   const turn = await apiFetch<ServerTurn>("/assistant/simulate", {
     method: "POST",
-    body: JSON.stringify(body),
+    body: JSON.stringify(payload),
   });
   const now = new Date().toISOString();
   const calculated = turn.extracted_data?.calculated_price;
@@ -463,10 +495,54 @@ export async function updateWhatsAppChannel(
   return toChannel(channel);
 }
 
-export async function listAssistantConversations(channel?: string): Promise<AssistantConversationOut[]> {
-  const qs = channel ? `?channel=${encodeURIComponent(channel)}` : "";
-  const rows = await apiFetch<ServerConversation[]>(`/assistant/conversations${qs}`);
+export async function listAssistantConversations(
+  filters: {
+    view?: AssistantConversationView;
+    q?: string;
+    /** `last_message_at` del último chat que ya se muestra, para «Cargar más». */
+    before?: string;
+    limit?: number;
+  } = {},
+): Promise<AssistantConversationOut[]> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value) params.set(key, String(value));
+  });
+  const qs = params.toString();
+  const rows = await apiFetch<ServerConversation[]>(`/assistant/conversations${qs ? `?${qs}` : ""}`);
   return rows.map(toConversation);
+}
+
+export async function getAssistantConversation(conversationId: string): Promise<AssistantConversationOut> {
+  return toConversation(
+    await apiFetch<ServerConversation>(`/assistant/conversations/${encodeURIComponent(conversationId)}`),
+  );
+}
+
+/** Lo que cambió desde `since` (hora del servidor) y cuántos chats hay en cada filtro. */
+export async function getAssistantInboxUpdates(since?: string | null): Promise<{
+  conversations: AssistantConversationOut[];
+  counts: AssistantConversationCounts;
+  server_time: string;
+}> {
+  const qs = since ? `?since=${encodeURIComponent(since)}` : "";
+  const res = await apiFetch<{
+    conversations: ServerConversation[];
+    counts: AssistantConversationCounts;
+    server_time: string;
+  }>(`/assistant/conversations/updates${qs}`);
+  return { ...res, conversations: res.conversations.map(toConversation) };
+}
+
+/** `busy`: chats que el asistente estaba atendiendo y no se pudieron eliminar todavía. */
+export async function bulkAssistantConversations(
+  ids: string[],
+  action: AssistantBulkAction,
+): Promise<{ ids: string[]; busy: number }> {
+  return apiFetch("/assistant/conversations/bulk", {
+    method: "POST",
+    body: JSON.stringify({ ids, action }),
+  });
 }
 
 export async function updateAssistantConversationStatus(
@@ -501,7 +577,7 @@ export async function blockAssistantContact(
   return toConversation(row);
 }
 
-/** Quita el número de la lista de bloqueados: el asistente vuelve a atender ese chat. */
+/** Quita a la persona de la lista de bloqueados: el asistente vuelve a atender ese chat. */
 export async function unblockAssistantContact(
   conversationId: string
 ): Promise<AssistantConversationOut> {

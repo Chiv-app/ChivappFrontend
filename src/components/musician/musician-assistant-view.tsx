@@ -24,13 +24,13 @@ import {
   disconnectWhatsAppChannel,
   getAssistantConfig,
   getWhatsAppChannel,
-  listAssistantConversations,
   listAssistantPending,
   sendManualAssistantReply,
   unblockAssistantContact,
   updateAssistantConfig,
   updateAssistantConversationStatus,
   updateWhatsAppChannel,
+  type AssistantBulkAction,
   type AssistantConversationOut,
   type AssistantPendingQuestion,
   type MusicianWhatsAppChannelOut,
@@ -45,7 +45,12 @@ import AssistantUsageBanner from "@/components/musician/assistant-usage-banner";
 import BlockedContactsModal from "@/components/musician/assistant/blocked-contacts-modal";
 import type { BlockedContacts } from "@/components/musician/assistant/blocked-list";
 import { conversationAiState } from "@/components/musician/assistant/conversation-status";
+import {
+  clientLabel,
+  conversationToText,
+} from "@/components/musician/assistant/conversation-text";
 import ConversationsTab from "@/components/musician/assistant/conversations-tab";
+import { useInbox } from "@/components/musician/assistant/use-inbox";
 import AssistantHomeTab from "@/components/musician/assistant/home-tab";
 import AssistantPendingTab from "@/components/musician/assistant/pending-tab";
 import { useSimulator } from "@/components/musician/assistant/simulator-card";
@@ -157,12 +162,6 @@ export default function MusicianAssistantView() {
     null,
   );
   const [channelError, setChannelError] = useState<string | null>(null);
-  const [conversations, setConversations] = useState<
-    AssistantConversationOut[]
-  >([]);
-  const [conversationsError, setConversationsError] = useState<string | null>(
-    null,
-  );
   const [pending, setPending] = useState<AssistantPendingQuestion[]>([]);
   const [pendingError, setPendingError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
@@ -199,20 +198,20 @@ export default function MusicianAssistantView() {
   const contactFileRef = useRef<HTMLInputElement | null>(null);
   const [exitSaving, setExitSaving] = useState(false);
 
-  const refreshConversations = useCallback(async () => {
-    const result = await attempt(
-      listAssistantConversations(),
-      "No se pudieron cargar tus conversaciones.",
-    );
-    if (result.data) setConversations(result.data);
-    setConversationsError(result.error);
-    return result.data;
-  }, []);
-
-  // Al abrir un chat se trae lo último: pudo llegar un mensaje desde la carga.
-  useEffect(() => {
-    if (selectedConvId) void Promise.resolve().then(refreshConversations);
-  }, [selectedConvId, refreshConversations]);
+  const inbox = useInbox({ selectedId: selectedConvId });
+  const {
+    chats: conversations,
+    error: conversationsError,
+    reload: reloadInbox,
+    refresh: refreshConversations,
+    bulk: bulkConversations,
+  } = inbox;
+  const [confirmDelete, setConfirmDelete] = useState<
+    AssistantConversationOut[] | "tests" | null
+  >(null);
+  const [confirmBlock, setConfirmBlock] =
+    useState<AssistantConversationOut[] | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const sim = useSimulator({
     profileId,
@@ -228,10 +227,7 @@ export default function MusicianAssistantView() {
     const [cfg, wa, convs] = await Promise.all([
       attempt(getAssistantConfig(), "No se pudo cargar tu asistente."),
       attempt(getWhatsAppChannel(), "No se pudo cargar tu WhatsApp."),
-      attempt(
-        listAssistantConversations(),
-        "No se pudieron cargar tus conversaciones.",
-      ),
+      reloadInbox(),
     ]);
     const questions = await attempt(
       listAssistantPending(cfg.data?.profile_id),
@@ -243,19 +239,17 @@ export default function MusicianAssistantView() {
     if (cfg.data) hydrate(cfg.data);
     setChannel(wa.data);
     setChannelError(wa.error);
-    setConversations(convs.data ?? []);
-    setConversationsError(convs.error);
     setPending(questions.data ?? []);
     setPendingError(questions.error);
     loadSimulator(
-      convs.data?.find(
+      convs?.find(
         (c) =>
           c.channel === "simulator" &&
           (!cfg.data || c.profile_id === cfg.data.profile_id),
       ) ?? null,
     );
     setLoading(false);
-  }, [hydrate, loadSimulator]);
+  }, [hydrate, loadSimulator, reloadInbox]);
 
   useEffect(() => {
     void Promise.resolve().then(loadAll);
@@ -301,9 +295,13 @@ export default function MusicianAssistantView() {
     if (!config) return;
     setTogglingEnabled(true);
     try {
-      training.applyExternal(
-        await updateAssistantConfig({ enabled: next }, config.profile_id),
-      );
+      // Encender también enciende el canal: si no, el interruptor diría que responde y no lo haría.
+      if (next && channel?.is_active === false)
+        setChannel(await updateWhatsAppChannel({ is_active: true }));
+      if (config.enabled !== next)
+        training.applyExternal(
+          await updateAssistantConfig({ enabled: next }, config.profile_id),
+        );
       addToast({
         title: next
           ? "Tu asistente está activo en este perfil"
@@ -348,7 +346,7 @@ export default function MusicianAssistantView() {
           ? "Listo, tu asistente volverá a responderle"
           : "Lista de bloqueados actualizada",
     );
-    // Bloquear o desbloquear cambia el estado de los chats de ese número.
+    // Bloquear o desbloquear cambia el estado de los chats de esa persona.
     if (saved) void refreshConversations();
     return saved;
   };
@@ -422,9 +420,7 @@ export default function MusicianAssistantView() {
     (config?.enabled === false && conv.profile_id === config.profile_id);
 
   const replaceConversation = (updated: AssistantConversationOut) =>
-    setConversations((prev) =>
-      prev.map((c) => (c.id === updated.id ? updated : c)),
-    );
+    inbox.upsert([updated]);
 
   const toggleAi = async (conv: AssistantConversationOut) => {
     const pause = conversationAiState(conv, isAiOff(conv)).active;
@@ -462,8 +458,8 @@ export default function MusicianAssistantView() {
       );
       addToast({
         title: block
-          ? "Número bloqueado: tu asistente no le responderá"
-          : "Número desbloqueado: tu asistente vuelve a atenderlo",
+          ? "Bloqueado: tu asistente no le responderá"
+          : "Desbloqueado: tu asistente vuelve a responderle",
         color: "success",
       });
       // La lista de bloqueados vive en el canal: se vuelve a leer para que ambas pantallas coincidan.
@@ -474,9 +470,41 @@ export default function MusicianAssistantView() {
         block ? "No se pudo bloquear" : "No se pudo desbloquear",
         err,
       );
+      return false;
     } finally {
       setBusyConvId(null);
     }
+    return true;
+  };
+
+  const blockConversations = async (
+    chats: AssistantConversationOut[],
+    alsoDelete: boolean,
+  ) => {
+    if (chats.length === 1) {
+      if (!(await setConversationBlocked(chats[0], true))) return;
+    } else {
+      setBusyConvId(chats[0].id);
+      try {
+        const { ids } = await bulkConversations(
+          chats.map((c) => c.id),
+          "block",
+        );
+        addToast({
+          title: `${ids.length} personas bloqueadas: tu asistente no les responderá`,
+          color: "success",
+        });
+        const wa = await attempt(getWhatsAppChannel(), "");
+        if (wa.data) setChannel(wa.data);
+      } catch (err: unknown) {
+        failToast("No se pudo bloquear", err);
+        return;
+      } finally {
+        setBusyConvId(null);
+      }
+    }
+    if (alsoDelete) await removeConversations(chats);
+    setConfirmBlock(null);
   };
 
   const reply = async (conv: AssistantConversationOut, text: string) => {
@@ -509,6 +537,140 @@ export default function MusicianAssistantView() {
       "",
       `${pathname}?id=${encodeURIComponent(id)}`,
     );
+  };
+
+  const closeConversation = () => {
+    setSelectedConvId(null);
+    setMobileChatOpen(false);
+    window.history.replaceState(null, "", `${pathname}?tab=conversations`);
+  };
+
+  // Un chat se da por leído mientras lo tienes abierto y a la vista.
+  const openChat =
+    activeTab === "conversations" && (mobileChatOpen || !isNarrowScreen())
+      ? conversations.find((c) => c.id === selectedConvId)
+      : undefined;
+  const unreadOpenKey =
+    openChat?.is_unread && !openChat.is_blocked
+      ? `${openChat.id}|${openChat.messages.length}`
+      : null;
+  useEffect(() => {
+    if (!unreadOpenKey) return;
+    const markRead = () => {
+      if (document.visibilityState !== "visible") return;
+      void bulkConversations([unreadOpenKey.split("|")[0]], "read").catch(
+        () => undefined,
+      );
+    };
+    markRead();
+    document.addEventListener("visibilitychange", markRead);
+    return () => document.removeEventListener("visibilitychange", markRead);
+  }, [unreadOpenKey, bulkConversations]);
+
+  const applyBulk = async (
+    chats: AssistantConversationOut[],
+    action: AssistantBulkAction,
+  ) => {
+    if (chats.length === 0) return;
+    if (action === "delete") {
+      setConfirmDelete(chats);
+      return;
+    }
+    if (action === "block") {
+      setConfirmBlock(chats);
+      return;
+    }
+    const ids = chats.map((c) => c.id);
+    const hides = action !== "read";
+    if (hides && selectedConvId && ids.includes(selectedConvId))
+      closeConversation();
+    try {
+      await bulkConversations(ids, action);
+    } catch (err: unknown) {
+      failToast("No se pudo aplicar el cambio", err);
+      return;
+    }
+    if (action !== "archive" && action !== "unarchive") return;
+    const archived = action === "archive";
+    const many = ids.length > 1;
+    addToast({
+      title: `${many ? `${ids.length} chats` : "Chat"} ${archived ? (many ? "archivados" : "archivado") : "de vuelta en tu bandeja"}`,
+      description: archived
+        ? "Si el cliente vuelve a escribir, regresa a tu bandeja."
+        : undefined,
+      color: "success",
+      endContent: (
+        <Button
+          size="sm"
+          variant="flat"
+          className="min-h-11 shrink-0 font-semibold"
+          onPress={() =>
+            void bulkConversations(ids, archived ? "unarchive" : "archive").catch(
+              (err: unknown) => failToast("No se pudo deshacer", err),
+            )
+          }
+        >
+          Deshacer
+        </Button>
+      ),
+    });
+  };
+
+  const removeConversations = async (
+    target: AssistantConversationOut[] | "tests",
+  ): Promise<void> => {
+    setDeleting(true);
+    try {
+      let deleted: number;
+      let busy = 0;
+      if (target === "tests") {
+        deleted = await inbox.deleteSimulator();
+        sim.load(null);
+        if (conversations.find((c) => c.id === selectedConvId)?.channel === "simulator")
+          closeConversation();
+      } else {
+        const res = await bulkConversations(
+          target.map((c) => c.id),
+          "delete",
+        );
+        deleted = res.ids.length;
+        busy = res.busy;
+        if (sim.conversation && res.ids.includes(sim.conversation.id))
+          sim.load(null);
+        if (selectedConvId && res.ids.includes(selectedConvId))
+          closeConversation();
+      }
+      setConfirmDelete(null);
+      if (deleted > 0)
+        addToast({
+          title: deleted === 1 ? "Chat eliminado" : `${deleted} chats eliminados`,
+          color: "success",
+        });
+      if (busy > 0)
+        addToast({
+          title: "Tu asistente está respondiendo ahora",
+          description: `${busy === 1 ? "Un chat no se eliminó" : `${busy} chats no se eliminaron`}. Inténtalo de nuevo en unos segundos.`,
+          color: "warning",
+        });
+      // Con el chat se van sus dudas sin responder.
+      const questions = await attempt(listAssistantPending(profileId), "");
+      if (questions.data) setPending(questions.data);
+    } catch (err: unknown) {
+      failToast("No se pudo eliminar", err);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const exportConversation = (conv: AssistantConversationOut) => {
+    const url = URL.createObjectURL(
+      new Blob([conversationToText(conv)], { type: "text/plain;charset=utf-8" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `chat-${clientLabel(conv).replace(/[^\p{L}\p{N}]+/gu, "-")}.txt`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const openConversation = (id: string) => {
@@ -564,6 +726,18 @@ export default function MusicianAssistantView() {
     tabRefs.current[key]?.focus();
   };
 
+  const primaryKey: PrimaryTab = isTrainingKey(activeTab)
+    ? "training"
+    : (activeTab as PrimaryTab);
+  // En celular la barra no entra completa: la sección abierta siempre queda a la vista.
+  useEffect(() => {
+    if (!loading)
+      tabRefs.current[primaryKey]?.scrollIntoView?.({
+        block: "nearest",
+        inline: "center",
+      });
+  }, [loading, primaryKey]);
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -587,14 +761,20 @@ export default function MusicianAssistantView() {
   const needingYou = conversationsNeedingMusician(conversations, profileId);
   const pendingCount = pending.length + needingYou.length;
   const profileName = config.profile_stage_name || "Tu perfil activo";
-  const selectedPrimary: PrimaryTab = isTrainingKey(activeTab)
-    ? "training"
-    : (activeTab as PrimaryTab);
+  const selectedPrimary = primaryKey;
+  const switchOn = config.enabled && channel?.is_active !== false;
+  const status = !switchOn
+    ? "En pausa"
+    : channel && (!channel.phone_number_id || channel.needs_reconnect)
+      ? "Falta conectar WhatsApp"
+      : config.profile_published === false
+        ? "Falta publicar tu perfil"
+        : "Respondiendo";
 
   const badge = (key: PrimaryTab) => {
     if (key === "pending" && pendingCount > 0) return pendingCount;
-    if (key === "conversations" && conversations.length > 0)
-      return conversations.length;
+    if (key === "conversations" && (inbox.counts?.unread ?? 0) > 0)
+      return inbox.counts?.unread ?? null;
     return null;
   };
 
@@ -628,7 +808,7 @@ export default function MusicianAssistantView() {
           <div
             role="tablist"
             aria-label="Secciones del Asistente IA"
-            className="inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="inline-flex max-w-full items-center gap-1 overflow-x-auto relative rounded-full border border-default-200/80 bg-content1 p-1 shadow-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {PRIMARY_TABS.map((tab, index) => {
               const isSelected = tab.key === selectedPrimary;
@@ -645,21 +825,20 @@ export default function MusicianAssistantView() {
                   aria-selected={isSelected}
                   aria-controls={`${baseId}-panel-${tab.key}`}
                   tabIndex={isSelected ? 0 : -1}
-                  onClick={(e) => {
-                    goTo(tab.key === "training" ? lastSection : tab.key);
-                    e.currentTarget.scrollIntoView?.({
-                      block: "nearest",
-                      inline: "nearest",
-                    });
-                  }}
+                  onClick={() =>
+                    goTo(tab.key === "training" ? lastSection : tab.key)
+                  }
                   onKeyDown={(e) => onTabKeyDown(e, index)}
-                  className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus lg:min-h-9 ${
+                  className={`relative inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus lg:min-h-9 ${
                     isSelected
                       ? "bg-primary text-primary-foreground shadow-xs"
                       : "text-default-600 hover:bg-default-100/70 hover:text-foreground"
                   }`}
                 >
-                  <Icon icon={tab.icon} width={15} aria-hidden="true" />
+                  {/* Ancho fijo: el ícono llega después y movería la barra. */}
+                  <span className="flex size-[15px] shrink-0" aria-hidden="true">
+                    <Icon icon={tab.icon} width={15} />
+                  </span>
                   <span>{tab.label}</span>
                   {tab.key === "training" && hasUnsaved && (
                     <span className="size-2 rounded-full bg-warning">
@@ -677,6 +856,9 @@ export default function MusicianAssistantView() {
                       }`}
                     >
                       {count}
+                      {tab.key === "conversations" && (
+                        <span className="sr-only"> sin leer</span>
+                      )}
                     </span>
                   )}
                 </button>
@@ -692,7 +874,7 @@ export default function MusicianAssistantView() {
             className="flex min-h-11 items-center rounded-full border border-default-200/80 bg-content1 px-3 shadow-xs"
           >
             <Switch
-              isSelected={config.enabled}
+              isSelected={switchOn}
               isDisabled={togglingEnabled}
               onValueChange={(next) => void toggleEnabled(next)}
               color="success"
@@ -700,7 +882,7 @@ export default function MusicianAssistantView() {
               aria-label={`Activar asistente para ${profileName}`}
             >
               <span className="whitespace-nowrap text-xs font-bold">
-                {config.enabled ? "IA activa" : "IA en pausa"}
+                {status}
               </span>
             </Switch>
           </div>
@@ -768,7 +950,7 @@ export default function MusicianAssistantView() {
           partError("No pudimos cargar tus conversaciones", conversationsError)
         ) : (
           <ConversationsTab
-            conversations={conversations}
+            inbox={inbox}
             selectedId={selectedConvId}
             onSelect={selectConversation}
             mobileOpen={mobileChatOpen}
@@ -786,16 +968,32 @@ export default function MusicianAssistantView() {
                 })
                 .finally(() => setRefreshing(false));
             }}
+            onLoadMore={() =>
+              void inbox
+                .loadMore()
+                .catch((err: unknown) =>
+                  failToast("No se pudieron cargar más chats", err),
+                )
+            }
             onOpenBlocked={() => setBlockedOpen(true)}
             onTrySimulator={() => goTo(lastSection)}
+            onBulk={(chats, action) => void applyBulk(chats, action)}
+            onDeleteTests={() => setConfirmDelete("tests")}
             isAiOff={isAiOff}
             fallbackProfileName={profileName}
             actions={{
               busyId: busyConvId,
               onToggleAi: toggleAi,
-              onBlock: (conv) => setConversationBlocked(conv, true),
-              onUnblock: (conv) => setConversationBlocked(conv, false),
+              onBlock: (conv) => setConfirmBlock([conv]),
+              onUnblock: async (conv) => {
+                await setConversationBlocked(conv, false);
+              },
               onReply: reply,
+              onArchive: (conv, archive) =>
+                void applyBulk([conv], archive ? "archive" : "unarchive"),
+              onMarkUnread: (conv) => void applyBulk([conv], "unread"),
+              onExport: exportConversation,
+              onDelete: (conv) => setConfirmDelete([conv]),
             }}
           />
         ),
@@ -843,8 +1041,12 @@ export default function MusicianAssistantView() {
           onSave={saveBlocked}
           onUploadFileClick={() => contactFileRef.current?.click()}
           onReactivateConversation={toggleAi}
-          onBlockConversation={(conv) => setConversationBlocked(conv, true)}
-          onUnblockConversation={(conv) => setConversationBlocked(conv, false)}
+          onBlockConversation={async (conv) => {
+            await setConversationBlocked(conv, true);
+          }}
+          onUnblockConversation={async (conv) => {
+            await setConversationBlocked(conv, false);
+          }}
         />
       )}
 
@@ -859,6 +1061,40 @@ export default function MusicianAssistantView() {
         isLoading={connecting}
       />
 
+      <ConfirmDialog
+        isOpen={confirmDelete !== null}
+        onClose={() => {
+          if (!deleting) setConfirmDelete(null);
+        }}
+        onConfirm={() => {
+          if (confirmDelete) return removeConversations(confirmDelete);
+        }}
+        title={
+          confirmDelete === "tests"
+            ? "¿Borrar todas las pruebas?"
+            : confirmDelete && confirmDelete.length > 1
+              ? `¿Eliminar ${confirmDelete.length} chats?`
+              : confirmDelete?.[0].channel === "simulator"
+                ? "¿Eliminar esta prueba?"
+                : `¿Eliminar el chat con ${confirmDelete ? clientLabel(confirmDelete[0]) : "este cliente"}?`
+        }
+        description={
+          confirmDelete === "tests"
+            ? "Se borran los chats del simulador y el conteo de pruebas de tu Resumen vuelve a cero. No se puede deshacer."
+            : "Se borra de Chivapp, no de tu WhatsApp. Tus reservas y pagos se conservan. Si la IA está en pausa ahí, seguirá en pausa si el cliente vuelve a escribir. No se puede deshacer."
+        }
+        confirmLabel="Sí, eliminar"
+        cancelLabel="Conservar"
+        isLoading={deleting}
+      />
+
+      <BlockDialog
+        chats={confirmBlock}
+        busy={busyConvId !== null || deleting}
+        onClose={() => setConfirmBlock(null)}
+        onBlock={blockConversations}
+      />
+
       <ExitDialog
         isOpen={pendingHref !== null}
         saving={exitSaving}
@@ -867,6 +1103,61 @@ export default function MusicianAssistantView() {
         onSave={() => void saveAndLeave()}
       />
     </div>
+  );
+}
+
+function BlockDialog({
+  chats,
+  busy,
+  onClose,
+  onBlock,
+}: {
+  chats: AssistantConversationOut[] | null;
+  busy: boolean;
+  onClose: () => void;
+  onBlock: (chats: AssistantConversationOut[], alsoDelete: boolean) => Promise<void>;
+}) {
+  const many = (chats?.length ?? 0) > 1;
+  return (
+    <Modal
+      isOpen={chats !== null}
+      onClose={onClose}
+      placement="center"
+      closeButton={<ModalCloseButton aria-label="Cancelar" />}
+    >
+      <ModalContent>
+        <ModalHeader className="pr-14">
+          ¿Bloquear a{" "}
+          {many ? `${chats?.length} personas` : chats?.[0] ? clientLabel(chats[0]) : "esta persona"}?
+        </ModalHeader>
+        <ModalBody>
+          <p className="text-sm text-default-600">
+            Tu asistente no {many ? "les" : "le"} responderá y sus mensajes nuevos no se guardarán
+            en Chivapp. En tu WhatsApp seguirás recibiéndolos.
+            Puedes desbloquear cuando quieras.
+          </p>
+        </ModalBody>
+        <ModalFooter className="flex-col sm:flex-row">
+          <Button
+            variant="flat"
+            color="danger"
+            className="min-h-11"
+            isDisabled={busy}
+            onPress={() => chats && void onBlock(chats, true)}
+          >
+            Bloquear y eliminar {many ? "chats" : "chat"}
+          </Button>
+          <Button
+            color="danger"
+            className="min-h-11 font-semibold"
+            isLoading={busy}
+            onPress={() => chats && void onBlock(chats, false)}
+          >
+            Bloquear
+          </Button>
+        </ModalFooter>
+      </ModalContent>
+    </Modal>
   );
 }
 

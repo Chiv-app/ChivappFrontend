@@ -9,8 +9,9 @@ import {
   type AssistantConversationOut,
   type AssistantPendingQuestion,
 } from "@/lib/assistant";
-import { parseUtcDate } from "@/lib/date-utils";
+import { PERU_TIMEZONE, parseUtcDate } from "@/lib/date-utils";
 import { InlineNotice, SectionCard, errorText } from "./shared";
+import { clientLabel } from "./conversation-text";
 
 const MIN_ANSWER = 3;
 const MAX_ANSWER = 2000;
@@ -123,7 +124,7 @@ function PendingQuestionCard({
             {reachable.length > 0
               ? `${reachable.length === 1 ? "Este cliente puede" : "Estos clientes pueden"} recibir tu respuesta por WhatsApp${
                   deadline
-                    ? ` hasta el ${parseUtcDate(deadline).toLocaleString("es-PE", { weekday: "short", hour: "numeric", minute: "2-digit", hour12: true })}`
+                    ? ` hasta el ${parseUtcDate(deadline).toLocaleString("es-PE", { timeZone: PERU_TIMEZONE, weekday: "short", hour: "numeric", minute: "2-digit", hour12: true })}`
                     : ""
                 }.`
               : null}
@@ -225,7 +226,7 @@ export default function AssistantPendingTab({
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="text-sm font-bold text-foreground">
-                      {conv.client_name || conv.client_phone || "Cliente"}
+                      {clientLabel(conv)}
                     </h3>
                     <Chip size="sm" color="warning" variant="flat">
                       Requiere tu atención

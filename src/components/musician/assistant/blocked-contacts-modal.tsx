@@ -24,14 +24,15 @@ import {
 import BlockedList, {
   MAX_BLOCKED,
   addBlocked,
-  blockedPhone,
+  blockedKey,
   type BlockedContacts,
 } from "./blocked-list";
 import { conversationAiState } from "./conversation-status";
+import { clientLabel, extraContact } from "./conversation-text";
 
 type ModalTab = "blocked" | "recent" | "paused";
 
-/** Agenda, chats recientes y chats pausados: todo lo que alimenta la lista de números bloqueados. */
+/** Agenda, chats recientes y chats pausados: todo lo que alimenta la lista de personas bloqueadas. */
 export default function BlockedContactsModal({
   isOpen,
   onOpenChange,
@@ -73,7 +74,7 @@ export default function BlockedContactsModal({
   );
 
   const chats = conversations.filter(
-    (c) => c.channel === "whatsapp" && Boolean(c.client_phone),
+    (c) => c.channel === "whatsapp" && Boolean(c.has_contact ?? c.client_phone),
   );
   // Un chat bloqueado no se «reactiva»: se desbloquea.
   const paused = chats.filter((c) => {
@@ -94,7 +95,7 @@ export default function BlockedContactsModal({
     const next = addBlocked(blocked, contacts);
     if (next.phones.length > MAX_BLOCKED) {
       addToast({
-        title: `Puedes bloquear hasta ${MAX_BLOCKED} números`,
+        title: `Puedes bloquear hasta ${MAX_BLOCKED} personas`,
         description: "Elige menos contactos o quita algunos de tu lista.",
         color: "warning",
       });
@@ -129,7 +130,7 @@ export default function BlockedContactsModal({
 
   function selectAllVisibleCandidates() {
     const selectable = filteredCandidates
-      .filter((c) => !blocked.phones.includes(blockedPhone(c.phone)))
+      .filter((c) => !blocked.phones.includes(blockedKey(c.phone)))
       .map((c) => c.phone);
     setSelectedImportPhones((prev) => Array.from(new Set([...prev, ...selectable])));
   }
@@ -179,7 +180,7 @@ export default function BlockedContactsModal({
         if (!open) handleCloseImportPicker();
         onOpenChange(open);
       }}
-      closeButton={<ModalCloseButton aria-label="Cerrar números bloqueados" />}
+      closeButton={<ModalCloseButton aria-label="Cerrar personas bloqueadas" />}
       size="lg"
       scrollBehavior="inside"
       backdrop="blur"
@@ -193,12 +194,12 @@ export default function BlockedContactsModal({
               className={isImportPickerMode ? "text-primary" : "text-danger"}
               aria-hidden="true"
             />
-            {isImportPickerMode ? "Elige a quiénes bloquear" : "Números bloqueados"}
+            {isImportPickerMode ? "Elige a quiénes bloquear" : "A quiénes no responder"}
           </span>
           <span className="text-xs font-normal text-default-500">
             {isImportPickerMode
               ? "Marca los contactos a los que tu asistente no debe responder. Los demás no salen de tu navegador."
-              : "Tu asistente responde a todos, menos a los números de esta lista."}
+              : "Tu asistente responde a todos, menos a las personas que elijas aquí."}
           </span>
         </ModalHeader>
 
@@ -257,7 +258,7 @@ export default function BlockedContactsModal({
               ) : (
                 <div className="flex flex-col divide-y divide-default-200/70 rounded-2xl border border-default-200/80 bg-content1 max-h-[45dvh] overflow-y-auto">
                   {filteredCandidates.slice(0, 300).map((contact) => {
-                    const alreadyExcluded = blocked.phones.includes(blockedPhone(contact.phone));
+                    const alreadyExcluded = blocked.phones.includes(blockedKey(contact.phone));
                     const isChecked = alreadyExcluded || selectedSet.has(contact.phone);
                     return (
                       <label
@@ -370,9 +371,8 @@ export default function BlockedContactsModal({
               ) : (
                 <ul className="flex flex-col divide-y divide-default-200/70 rounded-2xl border border-default-200/80 bg-content1">
                   {list.map((conv) => {
-                    const isBlocked =
-                      conv.is_blocked ||
-                      blocked.phones.includes(blockedPhone(conv.client_phone || ""));
+                    const isBlocked = Boolean(conv.is_blocked);
+                    const contact = extraContact(conv);
                     return (
                       <li
                         key={conv.id}
@@ -380,10 +380,10 @@ export default function BlockedContactsModal({
                       >
                         <div className="min-w-0 flex-1 basis-40">
                           <p className="truncate text-sm font-semibold text-foreground">
-                            {conv.client_name || conv.client_phone}
+                            {clientLabel(conv)}
                           </p>
                           <p className="text-xs text-default-500">
-                            {conv.client_name ? `${conv.client_phone} · ` : ""}
+                            {contact ? `${contact} · ` : ""}
                             {conversationAiState(conv).label}
                           </p>
                           {tab === "paused" && conv.escalation_reason && (

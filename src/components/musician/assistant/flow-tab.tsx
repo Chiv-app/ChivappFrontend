@@ -22,7 +22,7 @@ const PROTECTIONS: { key: ProtectionKey; title: string; hint: string }[] = [
   },
   {
     key: "auto_pause_on_human_reply",
-    title: "Pausar cuando yo escribo desde mi celular",
+    title: "Pausar cuando envío un mensaje desde mi celular",
     hint: "Si escribes en un chat, la IA calla ahí y vuelve sola a los 10 minutos.",
   },
 ];
@@ -167,7 +167,7 @@ export default function AssistantFlowTab({
       <SectionCard
         title="A quién atiende"
         icon="lucide:shield-check"
-        subtitle="Responde a todos los que te escriben, menos a los números que bloquees. Estos ajustes se aplican al instante."
+        subtitle="Responde a todos los que te escriben, menos a las personas que bloquees. Estos ajustes se aplican al instante."
         action={
           <Button
             variant="flat"
@@ -175,7 +175,7 @@ export default function AssistantFlowTab({
             onPress={() => onGoTo("whatsapp")}
             startContent={<Icon icon="lucide:shield-ban" width={16} />}
           >
-            Números bloqueados
+            Personas bloqueadas
             {channel?.ignored_phones?.length
               ? ` (${channel.ignored_phones.length})`
               : ""}
@@ -215,7 +215,7 @@ export default function AssistantFlowTab({
           <Step
             index={2}
             title="Revisa si debe atender el chat"
-            description="Omite tus números bloqueados y los chats donde ya intervienes tú."
+            description="Omite a tus personas bloqueadas y los chats donde ya intervienes tú."
           />
           <Step
             index={3}

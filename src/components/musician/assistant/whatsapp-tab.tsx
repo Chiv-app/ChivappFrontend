@@ -390,7 +390,7 @@ export default function WhatsAppTab({
             onChange={(is_active) => void change({ is_active })}
           />
           <SettingSwitch
-            title="Pausar la IA cuando yo escribo desde mi celular"
+            title="Pausar la IA cuando envío un mensaje desde mi celular"
             hint="Calla 10 minutos en ese chat. Si te pasó la conversación, no vuelve hasta que pulses «Reactivar IA»."
             selected={channel.auto_pause_on_human_reply}
             disabled={busy}
@@ -402,9 +402,9 @@ export default function WhatsAppTab({
       </div>
 
       <SectionCard
-        title={`Números bloqueados (${blocked.phones.length})`}
+        title={`Personas bloqueadas (${blocked.phones.length})`}
         icon="lucide:shield-ban"
-        subtitle="Tu asistente responde a todos los que te escriben, menos a los números de esta lista. También puedes bloquear desde cada chat."
+        subtitle="Elige a quiénes no debe responder tu asistente: familia, amigos, colegas. A todos los demás les responde."
       >
         <BlockedList blocked={blocked} onSave={onSaveBlocked} />
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

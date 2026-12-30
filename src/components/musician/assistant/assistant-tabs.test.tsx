@@ -15,7 +15,7 @@ import AssistantVersionsTab from "./versions-tab";
 import AssistantFlowTab from "./flow-tab";
 import AssistantKnowledgeTab from "./knowledge-tab";
 import BlockedList, { type BlockedContacts } from "./blocked-list";
-import { ConversationDetail } from "./conversations-tab";
+import { ConversationDetail } from "./conversation-detail";
 import { conversationAiState } from "./conversation-status";
 import {
   EMPTY_KNOWLEDGE,
@@ -400,7 +400,7 @@ describe("Cómo atiende", () => {
     const onChannelChange = vi.fn().mockResolvedValue(undefined);
     render(<Harness onChannelChange={onChannelChange} />);
 
-    await user.click(screen.getByRole("switch", { name: /Pausar cuando yo escribo/ }));
+    await user.click(screen.getByRole("switch", { name: /Pausar cuando envío un mensaje/ }));
 
     expect(onChannelChange).toHaveBeenCalledWith({ auto_pause_on_human_reply: false });
   });
@@ -511,7 +511,7 @@ describe("Lo que sabe", () => {
   });
 });
 
-describe("Números bloqueados", () => {
+describe("Personas bloqueadas", () => {
   function Harness({ initial, onSave }: { initial: BlockedContacts; onSave: (b: BlockedContacts) => void }) {
     const [blocked, setBlocked] = useState(initial);
     return (
@@ -532,24 +532,42 @@ describe("Números bloqueados", () => {
     render(<Harness initial={{ phones: [], labels: {} }} onSave={onSave} />);
     expect(screen.getByText(/tu asistente responde a todos/)).toBeInTheDocument();
 
-    await user.type(screen.getByLabelText("Número"), "+51 999 000 111");
+    await user.type(screen.getByLabelText("Número o @usuario"), "+51 999 000 111");
     await user.type(screen.getByLabelText("Nombre (opcional)"), "Mamá");
-    await user.click(screen.getByRole("button", { name: "Bloquear número" }));
+    await user.click(screen.getByRole("button", { name: "Bloquear" }));
 
     expect(onSave).toHaveBeenLastCalledWith({ phones: ["999000111"], labels: { "999000111": "Mamá" } });
-    const list = await screen.findByRole("list", { name: "Números bloqueados" });
+    const list = await screen.findByRole("list", { name: "Personas bloqueadas" });
     expect(within(list).getByText("Mamá")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Quitar de bloqueados a Mamá" }));
     expect(onSave).toHaveBeenLastCalledWith({ phones: [], labels: {} });
   });
 
+  it("agrega por @usuario y nunca enseña el identificador de Meta", async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <Harness
+        initial={{ phones: ["PE.13491208655302741918", "PE.555"], labels: { "PE.555": "Ana (@ana.lopez)" } }}
+        onSave={onSave}
+      />,
+    );
+    expect(screen.getByText("Cliente de WhatsApp")).toBeInTheDocument();
+    expect(screen.getByText("Ana (@ana.lopez)")).toBeInTheDocument();
+    expect(screen.queryByText(/PE\./)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Número o @usuario"), "@Maria.Lopez");
+    await user.click(screen.getByRole("button", { name: "Bloquear" }));
+    expect(onSave.mock.lastCall?.[0].phones).toContain("@maria.lopez");
+  });
+
   it("no guarda un número inválido", async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
     render(<Harness initial={{ phones: [], labels: {} }} onSave={onSave} />);
-    await user.type(screen.getByLabelText("Número"), "123");
-    await user.click(screen.getByRole("button", { name: "Bloquear número" }));
+    await user.type(screen.getByLabelText("Número o @usuario"), "123");
+    await user.click(screen.getByRole("button", { name: "Bloquear" }));
     expect(screen.getByText(/Escribe un número válido/)).toBeInTheDocument();
     expect(onSave).not.toHaveBeenCalled();
   });
@@ -585,7 +603,7 @@ describe("Estado de la IA en cada chat", () => {
 
   it.each([
     [{ status: "bot_active" }, "IA activa", true],
-    [{ status: "link_sent" }, "IA activa · enlace enviado", true],
+    [{ status: "link_sent" }, "IA activa", true],
     [{ status: "needs_musician" }, "Te necesita", false],
     [{ status: "paused_by_musician" }, "IA en pausa", false],
     [{ status: "paused_by_musician", paused_until: "2026-12-23T09:59:00Z" }, "IA activa", true],
@@ -623,6 +641,17 @@ describe("Estado de la IA en cada chat", () => {
     expect(screen.queryByRole("button", { name: /Reactivar IA|Pausar IA/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Desbloquear" }));
     expect(actions.onUnblock).toHaveBeenCalled();
+  });
+
+  it("a quien no muestra su número también se le responde y se le puede bloquear", async () => {
+    const user = userEvent.setup();
+    const actions = detail(chat({ client_phone: null, client_username: "rosa.p", has_contact: true }));
+    expect(screen.getByText(/@rosa\.p · No muestra su número/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Responder al cliente")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "WhatsApp" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Más acciones del chat" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Bloquear" }));
+    expect(actions.onBlock).toHaveBeenCalled();
   });
 
   it("si el envío falla no se pierde lo escrito; con 24 horas vencidas no deja escribir", async () => {

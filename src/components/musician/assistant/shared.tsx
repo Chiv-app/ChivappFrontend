@@ -30,6 +30,7 @@ export function conversationsNeedingMusician(
 ): AssistantConversationOut[] {
   return conversations.filter(
     (c) =>
+      c.channel !== "simulator" &&
       (c.status === "needs_musician" ||
         (c.unanswered === true &&
           !c.is_blocked &&

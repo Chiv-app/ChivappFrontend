@@ -16,6 +16,9 @@ const api = vi.hoisted(() => ({
   getWhatsAppChannel: vi.fn(),
   updateWhatsAppChannel: vi.fn(),
   listAssistantConversations: vi.fn(),
+  getAssistantConversation: vi.fn(),
+  getAssistantInboxUpdates: vi.fn(),
+  bulkAssistantConversations: vi.fn(),
   listAssistantPending: vi.fn(),
   listAssistantKnowledge: vi.fn(),
   createAssistantKnowledge: vi.fn(),
@@ -109,6 +112,13 @@ beforeEach(() => {
   });
   api.getWhatsAppChannel.mockResolvedValue(channel);
   api.listAssistantConversations.mockResolvedValue([chat]);
+  api.getAssistantConversation.mockResolvedValue(chat);
+  api.getAssistantInboxUpdates.mockResolvedValue({
+    conversations: [],
+    counts: { inbox: 1, unread: 0, needs: 0, archived: 0, blocked: 0, simulator: 0 },
+    server_time: "2026-12-23T10:00:00Z",
+  });
+  api.bulkAssistantConversations.mockImplementation(async (ids: string[]) => ({ ids, busy: 0 }));
   api.listAssistantPending.mockResolvedValue([]);
   api.listAssistantKnowledge.mockResolvedValue([]);
   api.getAssistantReadiness.mockResolvedValue({ score: 50, items: [] });
@@ -252,7 +262,7 @@ describe("Guardado único de «Entrenar la IA»", () => {
   it("encender o apagar la IA no guarda lo que está a medio editar", async () => {
     const { user } = await openStudio("voice");
     await user.type(screen.getByLabelText("Tu saludo"), " a medias");
-    await user.click(screen.getByRole("switch", { name: "IA activa" }));
+    await user.click(screen.getByRole("switch", { name: "Respondiendo" }));
 
     await waitFor(() => expect(api.updateAssistantConfig).toHaveBeenCalledWith({ enabled: false }, "p-1"));
     expect(screen.getByLabelText("Tu saludo")).toHaveValue("Hola a medias");
@@ -321,7 +331,7 @@ describe("Chats y WhatsApp", () => {
     const user = userEvent.setup();
     render(<MusicianAssistantView />);
 
-    expect(await screen.findByText("Números bloqueados (1)")).toBeInTheDocument();
+    expect(await screen.findByText("Personas bloqueadas (1)")).toBeInTheDocument();
     expect(screen.getByRole("switch", { name: /No responder a mis integrantes/ })).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: "Quitar de bloqueados a Mamá" }));
     expect(api.updateWhatsAppChannel).toHaveBeenCalledWith({ ignored_phones: [], ignored_contact_labels: {} });
@@ -332,5 +342,98 @@ describe("Chats y WhatsApp", () => {
     render(<MusicianAssistantView />);
     expect(await screen.findByRole("button", { name: "Reconectar" })).toBeInTheDocument();
     expect(screen.getByText(/Tu acceso venció/)).toBeInTheDocument();
+  });
+});
+
+describe("Bandeja de conversaciones", () => {
+  const row = (overrides: Partial<AssistantConversationOut>) => ({ ...chat, ...overrides }) as AssistantConversationOut;
+  const open = async (rows: AssistantConversationOut[], query = "tab=conversations") => {
+    nav.query = query;
+    api.listAssistantConversations.mockImplementation(async ({ view }: { view?: string } = {}) =>
+      rows.filter((c) => (view === "simulator" ? c.channel === "simulator" : c.channel === "whatsapp")),
+    );
+    api.getAssistantConversation.mockImplementation(async (id: string) => rows.find((c) => c.id === id) ?? chat);
+    const user = userEvent.setup();
+    render(<MusicianAssistantView />);
+    await screen.findByLabelText("Buscar por nombre, número o @usuario");
+    return user;
+  };
+  const filter = (name: RegExp) =>
+    within(screen.getByRole("group", { name: "Filtrar conversaciones" })).getByRole("button", { name });
+
+  it("separa clientes, bloqueados y pruebas, y busca por nombre", async () => {
+    const user = await open([
+      row({}),
+      row({ id: "c-2", client_name: "Mamá", is_blocked: true }),
+      row({ id: "c-3", client_name: "Luis", client_phone: "911222333" }),
+      row({ id: "s-1", client_name: "Prueba", channel: "simulator" }),
+    ]);
+    expect(screen.getByRole("button", { name: /Rosa/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Mamá/ })).not.toBeInTheDocument();
+    expect(screen.queryByText("Prueba")).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText("Buscar por nombre, número o @usuario"), "lui");
+    expect(screen.queryByRole("button", { name: /Rosa/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Luis/ })).toBeInTheDocument();
+    await user.clear(screen.getByLabelText("Buscar por nombre, número o @usuario"));
+    await user.click(filter(/Bloqueadas/));
+    expect(await screen.findByRole("button", { name: /Mamá/ })).toBeInTheDocument();
+  });
+
+  it("al abrir un chat sin leer lo marca como leído", async () => {
+    const user = await open([row({ is_unread: true })]);
+    expect(api.bulkAssistantConversations).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: /Rosa/ }));
+    await waitFor(() => expect(api.bulkAssistantConversations).toHaveBeenCalledWith(["c-1"], "read"));
+    expect(screen.queryByText("Sin leer", { selector: ".sr-only" })).not.toBeInTheDocument();
+  });
+
+  it("eliminar pide confirmación, aclara que no borra WhatsApp y quita el chat", async () => {
+    const user = await open([row({})], "id=c-1");
+    await user.click(await screen.findByRole("button", { name: "Más acciones del chat" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Eliminar chat" }));
+    expect(await screen.findByText(/no de tu WhatsApp/)).toBeInTheDocument();
+    expect(api.bulkAssistantConversations).not.toHaveBeenCalledWith(["c-1"], "delete");
+    await user.click(screen.getByRole("button", { name: "Sí, eliminar" }));
+    await waitFor(() => expect(api.bulkAssistantConversations).toHaveBeenCalledWith(["c-1"], "delete"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Rosa/, hidden: true })).not.toBeInTheDocument());
+  });
+
+  it("archiva varios chats a la vez y ofrece deshacer", async () => {
+    const user = await open([row({}), row({ id: "c-3", client_name: "Luis" })]);
+    await user.click(screen.getByRole("button", { name: "Elegir" }));
+    await user.click(screen.getByRole("checkbox", { name: /Rosa/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Luis/ }));
+    await user.click(screen.getByRole("button", { name: "Archivar elegidos" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Rosa/ })).not.toBeInTheDocument());
+    expect(api.bulkAssistantConversations.mock.calls[0][1]).toBe("archive");
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "2 chats archivados", endContent: expect.anything() }));
+  });
+
+  it("bloquea a varias personas a la vez, con confirmación", async () => {
+    const user = await open([row({}), row({ id: "c-3", client_name: null, client_phone: null, client_username: "luis.r", has_contact: true })]);
+    await user.click(screen.getByRole("button", { name: "Elegir" }));
+    await user.click(screen.getByRole("checkbox", { name: /Rosa/ }));
+    await user.click(screen.getByRole("checkbox", { name: /@luis\.r/ }));
+    await user.click(screen.getByRole("button", { name: /Bloquear elegidos/ }));
+    expect(await screen.findByText(/¿Bloquear a 2 personas\?/)).toBeInTheDocument();
+    expect(api.bulkAssistantConversations).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Bloquear" }));
+    await waitFor(() => expect(api.bulkAssistantConversations).toHaveBeenCalledWith(["c-1", "c-3"], "block"));
+    await waitFor(() => expect(screen.queryByRole("button", { name: /Rosa/, hidden: true })).not.toBeInTheDocument());
+  });
+
+  it("conserva lo escrito al cambiar de chat", async () => {
+    const user = await open([row({}), row({ id: "c-3", client_name: "Luis" })], "id=c-1");
+    await user.type(await screen.findByLabelText("Responder al cliente"), "Hola Rosa");
+    await user.click(screen.getByRole("button", { name: /Luis/ }));
+    expect(screen.getByLabelText("Responder al cliente")).toHaveValue("");
+    await user.click(screen.getByRole("button", { name: /Rosa/ }));
+    expect(screen.getByLabelText("Responder al cliente")).toHaveValue("Hola Rosa");
+  });
+
+  it("el estado general dice la verdad cuando WhatsApp no está conectado o el perfil no está publicado", async () => {
+    api.getWhatsAppChannel.mockResolvedValue({ ...channel, phone_number_id: null });
+    await open([row({})]);
+    expect(screen.getByText("Falta conectar WhatsApp")).toBeInTheDocument();
   });
 });

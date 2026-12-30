@@ -1,348 +1,174 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   Button,
   Card,
   CardBody,
-  Chip,
+  Checkbox,
   Input,
   Modal,
   ModalBody,
   ModalContent,
+  Spinner,
 } from "@heroui/react";
 import { Icon } from "@iconify/react";
 import { ModalCloseButton } from "@/components/ui/modal-close-button";
-import { whatsAppDigits } from "@/lib/whatsapp";
-import type { AssistantConversationOut } from "@/lib/assistant";
-import { formatCurrency } from "@/lib/booking-labels";
+import type {
+  AssistantBulkAction,
+  AssistantConversationOut,
+  AssistantConversationView,
+} from "@/lib/assistant";
 import {
-  conversationAiState,
-  replyWindowNotice,
-} from "./conversation-status";
+  ConversationDetail,
+  LinkChip,
+  StateChip,
+  type ConversationActions,
+} from "./conversation-detail";
+import { clientLabel, listTime, plainText } from "./conversation-text";
 import { InlineNotice } from "./shared";
-import { formatClock } from "@/lib/event-duration";
+import type { Inbox } from "./use-inbox";
 
-export type ConversationActions = {
-  /** Id del chat con una acción en curso. */
-  busyId: string | null;
-  onToggleAi: (conv: AssistantConversationOut) => Promise<void>;
-  onBlock: (conv: AssistantConversationOut) => Promise<void>;
-  onUnblock: (conv: AssistantConversationOut) => Promise<void>;
-  /** Devuelve true si se envió (y entonces se limpia el texto). */
-  onReply: (conv: AssistantConversationOut, text: string) => Promise<boolean>;
-};
+const VIEWS: { key: AssistantConversationView; label: string; empty: string }[] = [
+  { key: "inbox", label: "Todas", empty: "Cuando un cliente te escriba por WhatsApp, verás el chat aquí." },
+  { key: "unread", label: "Sin leer", empty: "Estás al día: no tienes chats sin leer." },
+  { key: "needs", label: "Te necesitan", empty: "Ningún chat espera por ti." },
+  { key: "archived", label: "Archivadas", empty: "No tienes chats archivados." },
+  { key: "blocked", label: "Bloqueadas", empty: "No hay chats de personas bloqueadas." },
+  { key: "simulator", label: "Pruebas", empty: "Aquí quedan las pruebas que haces en el simulador." },
+];
 
-const clientLabel = (conv: AssistantConversationOut) =>
-  conv.client_name || conv.client_phone || "Cliente";
+/** Los filtros donde el número es algo por atender. */
+const COUNTED: AssistantConversationView[] = ["unread", "needs"];
 
-function StateChip({
+function ConversationRow({
   conv,
+  isOpen,
   aiOff,
+  checked,
+  onPress,
 }: {
   conv: AssistantConversationOut;
+  isOpen: boolean;
   aiOff: boolean;
+  /** null: no se está seleccionando. */
+  checked: boolean | null;
+  onPress: () => void;
 }) {
-  const state = conversationAiState(conv, aiOff);
+  const last = conv.messages[conv.messages.length - 1];
+  const prefix = last?.sender === "musician" ? "Tú: " : last?.sender === "assistant" ? "Asistente: " : "";
+  const unread = Boolean(conv.is_unread) && !conv.is_blocked && conv.channel === "whatsapp";
   return (
-    <Chip size="sm" variant="flat" color={state.color} className="shrink-0">
-      {state.label}
-    </Chip>
-  );
-}
-
-function Fact({
-  label,
-  value,
-  wide = false,
-}: {
-  label: string;
-  value: ReactNode;
-  wide?: boolean;
-}) {
-  return (
-    <div className={wide ? "col-span-2 sm:col-span-3" : ""}>
-      <dt className="text-default-500">{label}</dt>
-      <dd className="break-words font-semibold text-foreground">{value}</dd>
-    </div>
-  );
-}
-
-/** Detalle de un chat: el mismo contenido en escritorio y en móvil. */
-export function ConversationDetail({
-  conv,
-  aiOff,
-  fallbackProfileName,
-  actions,
-}: {
-  conv: AssistantConversationOut;
-  aiOff: boolean;
-  fallbackProfileName: string;
-  actions: ConversationActions;
-}) {
-  const [reply, setReply] = useState("");
-  const [sending, setSending] = useState(false);
-  const state = conversationAiState(conv, aiOff);
-  const windowNotice = replyWindowNotice(conv);
-  const data = conv.extracted_data ?? {};
-  const text = (value: unknown) => (value ? String(value) : "Por definir");
-  const isWhatsApp = conv.channel === "whatsapp";
-  const busy = actions.busyId === conv.id;
-
-  const submit = async () => {
-    const message = reply.trim();
-    if (!message || sending || windowNotice?.expired) return;
-    setSending(true);
-    try {
-      if (await actions.onReply(conv, message)) setReply("");
-    } finally {
-      setSending(false);
-    }
-  };
-
-  return (
-    <div className="flex flex-col gap-3.5">
-      <div className="flex flex-col gap-3 border-b border-default-200/70 pb-3">
-        <div className="flex flex-wrap items-start justify-between gap-2 pr-10 lg:pr-0">
-          <div className="min-w-0">
-            <h3 className="truncate text-base font-bold text-foreground">
-              {clientLabel(conv)}
-            </h3>
-            <p className="text-xs text-default-500">
-              {conv.client_phone ? `${conv.client_phone} · ` : ""}
-              {conv.profile_stage_name || fallbackProfileName}
-            </p>
-          </div>
-          <StateChip conv={conv} aiOff={aiOff} />
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {state.canToggle && (
-            <Button
-              color={state.active ? "warning" : "success"}
-              variant="flat"
-              radius="full"
-              className="min-h-11 font-semibold"
-              isLoading={busy}
-              startContent={
-                busy ? undefined : (
-                  <Icon
-                    icon={state.active ? "lucide:pause" : "lucide:play"}
-                    width={15}
-                  />
-                )
-              }
-              onPress={() => void actions.onToggleAi(conv)}
-            >
-              {state.active ? "Pausar IA" : "Reactivar IA"}
-            </Button>
-          )}
-          {conv.client_phone && isWhatsApp && (
-            <Button
-              as="a"
-              href={`https://wa.me/${whatsAppDigits(conv.client_phone)}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              color="success"
-              variant="flat"
-              radius="full"
-              className="min-h-11 font-semibold"
-              startContent={<Icon icon="mdi:whatsapp" width={16} />}
-            >
-              WhatsApp
-            </Button>
-          )}
-          {isWhatsApp && conv.client_phone && (
-            <Button
-              color={conv.is_blocked ? "default" : "danger"}
-              variant="flat"
-              radius="full"
-              className="min-h-11 font-semibold"
-              isLoading={busy}
-              startContent={
-                busy ? undefined : (
-                  <Icon
-                    icon={conv.is_blocked ? "lucide:user-check" : "lucide:user-x"}
-                    width={15}
-                  />
-                )
-              }
-              onPress={() =>
-                void (conv.is_blocked
-                  ? actions.onUnblock(conv)
-                  : actions.onBlock(conv))
-              }
-            >
-              {conv.is_blocked ? "Desbloquear" : "Bloquear"}
-            </Button>
-          )}
-        </div>
-      </div>
-
-      {state.detail && <InlineNotice tone="info">{state.detail}</InlineNotice>}
-      {conv.unanswered && !conv.is_blocked && (
-        <InlineNotice tone="warning">
-          El último mensaje del cliente está sin responder.
-        </InlineNotice>
-      )}
-      {conv.escalation_reason && !conv.is_blocked && (
-        <InlineNotice tone="warning">
-          <strong>Motivo de aviso:</strong> {conv.escalation_reason}
-        </InlineNotice>
-      )}
-
-      <dl className="grid grid-cols-2 gap-2.5 rounded-2xl border border-default-200/80 bg-default-50/60 p-3.5 text-xs sm:grid-cols-3">
-        <Fact label="Fecha" value={text(data.event_date)} />
-        <Fact
-          label="Hora"
-          value={
-            data.start_time && data.end_time
-              ? `${formatClock(String(data.start_time))} a ${formatClock(String(data.end_time))}`
-              : data.start_time ? formatClock(String(data.start_time)) : text(null)
-          }
+    <button
+      type="button"
+      role={checked === null ? undefined : "checkbox"}
+      aria-checked={checked ?? undefined}
+      aria-pressed={checked === null ? isOpen : undefined}
+      onClick={onPress}
+      className={`relative flex w-full cursor-pointer items-start gap-3 rounded-2xl border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
+        (checked ?? isOpen)
+          ? "border-primary bg-primary/5"
+          : "border-default-200/80 bg-content1 hover:bg-default-50"
+      }`}
+    >
+      {checked !== null && (
+        <Icon
+          icon={checked ? "lucide:square-check-big" : "lucide:square"}
+          width={18}
+          className={`mt-0.5 shrink-0 ${checked ? "text-primary" : "text-default-500"}`}
+          aria-hidden="true"
         />
-        <Fact label="Evento" value={text(data.event_type)} />
-        <Fact
-          label="Cotización"
-          value={
-            data.calculated_price
-              ? formatCurrency(Number(data.calculated_price))
-              : "Por definir"
-          }
-        />
-        <Fact label="Dirección" value={text(data.location_address)} wide />
-      </dl>
-
-      {conv.last_booking_link_url && (
-        <div className="flex items-center justify-between gap-2 rounded-2xl border border-success/30 bg-success/10 p-3">
-          <div className="min-w-0">
-            <p className="text-xs font-bold text-success-text">
-              Enlace de pago enviado al cliente
-            </p>
-            <p className="truncate text-xs text-default-600">
-              {conv.last_booking_link_url}
-            </p>
-          </div>
-          <Button
-            color="success"
-            variant="flat"
-            radius="full"
-            className="min-h-11 shrink-0 font-semibold"
-            as="a"
-            href={conv.last_booking_link_url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Ver enlace
-          </Button>
-        </div>
       )}
-
-      <div className="flex max-h-[38dvh] flex-col gap-2 overflow-y-auto overscroll-contain rounded-2xl border border-default-200/80 bg-default-50/60 p-3">
-        {conv.messages.map((m) => {
-          const failed = m.delivery === "failed";
-          return (
-            <div
-              key={m.id}
-              className={`max-w-[88%] whitespace-pre-line break-words rounded-2xl px-3 py-2 text-sm ${
-                m.sender === "client"
-                  ? "self-start border border-default-200 bg-content1 text-foreground"
-                  : failed
-                    ? "self-end border border-danger-200 bg-danger-50 text-danger-700"
-                    : m.sender === "musician"
-                      ? "self-end bg-primary text-primary-foreground"
-                      : "self-end bg-emerald-700 text-white"
-              }`}
-            >
-              {m.sender === "musician" && (
-                <span className="mb-0.5 block text-[11px] font-bold">Tú</span>
-              )}
-              {m.text}
-              {failed && (
-                <span className="mt-1 flex items-center gap-1 text-xs font-semibold">
-                  <Icon icon="lucide:alert-circle" width={13} aria-hidden="true" />
-                  No se entregó al cliente
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          void submit();
-        }}
-        className="flex flex-col gap-1.5 border-t border-default-200/70 pt-3"
-      >
-        {windowNotice?.expired ? (
-          <InlineNotice tone="warning">{windowNotice.text}</InlineNotice>
-        ) : (
-          <>
-            <div className="flex items-center gap-2">
-              <Input
-                aria-label="Responder al cliente"
-                placeholder={
-                  isWhatsApp ? "Responder por WhatsApp" : "Agregar una respuesta"
-                }
-                value={reply}
-                onValueChange={setReply}
-                maxLength={4000}
-                variant="bordered"
-                radius="full"
-                classNames={{ inputWrapper: "min-h-11" }}
-                isDisabled={sending}
-              />
-              <Button
-                type="submit"
-                color="primary"
-                radius="full"
-                className="min-h-11 shrink-0 px-5 font-bold"
-                isLoading={sending}
-                isDisabled={!reply.trim()}
-              >
-                Enviar
-              </Button>
-            </div>
-            <p className="text-xs text-default-500">
-              Al enviar, la IA se pausa en este chat.
-              {windowNotice ? ` ${windowNotice.text}` : ""}
-            </p>
-          </>
-        )}
-      </form>
-    </div>
+      <span className="flex min-w-0 flex-1 flex-col gap-1">
+        <span className="flex items-baseline justify-between gap-2">
+          <span className={`truncate text-sm text-foreground ${unread ? "font-extrabold" : "font-semibold"}`}>
+            {clientLabel(conv)}
+          </span>
+          <span className={`shrink-0 text-xs ${unread ? "font-bold text-primary" : "text-default-500"}`}>
+            {listTime(conv.last_message_at)}
+          </span>
+        </span>
+        <span className="flex items-center justify-between gap-2">
+          <span className={`truncate text-xs ${unread ? "font-semibold text-foreground" : "text-default-600"}`}>
+            {last ? `${prefix}${plainText(last.text)}` : "Sin mensajes"}
+          </span>
+          {unread && (
+            <span className="size-2.5 shrink-0 rounded-full bg-primary">
+              <span className="sr-only">Sin leer</span>
+            </span>
+          )}
+        </span>
+        <span className="flex flex-wrap items-center gap-1.5 pt-0.5">
+          {conv.channel === "whatsapp" && <StateChip conv={conv} aiOff={aiOff} />}
+          <LinkChip status={conv.last_booking_link_status} />
+          {conv.unanswered && !conv.is_blocked && conv.channel === "whatsapp" && (
+            <strong className="text-xs text-warning-text">Sin responder</strong>
+          )}
+          {conv.profile_stage_name && (
+            <span className="truncate text-xs text-default-500">{conv.profile_stage_name}</span>
+          )}
+        </span>
+      </span>
+    </button>
   );
 }
 
 export default function ConversationsTab({
-  conversations,
+  inbox,
   selectedId,
   onSelect,
   mobileOpen,
   onMobileOpenChange,
   refreshing,
   onRefresh,
+  onLoadMore,
   onOpenBlocked,
   onTrySimulator,
+  onBulk,
+  onDeleteTests,
   isAiOff,
   fallbackProfileName,
   actions,
 }: {
-  conversations: AssistantConversationOut[];
+  inbox: Inbox;
   selectedId: string | null;
   onSelect: (id: string) => void;
   mobileOpen: boolean;
   onMobileOpenChange: (open: boolean) => void;
   refreshing: boolean;
   onRefresh: () => void;
+  onLoadMore: () => void;
   onOpenBlocked: () => void;
   onTrySimulator: () => void;
+  /** Acción sobre varios chats; devuelve true si se aplicó o se dejó en confirmación. */
+  onBulk: (chats: AssistantConversationOut[], action: AssistantBulkAction) => void;
+  onDeleteTests: () => void;
   isAiOff: (conv: AssistantConversationOut) => boolean;
   fallbackProfileName: string;
   actions: ConversationActions;
 }) {
-  const selected = conversations.find((c) => c.id === selectedId) ?? null;
+  const { view, query, counts, visible } = inbox;
+  const [picked, setPicked] = useState<Set<string> | null>(null);
+  const selected = inbox.chats.find((c) => c.id === selectedId) ?? null;
+  const current = VIEWS.find((v) => v.key === view) ?? VIEWS[0];
+  const pickedChats = picked ? visible.filter((c) => picked.has(c.id)) : [];
+  const allPicked = visible.length > 0 && pickedChats.length === visible.length;
+
+  const changeView = (next: AssistantConversationView) => {
+    inbox.setView(next);
+    setPicked(null);
+  };
+  const toggle = (id: string) =>
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
+  const run = (action: AssistantBulkAction) => {
+    onBulk(pickedChats, action);
+    setPicked(null);
+  };
+
   const detail = selected ? (
     <ConversationDetail
       key={selected.id}
@@ -350,129 +176,254 @@ export default function ConversationsTab({
       aiOff={isAiOff(selected)}
       fallbackProfileName={fallbackProfileName}
       actions={actions}
+      draft={inbox.drafts[selected.id] ?? ""}
+      onDraftChange={(text) => inbox.setDraft(selected.id, text)}
     />
   ) : null;
 
   return (
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)]">
-      <Card className="rounded-3xl border border-default-200/80 shadow-soft">
+      <Card className="rounded-3xl border border-default-200/80 shadow-soft lg:h-[calc(100dvh-var(--app-navbar-height)-9.5rem)] lg:min-h-[30rem]">
         <CardBody className="flex flex-col gap-3 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-sm font-bold text-foreground">
-              Conversaciones ({conversations.length})
-            </h2>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="flat"
-                radius="full"
-                className="min-h-11 font-semibold"
-                startContent={<Icon icon="lucide:shield-ban" width={15} />}
-                onPress={onOpenBlocked}
-              >
-                Bloqueados
-              </Button>
-              <Button
-                isIconOnly
-                variant="light"
-                radius="full"
-                className="size-11 min-w-11"
-                aria-label="Actualizar conversaciones"
-                isLoading={refreshing}
-                onPress={onRefresh}
-              >
-                <Icon icon="lucide:refresh-cw" width={16} />
-              </Button>
-            </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Input
+              type="search"
+              aria-label="Buscar por nombre, número o @usuario"
+              placeholder="Nombre, número o @usuario"
+              value={query}
+              onValueChange={(value) => {
+                inbox.setQuery(value.trimStart());
+                setPicked(null);
+              }}
+              maxLength={80}
+              isClearable
+              onClear={() => inbox.setQuery("")}
+              variant="bordered"
+              radius="full"
+              classNames={{ inputWrapper: "min-h-11" }}
+              startContent={<Icon icon="lucide:search" width={16} className="text-default-500" aria-hidden="true" />}
+            />
+            <Button
+              isIconOnly
+              variant="light"
+              radius="full"
+              className="size-11 min-w-11"
+              aria-label="Actualizar conversaciones"
+              isLoading={refreshing}
+              onPress={onRefresh}
+            >
+              <Icon icon="lucide:refresh-cw" width={16} />
+            </Button>
           </div>
 
-          {selectedId && !selected && (
+          <div role="group" aria-label="Filtrar conversaciones" className="-mx-4 flex shrink-0 gap-1.5 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] lg:mx-0 lg:flex-wrap lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+            {VIEWS.map((item) => {
+              const count = COUNTED.includes(item.key) ? (counts?.[item.key] ?? 0) : 0;
+              const active = item.key === view;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => changeView(item.key)}
+                  className={`inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus lg:min-h-8 ${
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-default-200 bg-content1 text-default-700 hover:bg-default-100"
+                  }`}
+                >
+                  {item.label}
+                  {count > 0 && <span className="tabular-nums">{count}</span>}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex min-h-11 shrink-0 flex-wrap items-center justify-between gap-1">
+            {picked ? (
+              <>
+                <Checkbox
+                  isSelected={allPicked}
+                  isIndeterminate={pickedChats.length > 0 && !allPicked}
+                  onValueChange={(all) => setPicked(new Set(all ? visible.map((c) => c.id) : []))}
+                  classNames={{ label: "text-xs font-semibold" }}
+                >
+                  {pickedChats.length === 1 ? "1 elegido" : `${pickedChats.length} elegidos`}
+                </Checkbox>
+                <div className="flex items-center">
+                  {view !== "simulator" && view !== "blocked" && (
+                    <>
+                      <Button
+                        isIconOnly
+                        variant="light"
+                        radius="full"
+                        className="size-11 min-w-11"
+                        aria-label={view === "archived" ? "Sacar de archivados" : "Archivar elegidos"}
+                        isDisabled={pickedChats.length === 0}
+                        onPress={() => run(view === "archived" ? "unarchive" : "archive")}
+                      >
+                        <Icon icon={view === "archived" ? "lucide:archive-restore" : "lucide:archive"} width={17} />
+                      </Button>
+                      <Button
+                        isIconOnly
+                        variant="light"
+                        radius="full"
+                        className="size-11 min-w-11"
+                        aria-label="Marcar elegidos como leídos"
+                        isDisabled={pickedChats.length === 0}
+                        onPress={() => run("read")}
+                      >
+                        <Icon icon="lucide:mail-open" width={17} />
+                      </Button>
+                      <Button
+                        isIconOnly
+                        variant="light"
+                        color="danger"
+                        radius="full"
+                        className="size-11 min-w-11"
+                        aria-label="Bloquear elegidos: tu asistente no les responderá"
+                        isDisabled={pickedChats.length === 0}
+                        onPress={() => run("block")}
+                      >
+                        <Icon icon="lucide:user-x" width={17} />
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    isIconOnly
+                    variant="light"
+                    color="danger"
+                    radius="full"
+                    className="size-11 min-w-11"
+                    aria-label="Eliminar elegidos"
+                    isDisabled={pickedChats.length === 0}
+                    onPress={() => run("delete")}
+                  >
+                    <Icon icon="lucide:trash-2" width={17} />
+                  </Button>
+                  <Button variant="light" radius="full" className="min-h-11 min-w-0 px-3" onPress={() => setPicked(null)}>
+                    Cancelar
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2 className="text-sm font-bold text-foreground">
+                  {current.label}
+                  {!query && counts ? ` (${counts[view]})` : ""}
+                </h2>
+                <div className="flex items-center">
+                  {view === "simulator" && visible.length > 0 && (
+                    <Button
+                      variant="light"
+                      color="danger"
+                      radius="full"
+                      className="min-h-11 px-3 font-semibold"
+                      onPress={onDeleteTests}
+                    >
+                      Borrar todas
+                    </Button>
+                  )}
+                  {view === "blocked" && (
+                    <Button
+                      variant="light"
+                      radius="full"
+                      className="min-h-11 px-3 font-semibold"
+                      onPress={onOpenBlocked}
+                    >
+                      Personas bloqueadas
+                    </Button>
+                  )}
+                  {visible.length > 0 && (
+                    <Button
+                      variant="light"
+                      radius="full"
+                      className="min-h-11 min-w-0 px-3 font-semibold"
+                      onPress={() => setPicked(new Set())}
+                    >
+                      Elegir
+                    </Button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+
+          {inbox.missingId && inbox.missingId === selectedId && !selected && (
+            <InlineNotice tone="info">Ese chat ya no existe. Puede que lo hayas eliminado.</InlineNotice>
+          )}
+          {view === "blocked" && visible.length > 0 && (
             <InlineNotice tone="info">
-              Ese chat ya no está en tu lista reciente.
+              Los mensajes nuevos de estos números ya no se guardan aquí ni gastan tu cupo.
             </InlineNotice>
           )}
 
-          {conversations.length === 0 ? (
-            <div className="flex flex-col items-center gap-3 py-8 text-center">
-              <p className="text-sm text-default-500">
-                Aún no hay conversaciones. Prueba tu asistente escribiéndole
-                como cliente.
-              </p>
-              <Button
-                variant="flat"
-                className="min-h-11"
-                onPress={onTrySimulator}
-              >
-                Probar mi asistente
-              </Button>
+          {visible.length === 0 ? (
+            <div className="flex flex-col items-center gap-3 py-8 text-center" role="status">
+              {inbox.viewFailed ? (
+                <>
+                  <p className="text-sm text-default-600">No pudimos cargar estos chats.</p>
+                  <Button variant="flat" className="min-h-11" onPress={onRefresh}>
+                    Reintentar
+                  </Button>
+                </>
+              ) : inbox.loadingView ? (
+                <Spinner size="sm" label="Cargando..." />
+              ) : (
+                <>
+                  <p className="text-sm text-default-500">
+                    {query ? `No encontramos «${query}» en ${current.label.toLowerCase()}.` : current.empty}
+                  </p>
+                  {!query && (view === "inbox" || view === "simulator") && (
+                    <Button variant="flat" className="min-h-11" onPress={onTrySimulator}>
+                      Probar mi asistente
+                    </Button>
+                  )}
+                </>
+              )}
             </div>
           ) : (
-            <ul className="flex flex-col gap-2 lg:max-h-[65dvh] lg:overflow-y-auto lg:p-0.5">
-              {conversations.map((conv) => {
-                const isSelected = conv.id === selectedId;
-                const last = conv.messages[conv.messages.length - 1];
-                return (
+            <div className="lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-0.5">
+              <ul className="flex flex-col gap-2">
+                {visible.map((conv) => (
                   <li key={conv.id}>
-                    <button
-                      type="button"
-                      aria-pressed={isSelected}
-                      onClick={() => onSelect(conv.id)}
-                      className={`flex w-full cursor-pointer flex-col gap-1 rounded-2xl border p-3.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus ${
-                        isSelected
-                          ? "border-primary bg-primary/5"
-                          : "border-default-200/80 bg-content1 hover:bg-default-50"
-                      }`}
-                    >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-bold text-foreground">
-                          {clientLabel(conv)}
-                        </span>
-                        <StateChip conv={conv} aiOff={isAiOff(conv)} />
-                      </span>
-                      {last && (
-                        <span className="truncate text-xs text-default-600">
-                          {last.text}
-                        </span>
-                      )}
-                      <span className="flex flex-wrap items-center gap-x-2 text-xs text-default-500">
-                        {conv.channel === "whatsapp" ? "WhatsApp" : "Simulador"} ·{" "}
-                        {conv.profile_stage_name || "Perfil"}
-                        {conv.unanswered && !conv.is_blocked && (
-                          <strong className="text-warning-text">
-                            Sin responder
-                          </strong>
-                        )}
-                      </span>
-                      {conv.last_booking_link_url && (
-                        <span className="text-xs font-semibold text-success-text">
-                          Enlace de pago generado
-                        </span>
-                      )}
-                    </button>
+                    <ConversationRow
+                      conv={conv}
+                      isOpen={conv.id === selectedId}
+                      aiOff={isAiOff(conv)}
+                      checked={picked ? picked.has(conv.id) : null}
+                      onPress={() => (picked ? toggle(conv.id) : onSelect(conv.id))}
+                    />
                   </li>
-                );
-              })}
-            </ul>
+                ))}
+              </ul>
+              {inbox.hasMore && (
+                <Button
+                  fullWidth
+                  variant="flat"
+                  className="mt-3 min-h-11 font-semibold"
+                  isLoading={inbox.loadingMore}
+                  onPress={onLoadMore}
+                >
+                  Cargar más
+                </Button>
+              )}
+            </div>
           )}
         </CardBody>
       </Card>
 
       <div className="sticky top-[calc(var(--app-navbar-height)+1rem)] hidden lg:block">
-        <Card className="rounded-3xl border border-default-200/80 bg-content1 shadow-soft">
-          <CardBody className="p-6">
-            {detail ?? (
-              <div className="flex flex-col items-center gap-3 px-8 py-14 text-center">
-                <Icon
-                  icon="material-symbols:forum-outline"
-                  width={32}
-                  className="text-primary"
-                  aria-hidden="true"
-                />
-                <h3 className="text-base font-bold text-foreground">
-                  Elige una conversación
-                </h3>
+        <Card className="h-[calc(100dvh-var(--app-navbar-height)-9.5rem)] min-h-[30rem] rounded-3xl border border-default-200/80 bg-content1 shadow-soft">
+          <CardBody className="p-5">
+            {!mobileOpen && detail ? (
+              detail
+            ) : (
+              <div className="m-auto flex flex-col items-center gap-3 px-8 text-center">
+                <Icon icon="material-symbols:forum-outline" width={32} className="text-primary" aria-hidden="true" />
+                <h3 className="text-base font-bold text-foreground">Elige una conversación</h3>
                 <p className="max-w-sm text-sm text-default-500">
-                  Verás los datos del evento, el enlace enviado y podrás
-                  responder por WhatsApp.
+                  Verás los datos del evento, el enlace enviado y podrás responder por WhatsApp.
                 </p>
               </div>
             )}
@@ -484,15 +435,11 @@ export default function ConversationsTab({
         closeButton={<ModalCloseButton aria-label="Cerrar chat" />}
         isOpen={mobileOpen && Boolean(selected)}
         onOpenChange={onMobileOpenChange}
-        size="2xl"
+        size="full"
         scrollBehavior="inside"
-        placement="bottom"
-        backdrop="blur"
       >
-        <ModalContent
-          aria-label={selected ? `Chat con ${clientLabel(selected)}` : "Chat"}
-        >
-          <ModalBody className="p-4 sm:p-5">{detail}</ModalBody>
+        <ModalContent aria-label={selected ? `Chat con ${clientLabel(selected)}` : "Chat"}>
+          <ModalBody className="overflow-y-auto p-4">{detail}</ModalBody>
         </ModalContent>
       </Modal>
     </div>

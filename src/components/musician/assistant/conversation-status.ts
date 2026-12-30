@@ -1,5 +1,5 @@
 import type { AssistantConversationOut } from "@/lib/assistant";
-import { parseUtcDate } from "@/lib/date-utils";
+import { PERU_TIMEZONE, formatPeruTime, parseUtcDate } from "@/lib/date-utils";
 
 export type ConversationAiState = {
   /** Texto corto con el estado real de la IA en este chat. */
@@ -11,14 +11,6 @@ export type ConversationAiState = {
   canToggle: boolean;
   detail?: string;
 };
-
-function shortTime(value: string): string {
-  return parseUtcDate(value).toLocaleTimeString("es-PE", {
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
 
 /** `aiOff`: la IA está apagada en general (el interruptor del perfil o el de WhatsApp). */
 export function conversationAiState(
@@ -33,7 +25,7 @@ export function conversationAiState(
       active: false,
       canToggle: false,
       detail:
-        "Este número está en tu lista de bloqueados: tu asistente no le responde. Puedes escribirle tú.",
+        "Está en tu lista de personas bloqueadas: tu asistente no le responde y sus mensajes nuevos ya no se guardan en Chivapp.",
     };
   }
   if (conv.status === "ignored_personal") {
@@ -43,7 +35,7 @@ export function conversationAiState(
       active: false,
       canToggle: false,
       detail:
-        "Es un integrante de tu agrupación y elegiste no responderles. Puedes cambiarlo en WhatsApp, junto a tus números bloqueados.",
+        "Es un integrante de tu agrupación y elegiste no responderles. Puedes cambiarlo en WhatsApp, junto a tus personas bloqueadas.",
     };
   }
   if (conv.status === "needs_musician") {
@@ -71,7 +63,7 @@ export function conversationAiState(
       };
     }
     if (until > now) {
-      const time = shortTime(conv.paused_until as string);
+      const time = formatPeruTime(conv.paused_until as string);
       return {
         label: `En pausa hasta las ${time}`,
         color: "default",
@@ -92,7 +84,7 @@ export function conversationAiState(
     };
   }
   return {
-    label: conv.status === "link_sent" ? "IA activa · enlace enviado" : "IA activa",
+    label: "IA activa",
     color: "success",
     active: true,
     canToggle: true,
@@ -113,6 +105,7 @@ export function replyWindowNotice(
   if (!conv.reply_window_expires_at) return null;
   const date = parseUtcDate(conv.reply_window_expires_at);
   const text = date.toLocaleString("es-PE", {
+    timeZone: PERU_TIMEZONE,
     weekday: "short",
     hour: "numeric",
     minute: "2-digit",
@@ -120,6 +113,6 @@ export function replyWindowNotice(
   });
   return {
     expired: false,
-    text: `WhatsApp te deja responder desde aquí hasta el ${text}.`,
+    text: `WhatsApp te deja responder desde aquí hasta el ${text.replace(/\.$/, "")}.`,
   };
 }
